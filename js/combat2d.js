@@ -1,0 +1,1793 @@
+// === WALKA W WIDOKU 2D ===
+// Wrogowie na żywo w pokojach (tylko tryb 2D). Strzelanie: SPACJA (przytrzymaj = ogień), celowanie:
+// Auto (najbliższy wróg w zasięgu) albo Mysz (celownik za kursorem, LPM = ogień). Każda broń ma inną mechanikę.
+
+const V2C = {
+  held: false, queued: false, cool: 0, recoil: 0, charge: 0, burst: 0, burstT: 0,
+  bullets: [], flashes: [], mouse: null, rooms: {}, fx: [], piles: {},
+};
+
+// Zachowanie wroga: rush (biegnie i gryzie), patrol (patroluje, potem biegnie), shooter (trzyma dystans i strzela)
+// Mechanika każdego wroga w 2D: zachowanie + parametry (prędkość, zasięg, cooldown, seria, czas stania)
+const V2C_MECH = {
+  zombie_walker: { beh: "rush", speed: 40, cool: 1.2 },
+  zombie_crawler: { beh: "rush", speed: 52, cool: 0.9 },
+  zombie_spitter: { beh: "spitter", range: 170, stand: 1.2 },
+  zombie_brute: { beh: "heavy", speed: 34, radius: 72, windup: 1.4, cd: 2.6 },
+  raider: { beh: "shooter", range: 360, cool: 1.6 },
+  infected_runner: { beh: "runner", speed: 150, cool: 0.7 },
+  infected_stalker: { beh: "stalker", speed: 95, cd: 2.2, cool: 0.9 },
+  infected_spitter_heavy: { beh: "spitter", range: 150, stand: 2 },
+  infected_brute_miner: { beh: "heavy", speed: 38, radius: 78, windup: 1.2, cd: 2.4 },
+  titan_raider: { beh: "shooter", range: 380, cool: 2.0, shots: 3 },
+  archive_mother: { beh: "boss", r: 26, speed: 50 },
+  signal_warden: { beh: "boss", r: 26, speed: 46, warden: true },
+  szeptoszczur: { beh: "rush", speed: 95, cool: 0.8 },
+  ecruwol: { beh: "pounce" },
+  kornik_szumowy: { beh: "rush", speed: 70, cool: 0.7 },
+  drapowiec: { beh: "heavy", speed: 30, radius: 84, windup: 1.5, cd: 3 },
+  zjawa_chor: { beh: "phantom", speed: 24 },
+  choir_glos: { beh: "boss", speed: 44 }, // boss AI (faza: idzie na środek, minigra, nieśmiertelność); wcześniej "heavy" omijał fazy i gonił gracza
+  choir_wyznawca: { beh: "rush", speed: 86, cool: 0.9 },
+  choir_spiewak: { beh: "shooter", range: 360, cool: 1.4 },
+  choir_kantor: { beh: "shooter", range: 340, cool: 2.0, shots: 3 },
+  choir_dyrygent: { beh: "shooter", range: 400, cool: 1.2 },
+};
+const V2C_BEHAVIOUR = Object.fromEntries(Object.entries(V2C_MECH).map(([k, v]) => [k, v.beh]));
+// Tura w trybie 2D = sekundy (licznik burzy, ewakuacji)
+const V2D_TURN_S = 9;
+const V2C_COLOR = { rush: "#f87171", patrol: "#fb923c", shooter: "#c084fc" };
+// Wrogowie zaczynają "odwróceni" (nie zauważyli). Budzą się z bliska, po strzale albo przeszukiwaniu pokoju.
+const V2C_AGGRO = 110;
+function v2cBossAlive() { const r = V2C.rooms[raid.node]; return !!(r && r.enemies.some((e) => e.boss && e.alive)); }
+function v2cAlertRoom() { const r = V2C.rooms[raid.node]; if (r) r.alerted = true; }
+
+// Mechanika strzału według kategorii broni
+const V2C_WEAPON = {
+  pistol: { cool: 0.42, range: 330, spread: 2, auto: false, dmgMul: 1 },
+  smg: { cool: 0.085, range: 300, spread: 6, auto: true, dmgMul: 0.8 },
+  rifle: { cool: 0.15, range: 400, spread: 1, auto: true, recoil: 1.2, recoilMax: 9, dmgMul: 1 },
+  heavy: { cool: 0.6, range: 360, spread: 3, auto: false, burst: 3, dmgMul: 1.2 },
+  plasma: { cool: 0.25, range: 380, spread: 1, auto: true, dmgMul: 1.1 },
+  shotgun: { cool: 0.8, range: 220, spread: 17, pellets: 6, auto: false, pelletMul: 0.45 },
+  sniper: { cool: 0.3, range: 640, spread: 0, auto: false, charge: 1.1, dmgMul: 2.2 },
+  melee_short: { melee: true, reach: 54, arc: 70, cool: 0.45, dmgMul: 1 },
+  melee_long: { melee: true, reach: 82, arc: 60, cool: 0.7, dmgMul: 1 },
+  fists: { melee: true, reach: 50, arc: 80, cool: 0.38, dmgMul: 0.7 },
+};
+
+// Styl zwarcia per broń: czas zamachu (dur), zasięg, łuk, cooldown, kolor, rodzaj ruchu
+// style: swing (poziomy zamach), chop (uderzenie z góry), stab (dźgnięcie), jab (seria dźgnięć pięściami)
+const V2C_MELEE_STYLE = {
+  wrench:       { style: "swing", reach: 60, arc: 90,  cool: 0.5,  dur: 0.22, col: "148,163,184" },
+  crowbar:      { style: "swing", reach: 66, arc: 80,  cool: 0.6,  dur: 0.30, col: "203,213,225" },
+  machete:      { style: "swing", reach: 84, arc: 100, cool: 0.6,  dur: 0.28, col: "163,230,53" },
+  axe_fire:     { style: "chop",  reach: 78, arc: 110, cool: 0.95, dur: 0.45, col: "249,115,22" },
+  sledge_heavy: { style: "chop",  reach: 76, arc: 100, cool: 1.1,  dur: 0.50, col: "251,191,36" },
+  stun_baton:   { style: "swing", reach: 58, arc: 60,  cool: 0.45, dur: 0.18, col: "56,189,248" },
+  combat_knife: { style: "stab",  reach: 50, arc: 24,  cool: 0.32, dur: 0.16, col: "226,232,240" },
+  knife_throw:  { style: "stab",  reach: 48, arc: 24,  cool: 0.32, dur: 0.16, col: "226,232,240" },
+  choir_blade:  { style: "swing", reach: 80, arc: 90,  cool: 0.6,  dur: 0.26, col: "167,139,250" },
+  choir_maul:   { style: "chop",  reach: 84, arc: 110, cool: 1.0,  dur: 0.50, col: "192,132,252" },
+  warden_blade: { style: "swing", reach: 90, arc: 70,  cool: 0.5,  dur: 0.22, col: "240,171,252" },
+  void_blade:   { style: "swing", reach: 92, arc: 80,  cool: 0.5,  dur: 0.22, col: "124,58,237" },
+  fists:        { style: "jab",   reach: 46, arc: 50,  cool: 0.5,  dur: 0.10, col: "156,163,175", jabs: 2, jabDmg: 12 },
+};
+function v2cMeleeMerge(spec, w) {
+  // Obiekt broni z ITEMS nie zawsze ma pole id: szukamy klucza po referencji
+  const id = w && (w.id || Object.keys(ITEMS).find((k) => ITEMS[k] === w));
+  const fb = spec.reach >= 70 ? { style: "swing", dur: 0.3, col: "203,213,225" } : { style: "swing", dur: 0.2, col: "226,232,240" };
+  // Noże (kategoria melee_short) zawsze dźgają, nigdy nie robią zamachu
+  const knifeFb = { style: "stab", reach: 48, arc: 24, cool: 0.32, dur: 0.16, col: "226,232,240" };
+  const st = (id && V2C_MELEE_STYLE[id]) || (w && w.name === "Pięści" ? V2C_MELEE_STYLE.fists : null)
+    || (w && w.category === "melee_short" ? knifeFb : null) || fb;
+  return Object.assign({}, spec, st);
+}
+
+// === EFEKTY: iskry, rozbłyski, pierścienie, liczby obrażeń ===
+function fxSpark(x, y, color, n) {
+  for (let i = 0; i < n; i++) {
+    const a = Math.random() * Math.PI * 2, s = 60 + Math.random() * 180;
+    V2C.fx.push({ k: "p", x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: 0.25 + Math.random() * 0.25, max: 0.5, color, size: 1.5 + Math.random() * 2 });
+  }
+}
+function fxRing(x, y, color, r) { V2C.fx.push({ k: "r", x, y, color, r, life: 0.3, max: 0.3 }); }
+// color w formacie "r,g,b" (do gradientu)
+function fxLight(x, y, color, r, life) { V2C.fx.push({ k: "l", x, y, color, r, life, max: life }); }
+function fxNum(x, y, n, color) { V2C.fx.push({ k: "n", x, y, text: String(n), color, life: 0.7, max: 0.7 }); }
+function v2cGroundCount(g) { return g.items.reduce((s, o) => s + o.qty, 0); }
+
+function getAimMode() {
+  try { return localStorage.getItem("aimMode") === "auto" ? "auto" : "mouse"; } catch (e) { return "mouse"; } // domyślnie celowanie myszą
+}
+function toggleAimMode() {
+  try { localStorage.setItem("aimMode", getAimMode() === "mouse" ? "auto" : "mouse"); } catch (e) {}
+  refreshAimModeButton();
+}
+function refreshAimModeButton() {
+  const b = document.getElementById("btn-aim-mode");
+  if (b) b.textContent = getAimMode() === "mouse" ? "Celowanie: Mysz" : "Celowanie: Auto (SPACJA)";
+}
+
+function v2cSpec() {
+  const w = getActiveWeaponObject();
+  // Pięści (brak broni palnej) i broń biała zawsze idą ścieżką zwarcia, nie jako pocisk
+  if (w === FISTS || w.name === "Pięści") return { w, spec: V2C_WEAPON.fists };
+  if (!w.ammo && V2C_WEAPON[w.category]) return { w, spec: V2C_WEAPON[w.category] };
+  return { w, spec: V2C_WEAPON[w.category] || V2C_WEAPON.rifle };
+}
+function v2cArr(a, fallback) {
+  if (Array.isArray(a)) { const r = randInt(a[0], a[1]); return Number.isFinite(r) ? r : fallback; }
+  return typeof a === "number" && Number.isFinite(a) ? a : fallback;
+}
+// Statystyki z cech/perków/umiejętności (st = playerStats) działające w 2D
+function v2dStat(k) { return (st && st[k]) || 0; }
+function v2cRollDmg(w, spec, pellet) {
+  const statMul = spec.melee ? (st && st.meleeMult ? st.meleeMult : 1) : (st && st.rangedDmgMult ? st.rangedDmgMult : 1);
+  const adr = raid.hp < save.maxHp * 0.35 ? 1 + v2dStat("adrenaline") / 100 : 1; // Adrenalina: bonus przy HP < 35%
+  const crit = Math.random() * 100 < (st && st.critChance ? st.critChance : 0) ? 1.75 : 1; // Krytyczne uderzenie x1.75
+  const v = Math.round(v2cArr(w.dmg, 6) * 1.5 * (spec.dmgMul || 1) * (pellet ? (spec.pelletMul || 1) : 1) * (save.globalBuffs?.nebula > 0 ? 1.1 : 1) * statMul * adr * crit);
+  return Number.isFinite(v) ? Math.max(1, v) : 1;
+}
+// Stałe obrażenia zwarcia (np. pięści) z mnożnikami cech: siła, adrenalina, krytyk
+function v2dMeleeMod(n) {
+  const adr = raid.hp < save.maxHp * 0.35 ? 1 + v2dStat("adrenaline") / 100 : 1;
+  const crit = Math.random() * 100 < (st && st.critChance ? st.critChance : 0) ? 1.75 : 1;
+  return Math.max(1, Math.round(n * (st && st.meleeMult ? st.meleeMult : 1) * adr * crit));
+}
+// Unik (helm/cechy): losowe odbicie ciosu lub pocisku wroga
+function v2dDodge() {
+  if (Math.random() * 100 < v2dStat("dodgeChance")) { fxNum(V2D.x, V2D.y - 18, "UNIK", "#67e8f9"); return true; }
+  return false;
+}
+// Odporność na toksyny (Odporność): zmniejsza obrażenia żółci i kwasu
+function v2dToxic(n) { return Math.max(1, Math.round(n * (1 - Math.min(0.9, (st && st.resist ? st.resist.toxic : 0) || 0)))); }
+function v2cRoomEnemies() {
+  const room = V2C.rooms[raid.node];
+  return room ? room.enemies : [];
+}
+function v2cBlocked(x, y, pad = 13) {
+  return (V2D.obs || []).some((o) => x > o.x - pad && x < o.x + o.w + pad && y > o.y - pad && y < o.y + o.h + pad);
+}
+
+// Wywoływane z startCombat (raid.js) w trybie 2D: zamiast turowej walki wrogowie pojawiają się w pokoju
+// Wariant wroga (rzadki): szansa ~6,8% na każdego zwykłego wroga
+const V2D_VARIANT_CHANCE = 0.068;
+const V2D_VARIANT_PREFIX = "Wypaczony";
+
+// Losowa liczba wrogów zależna od wielkości pokoju (puste pokoje są możliwe)
+function v2dRollCount(big) {
+  const pick = (pairs) => {
+    const tot = pairs.reduce((a, [, w]) => a + w, 0);
+    let r = Math.random() * tot;
+    for (const [n, w] of pairs) { r -= w; if (r < 0) return n; }
+    return pairs[pairs.length - 1][0];
+  };
+  if (big) {
+    // duży pokój: 4-8, najczęściej 5; ~18% szans na mniej (w tym pusty)
+    if (Math.random() < 0.18) return Math.floor(Math.random() * 4);
+    return pick([[4, 14], [5, 26], [6, 22], [7, 22], [8, 16]]);
+  }
+  // mniejszy pokój: 0-4, najczęściej 1-2
+  return pick([[0, 14], [1, 26], [2, 26], [3, 20], [4, 14]]);
+}
+
+// Pula typów wrogów mapy: zlecony wróg ma największą wagę, reszta mapy mniejszą
+function v2dEnemyPool(listedId) {
+  const pool = new Map();
+  pool.set(listedId, 6);
+  for (const id of Object.keys(MAP.nodes || {})) {
+    const n = MAP.nodes[id];
+    if (!n || !n.enemy || n.enemy.boss) continue;
+    const eid = n.enemy.id;
+    if (!ENEMIES[eid] || ENEMIES[eid].phantom || eid === "zjawa_chor") continue;
+    if (!pool.has(eid)) pool.set(eid, 1);
+  }
+  return [...pool.entries()];
+}
+
+function v2dTryLive(enemyId) {
+  if (getViewMode() !== "2d" || typeof raid === "undefined" || !raid || raid.over) return false;
+  const e = ENEMIES[enemyId];
+  if (!e || e.phantom || enemyId === "zjawa_chor") return false;
+  if (V2C.rooms[raid.node]) return true;
+  const node = MAP.nodes[raid.node];
+  if (typeof v2dApplyRoomSize === "function") v2dApplyRoomSize();
+  const obs = v2dFurniture(raid.node, node);
+  let k = 1; try { k = Number(diffMultFor(MAP.tier != null ? MAP.tier : 1)) || 1; } catch (e) { k = 1; } // raid.js jeszcze się nie wczytał (TDZ przy starcie)
+  // Mnożnik liczby wrogów per mapa (min i max skalowane razem): tutorial -45%, Kopuła Tytana -30%
+  const mapKey = (typeof params !== "undefined" && params.get("map")) || "tutorial";
+  const mapMult = { tutorial: 0.55, titan_dome: 0.7, tau_e_factory: 1.25 }[mapKey] ?? 1;
+  const count = e.boss ? 1 : Math.round(v2dRollCount(!!(node && node.big)) * mapMult);
+  const pool = e.boss ? null : v2dEnemyPool(enemyId);
+  const poolTot = pool ? pool.reduce((a, [, w]) => a + w, 0) : 0;
+  const drawId = () => {
+    if (!pool) return enemyId;
+    let r = Math.random() * poolTot;
+    for (const [id, w] of pool) { r -= w; if (r < 0) return id; }
+    return enemyId;
+  };
+  const W = V2D.RW, H = V2D.RH;
+  const spawns = [[W / 2, 60], [60, H / 2], [W / 2, H - 60], [W - 60, H / 2]];
+  const list = [];
+  for (let i = 0; i < count; i++) {
+    let p = null;
+    for (let t = 0; t < 80 && !p; t++) {
+      const x = 60 + Math.random() * (W - 120);
+      const y = 60 + Math.random() * (H - 120);
+      if (spawns.some(([sx, sy]) => Math.hypot(x - sx, y - sy) < 160)) continue;
+      if (obs.some((o) => x > o.x - 18 && x < o.x + o.w + 18 && y > o.y - 18 && y < o.y + o.h + 18)) continue;
+      if (list.some((o) => Math.hypot(o.x - x, o.y - y) < 44)) continue;
+      p = { x, y };
+    }
+    if (!p) continue;
+    const eid = drawId();
+    const ed = ENEMIES[eid] || e;
+    const melee = !(["shooter", "spitter", "phantom"].includes(V2C_BEHAVIOUR[eid] || "rush"));
+    const hp0 = ed.boss ? Math.round(ed.hp * k * 4) : Math.round(Math.max(12, Math.round(ed.hp * k * 0.5)) * (melee ? 2 : 1) * 1.15); // zwykli wrogowie +15% HP (bossy bez zmian)
+    const variant = !ed.boss && Math.random() < V2D_VARIANT_CHANCE; // wariant: większy, szybszy (nie biegacz), mocniejszy
+    const sh = variant ? (Math.random() < 0.5 ? 3 : 5) : 0; // tarcza: liczba trafień (nie HP)
+    const mech = { ...(V2C_MECH[eid] || {}) };
+    const beh = V2C_BEHAVIOUR[eid] || "rush";
+    let hp = hp0, dmg = Array.isArray(ed.dmg) ? ed.dmg.map((v) => Math.round(v * k)) : ed.dmg;
+    if (variant) {
+      hp = Math.round(hp0 * 2.15);
+      dmg = Array.isArray(dmg) ? dmg.map((v) => Math.round(v * 1.75)) : Math.round(dmg * 1.75);
+      if (mech.speed && beh !== "runner") mech.speed = mech.speed * 1.15;
+    }
+    list.push({
+      boss: !!ed.boss, r: ed.boss ? 26 : (variant ? 18 : 0), warden: eid === "signal_warden", variant,
+      shield: sh, shieldMax: sh, smokeT: 1 + Math.random() * 2,
+      id: eid, name: variant ? `${V2D_VARIANT_PREFIX} ${ed.name}` : ed.name, x: p.x, y: p.y, hp, maxHp: hp,
+      dmg,
+      acc: ed.acc || 0.6, behaviour: beh, mech,
+      aware: false, spotted: Math.random() * 100 < v2dStat("intuition"), human: (ed || {}).strain === "human", cool: 0.4 + Math.random(), attack: 0, dir: Math.random() < 0.5 ? 1 : -1, travel: 0, alive: true,
+    });
+  }
+  // Wezwany Głos Szumu (sekwencja klawiszy) czeka w Sali Zebrań, aż gracz tam wejdzie
+  if (raid.node === V2C_GLOS_ROOM && raid.glosSummoned && !raid.glosKilled && !list.some((x) => x.boss)) { list.push(v2dMakeGlos()); }
+  V2C.rooms[raid.node] = { enemies: list, cleared: list.length === 0 };
+  if (list.length === 0) return true; // pusty pokój
+  if (list.some((x) => x.boss)) V2FX.bossWarn = 2.5;
+  const names = [...new Set(list.map((x) => x.name))].join(", ");
+  log(`[WALKA] W pomieszczeniu: ${list.length}× (${names}). SPACJA strzela.`, "danger");
+  return true;
+}
+
+// Nagroda za zabitego wroga: korzystamy z istniejącej logiki winCombat
+function v2cKill(en) {
+  en.alive = false;
+  if (en.id === "choir_glos") raid.glosKilled = true;
+  if (en.boss) V2FX.hitstop = 0.25;
+  V2FX.decals = (V2FX.decals || []).concat([{ x: en.x, y: en.y, r: en.r || 10, t: 0 }]).slice(-40); // ślad po wrogu
+  fxRing(en.x, en.y, "#f97316", 28);
+  const xp = (ENEMIES[en.id] || {}).xp; if (xp) fxNum(en.x, en.y - 20, "+" + xp + " XP", "#fde68a");
+  fxSpark(en.x, en.y, "#ef4444", 22);
+  fxSpark(en.x, en.y, "#78716c", 10); // kurz po śmierci
+  fxRing(en.x, en.y, "#f87171", 30);
+  const def = ENEMIES[en.id];
+  log(`Pokonano: ${en.name}.`, "tip");
+  raid.enemy = { id: en.id, ...def, hp: 0, maxHp: en.maxHp, dmg: en.dmg };
+  en.dying = en.boss ? 2.2 : 0.45;
+  if (en.boss) { V2FX.shake = 12; V2FX.flash = 0.6; }
+  fxSpark(en.x, en.y, "#f87171", 22);
+  fxSpark(en.x, en.y, "#4ade80", 8);
+  fxRing(en.x, en.y, "#f87171", 40);
+  fxLight(en.x, en.y, "248,113,113", 36, 0.3);
+  const g = groundOf(raid.node);
+  const before = v2cGroundCount(g);
+  try { winCombat(); } finally { raid.enemy = null; }
+  if (v2cGroundCount(groundOf(raid.node)) > before) {
+    (V2C.piles[raid.node] = V2C.piles[raid.node] || []).push({ x: en.x, y: en.y });
+  }
+  const room = V2C.rooms[raid.node];
+  if (room && !room.enemies.some((x) => x.alive)) {
+    room.cleared = true;
+    log("Pomieszczenie oczyszczone.", "tip");
+  }
+  if (typeof render === "function") render();
+}
+
+function v2cApplyHit(en, dmg) {
+  if (!en.alive) return;
+  if (en.invuln) { fxNum(en.x, en.y - 18, "0", "#94a3b8"); return; }
+  if (en.shield > 0) { en.shield -= 1; en.flash = 0.12; fxRing(en.x, en.y, "#67e8f9", 20); fxNum(en.x, en.y - 18, "TARCZA", "#67e8f9"); if (en.phantom) for (let i = 0; i < 6; i++) V2C.wisps.push(v2cWisp(en.x, en.y, "#9ca3af")); return; }
+  if (!Number.isFinite(dmg)) dmg = 1;
+  if ((V2D.spaczT || 0) > 0) dmg = dmg * 0.75; // Spaczenie: -25% zadawanych obrażeń
+  if (!en.aware && en.spotted) { dmg = Math.round(dmg * 1.5); fxNum(en.x, en.y - 22, "ZASKOCZENIE", "#fde68a"); } // Intuicja: cios w nieświadomego wroga x1.5
+  en.hp = (Number.isFinite(en.hp) ? en.hp : 0) - dmg;
+  en.flash = 0.12;
+  en.squash = 0.16; // ścisk przy trafieniu
+  fxSpark(en.x, en.y, "#86efac", 4); // zielonkawa krew
+  en.aware = true;
+  if (en.boss) { v2cBossPhaseCheck(en); V2FX.hitstop = Math.max(V2FX.hitstop, 0.06); }
+  v2cAlertRoom();
+  // Odrzut wroga od gracza
+  const kd = Math.hypot(en.x - V2D.x, en.y - V2D.y) || 1;
+  en.kbx = (en.x - V2D.x) / kd * 120; en.kby = (en.y - V2D.y) / kd * 120;
+  fxSpark(en.x, en.y, "#fbbf24", 14);
+  fxSpark(en.x, en.y, "#dc2626", 8); // krwawy rozbryzg
+  fxRing(en.x, en.y, "#fde68a", 16);
+  fxLight(en.x, en.y, "251,191,36", 26, 0.12);
+  fxNum(en.x, en.y - 18, dmg, "#fde68a");
+  if (!(en.hp > 0)) { if (en.phantom) { v2cPhantomDissolve(en, true); v2cPhantomKilled(); } else v2cKill(en); }
+}
+
+// Kierunek celowania: mysz (tryb Mysz) albo najbliższy wróg w zasięgu (tryb Auto), w razie braku - kierunek patrzenia
+function v2cAimDir(spec) {
+  if (getAimMode() === "mouse" && V2C.mouse) {
+    const dx = V2C.mouse.x + (V2D.camX || 0) - V2D.x, dy = V2C.mouse.y + (V2D.camY || 0) - V2D.y, d = Math.hypot(dx, dy) || 1;
+    return { x: dx / d, y: dy / d };
+  }
+  const range = spec.melee ? spec.reach * 1.3 : spec.range;
+  let best = null, bd = Infinity;
+  v2cRoomEnemies().forEach((en) => {
+    if (!en.alive) return;
+    const d = Math.hypot(en.x - V2D.x, en.y - V2D.y);
+    if (d < range && d < bd) { bd = d; best = en; }
+  });
+  if (best) { const d = bd || 1; return { x: (best.x - V2D.x) / d, y: (best.y - V2D.y) / d }; }
+  return V2D.face || { x: 1, y: 0 };
+}
+
+function v2cMelee(spec, w) {
+  const dir = v2cAimDir(spec);
+  const base = Math.atan2(dir.y, dir.x);
+  const half = (spec.arc / 2) * Math.PI / 180;
+  const jabs = spec.jabs || 1;
+  const gap = 0.13;
+  for (let j = 0; j < jabs; j++) {
+    v2cRoomEnemies().forEach((en) => {
+      if (!en.alive) return;
+      const dx = en.x - V2D.x, dy = en.y - V2D.y;
+      if (Math.hypot(dx, dy) > spec.reach) return;
+      let da = Math.atan2(dy, dx) - base;
+      da = Math.atan2(Math.sin(da), Math.cos(da));
+      if (Math.abs(da) > half) return;
+      if (en.human && Math.random() < 0.3) { fxNum(en.x, en.y - 18, "UNIK", "#67e8f9"); return; }
+      if (Math.random() < Math.min(0.98, (w.acc || 0.85) + (save.globalBuffs?.nebula > 0 ? 0.12 : 0))) v2cApplyHit(en, spec.jabDmg ? v2dMeleeMod(spec.jabDmg) : v2cRollDmg(w, spec, false));
+    });
+    const dur = Math.max(0.08, spec.dur || spec.cool * 0.4);
+    V2C.flashes.push({ melee: true, style: spec.style || "swing", col: spec.col || "226,232,240", wait: j * gap, x: V2D.x, y: V2D.y, a: base, reach: spec.reach, arc: spec.arc * Math.PI / 180, t: dur, dur });
+  }
+  fxSpark(V2D.x + Math.cos(base) * spec.reach * 0.8, V2D.y + Math.sin(base) * spec.reach * 0.8, "#e2e8f0", 6);
+}
+
+// Najbliższy żywy wróg w pokoju (do decyzji o zwarciu)
+function v2cNearest() {
+  let best = null, bd = Infinity;
+  v2cRoomEnemies().forEach((en) => {
+    if (!en.alive) return;
+    const d = Math.hypot(en.x - V2D.x, en.y - V2D.y);
+    if (d < bd) { bd = d; best = en; }
+  });
+  return best ? { en: best, d: bd } : null;
+}
+// Broń biała do zwarcia: wybrana w slocie białej, a bez niej pięści
+function v2cMeleeWeapon() {
+  const save0 = typeof save !== "undefined" ? save : null;
+  const id = save0 && save0.equipped && save0.equipped.melee;
+  const w = id && ITEMS[id] ? ITEMS[id] : FISTS;
+  const spec = w === FISTS ? V2C_WEAPON.fists : (V2C_WEAPON[w.category] || V2C_WEAPON.melee_short);
+  return { w, spec };
+}
+
+function v2cSwing(spec, w) {
+  v2cAlertRoom();
+  const s = v2cMeleeMerge(spec, w);
+  v2cMelee(s, w);
+  V2C.cool = s.cool;
+}
+
+function v2cShoot(spec, w) {
+  v2cAlertRoom();
+  if (spec.melee) { const s = v2cMeleeMerge(spec, w); v2cMelee(s, w); V2C.cool = s.cool; return; }
+  if (w.ammo) {
+    if (countItem(raid.bag, w.ammo) < 1) {
+      log(`Brak amunicji (${ITEMS[w.ammo]?.name || w.ammo}). Przełącz na broń białą.`, "warn");
+      V2C.cool = 0.6;
+      return;
+    }
+    if (!ammoSaved()) removeById(raid.bag, w.ammo, 1);
+  }
+  const aim = v2cAimDir(spec);
+  const base = Math.atan2(aim.y, aim.x);
+  const chargeMul = spec.charge ? (0.4 + 0.6 * V2C.charge) : 1;
+  V2C.charge = 0;
+  const n = spec.pellets || 1;
+  const spreadDeg = spec.spread + (spec.recoil ? V2C.recoil : 0);
+  const sp = (n > 1 ? 520 : 640) * (w.id === "rifle_choir" ? 1.4 : 1); // Karabin Chóru: pociski +40%
+  for (let i = 0; i < n; i++) {
+    const a = base + (Math.random() * 2 - 1) * spreadDeg * Math.PI / 180;
+    const dmg = Math.max(1, Math.round(v2cRollDmg(w, spec, n > 1) * chargeMul));
+    const isPl = spec === V2C_WEAPON.plasma;
+    if (w.id === "rifle_choir") for (let k = 0; k < 4; k++) V2C.wisps.push(v2cWisp(V2D.x + Math.cos(a) * 18, V2D.y + Math.sin(a) * 18, "#9ca3af"));
+    V2C.bullets.push({ x: V2D.x, y: V2D.y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, from: "p", col: w.id === "rifle_choir" ? "#9ca3af" : null, plasma: isPl, wait: isPl ? 0.12 : 0, chargeT: 0.12, life: spec.range / sp, dmg, acc: Math.min(0.98, (w.acc || 0.8) * (st && st.rangedAcc ? st.rangedAcc : 1) + (save.globalBuffs?.nebula > 0 ? 0.12 : 0)) });
+  }
+  const mx = V2D.x + Math.cos(base) * (V2D.R + 8), my = V2D.y + Math.sin(base) * (V2D.R + 8);
+  fxLight(mx, my, "253,230,138", 40, 0.1);
+  fxSpark(mx, my, "#fde68a", 6);
+  fxSpark(mx, my, "#ffffff", 3);
+  fxSpark(V2D.x + (Math.random() - 0.5) * 8, V2D.y + 4, "#facc15", 2); // łuska
+  if (spec.recoil) V2C.recoil = Math.min(spec.recoilMax, V2C.recoil + spec.recoil);
+  V2C.cool = spec.auto ? spec.cool : Math.max(spec.cool, 0.3); // broń półautomatyczna/bolt: min. 0.3 s między strzałami
+  V2D.face = aim;
+  if (typeof v2dOnShot === "function") v2dOnShot(aim);
+}
+
+// Ogień gracza: broń automatyczna strzela, póki SPACJA/LPM wciśnięte; półautomatyczna raz na wciśnięcie
+function v2cFireUpdate(dt) {
+  V2C.cool -= dt;
+  if (V2C.recoil > 0) V2C.recoil = Math.max(0, V2C.recoil - 12 * dt);
+  const { w, spec } = v2cSpec();
+  if (spec.charge && V2C.held) V2C.charge = Math.min(1, V2C.charge + dt / spec.charge);
+  // Zwarcie: wróg w okręgu FOV zawsze dostaje zamach białą bronią (bez czekania na klik)
+  if (!spec.melee) {
+    const mel = v2cMeleeWeapon();
+    // Brak amunicji: zamiast strzału - zamach białą bronią
+    if (w.ammo && countItem(raid.bag, w.ammo) < 1) {
+      if ((V2C.held || V2C.queued) && V2C.cool <= 0) { V2C.queued = false; v2cSwing(mel.spec, mel.w); }
+      return;
+    }
+  }
+  if (V2C.burst > 0) {
+    // Seria (ciężki karabin): kolejne pociski co 0.1 s, bez czekania na odnowienie
+    V2C.burstT -= dt;
+    if (V2C.burstT <= 0) { V2C.burst--; V2C.burstT = 0.1; v2cShoot(spec, w); }
+    return;
+  }
+  const want = spec.auto ? V2C.held : V2C.queued;
+  if (want && V2C.cool <= 0) {
+    V2C.queued = false;
+    if (spec.burst) { V2C.burst = spec.burst - 1; V2C.burstT = 0.1; }
+    v2cShoot(spec, w);
+  }
+}
+
+// Pociski: gracza trafiają wrogów, wrogów trafiają w gracza; ściany i meble je zatrzymują
+function v2cBulletsUpdate(dt) {
+  const W = V2D.RW, H = V2D.RH, WL = V2D.WALL;
+  V2C.bullets = V2C.bullets.filter((b) => {
+    if (b.wait > 0) { b.wait -= dt; return true; } // ładowanie plazmy przy lufie
+    b.life -= dt;
+    if (b.life <= 0) return false;
+    b.x += b.vx * dt;
+    b.y += b.vy * dt;
+    if (b.x < WL || b.x > W - WL || b.y < WL || b.y > H - WL) { fxSpark(b.x, b.y, "#94a3b8", 4); return false; }
+    if ((V2D.obs || []).some((o) => b.x > o.x && b.x < o.x + o.w && b.y > o.y && b.y < o.y + o.h)) { fxSpark(b.x, b.y, "#94a3b8", 4); return false; }
+    if (b.from === "p") {
+      if (v2cPadHit(b.x, b.y)) return false;
+      for (const en of v2cRoomEnemies()) {
+        if (!en.alive) continue;
+        if (Math.hypot(en.x - b.x, en.y - b.y) < (en.r ? en.r + 4 : 14)) {
+          if (en.human && Math.random() < 0.35) { fxNum(en.x, en.y - 18, "UNIK", "#67e8f9"); continue; }
+          if (Math.random() < b.acc) v2cApplyHit(en, b.dmg);
+          return false;
+        }
+      }
+      return true;
+    }
+    if (Math.hypot(V2D.x - b.x, V2D.y - b.y) < V2D.R + 2) {
+      if (b.smoke) { // dymna kula: zawsze trafia, zadaje 11% maks. HP; 30% szans na Spaczenie
+        damage(Math.max(1, Math.ceil(raidMaxHp() * 0.11)), b.src || "dymna kula");
+        fxSpark(V2D.x, V2D.y, "#a855f7", 9);
+        if (Math.random() < 0.3) v2cApplySpaczenie();
+        return false;
+      }
+      if (Math.random() < b.acc && !v2dDodge()) {
+        damage(b.dmg, b.src || "pocisk");
+        fxSpark(V2D.x, V2D.y, "#f87171", 7);
+        fxNum(V2D.x, V2D.y - 18, b.dmg, "#f87171");
+      }
+      return false;
+    }
+    return true;
+  });
+}
+
+// Wrogowie: ruch i ataki wynikają z mechaniki w V2C_MECH
+// Kolizja z wrogiem melee: gracz zwalnia na 0.5 s, oboje odskakują od siebie o kawałek
+function v2cCollide(en) {
+  const dx = V2D.x - en.x, dy = V2D.y - en.y;
+  const d = Math.hypot(dx, dy) || 1;
+  const nx = dx / d, ny = dy / d;
+  V2D.slowT = 0.5;
+  const r = V2D.R;
+  const px = V2D.x + nx * 36, py = V2D.y + ny * 36; // ~1.5 szerokości postaci
+  if (!v2dBlocked(px, V2D.y)) V2D.x = Math.min(V2D.RW - r, Math.max(r, px));
+  if (!v2dBlocked(V2D.x, py)) V2D.y = Math.min(V2D.RH - r, Math.max(r, py));
+  const ex = en.x - nx * 36, ey = en.y - ny * 36;
+  if (!v2cBlocked(ex, en.y)) en.x = Math.min(V2D.RW - 16, Math.max(16, ex));
+  if (!v2cBlocked(en.x, ey)) en.y = Math.min(V2D.RH - 16, Math.max(16, ey));
+  fxRing((V2D.x + en.x) / 2, (V2D.y + en.y) / 2, "#fbbf24", 18);
+}
+// Twarda separacja: wróg nie może wejść w postać (min. odległość = promień wroga + promień gracza)
+function v2cSeparate() {
+  const room = V2C.rooms[raid.node];
+  if (!room) return;
+  room.enemies.forEach((en) => {
+    if (!en.alive || !en.aware) return;
+    const rad = (en.r || (en.human ? 16 : 14)) + V2D.R;
+    let dx = en.x - V2D.x, dy = en.y - V2D.y;
+    let d = Math.hypot(dx, dy);
+    if (d >= rad) return;
+    if (d < 0.01) { dx = 1; dy = 0; d = 1; }
+    const k = (rad - d) / d;
+    const sx = en.x + dx * k, sy = en.y + dy * k;
+    if (!v2cBlocked(sx, en.y)) en.x = Math.min(V2D.RW - 16, Math.max(16, sx));
+    if (!v2cBlocked(en.x, sy)) en.y = Math.min(V2D.RH - 16, Math.max(16, sy));
+  });
+}
+function v2cEnemyHit(en) {
+  en.attack = (en.mech && en.mech.cool) || 1.1;
+  en.slash = 0.14;
+  v2cCollide(en);
+  if (Math.random() < en.acc && !v2dDodge()) {
+    const dm = v2cArr(en.dmg, 4);
+    damage(dm, en.name);
+    fxSpark(V2D.x, V2D.y, "#f87171", 6);
+    fxNum(V2D.x, V2D.y - 18, dm, "#f87171");
+    V2FX.hitDirs = (V2FX.hitDirs || []).concat([{ x: en.x, y: en.y, t: 0.5 }]);
+  } else log(`${en.name} chybia.`, "tip");
+}
+function v2cEnemyShot(en, ux, uy) {
+  fxRing(en.x, en.y, "#c084fc", 14);
+  // Pocisk wroga ~15% wolniejszy niż pocisk z pistoletu gracza (640 px/s)
+  V2C.bullets.push({ x: en.x, y: en.y, vx: ux * 544, vy: uy * 544, from: "e", dmg: v2cArr(en.dmg, 4), acc: en.acc, life: 2.6, src: en.name });
+}
+
+// Kolor każdego wroga (identyfikacja po kimś, nie po zachowaniu)
+const V2C_ENEMY_COLOR = {
+  zombie_walker: "#84cc16", zombie_crawler: "#bef264", zombie_spitter: "#65a30d", zombie_brute: "#3f6212",
+  raider: "#f59e0b", infected_runner: "#ec4899", infected_stalker: "#7c3aed", infected_spitter_heavy: "#14b8a6",
+  infected_brute_miner: "#a16207", titan_raider: "#38bdf8", archive_mother: "#e11d48", signal_warden: "#22d3ee",
+  szeptoszczur: "#94a3b8", ecruwol: "#f0abfc", kornik_szumowy: "#fde047", drapowiec: "#b91c1c", zjawa_chor: "#e2e8f0",
+  choir_glos: "#fbcfe8", choir_wyznawca: "#ef4444", choir_spiewak: "#c084fc", choir_kantor: "#818cf8", choir_dyrygent: "#facc15",
+};
+function v2cColorOf(en) { return V2C_ENEMY_COLOR[en.id] || V2C_COLOR[en.behaviour] || "#f87171"; }
+
+// Boss: wzory pocisków z telegrafem (pierścień, wachlarz, szarża), faza 2 przy 60% HP
+function v2cBossFire(en, kind, ux, uy) {
+  const base = Math.atan2(uy, ux);
+  const shoot = (a, sp) => V2C.bullets.push({ x: en.x, y: en.y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, from: "e", boss: true, dmg: v2cArr(en.dmg, 6), acc: en.acc, life: 4, src: en.name });
+  const ring = (n, sp, off) => { for (let i = 0; i < n; i++) shoot(base + off + (i / n) * Math.PI * 2, sp); };
+  en.queue = en.queue || [];
+  if (kind === "ring" || kind === "ring2") {
+    ring(kind === "ring2" ? 24 : 16, 370, 0);
+    if (kind === "ring2") en.waveT = 0.4;
+    fxRing(en.x, en.y, "#fb7185", 60);
+  } else if (kind === "ring3") { // trzy pierścienie, każdy obrócony
+    ring(20, 340, 0);
+    en.queue.push({ t: 0.45, fire: () => ring(20, 340, 0.15) }, { t: 0.9, fire: () => ring(20, 340, 0.3) });
+    fxRing(en.x, en.y, "#fb7185", 60);
+  } else if (kind === "fan") {
+    for (let i = -3; i <= 3; i++) shoot(base + i * 0.18, 430);
+    fxRing(en.x, en.y, "#fb7185", 30);
+  } else if (kind === "spiral") { // spirala: 30 pocisków obracających się kątem
+    for (let k = 0; k < 30; k++) en.queue.push({ t: k * 0.075, fire: () => shoot(base + k * 0.42, 400) });
+    fxRing(en.x, en.y, "#fb7185", 40);
+  } else if (kind === "volley") { // trzy salwy celowane w gracza
+    for (let k = 0; k < 3; k++) en.queue.push({ t: k * 0.4, fire: () => { const a = Math.atan2(V2D.y - en.y, V2D.x - en.x); for (let i = -3; i <= 3; i++) shoot(a + i * 0.16, 450); } });
+    fxRing(en.x, en.y, "#fb7185", 40);
+  } else if (kind === "charge") { // szarża, a po chwili drugi dash w stronę gracza
+    en.dash = 0.5; en.dsx = ux; en.dsy = uy;
+    en.queue.push({ t: 0.9, fire: () => { const dx = V2D.x - en.x, dy = V2D.y - en.y, dd = Math.hypot(dx, dy) || 1; en.dash = 0.5; en.dsx = dx / dd; en.dsy = dy / dd; } });
+    fxRing(en.x, en.y, "#fb7185", 40);
+  }
+}
+function v2cBossUpdate(en, d, ux, uy, dt) {
+  if (en.phaseGame && en.phaseIntro > 0) { // zapowiedź fazy: na środek pokoju, potem odliczanie
+    const dx = V2D.RW / 2 - en.x, dy = V2D.RH / 2 - en.y, dd = Math.hypot(dx, dy) || 1;
+    en.phaseWalk = (en.phaseWalk || 0) + dt; // limit marszu: meble mogą nie pozwolić dojść idealnie na środek
+    if (dd > 26 && en.phaseWalk < 2.5) { const sp = Math.min(dd * 2.5, 140); return { mx: dx / dd * sp, my: dy / dd * sp }; }
+    en.phaseIntro -= dt;
+    if (en.phaseIntro <= 0) { en.phaseIntro = 0; if (en.phaseGame && en.phaseGame.mode === "phantoms") { en.phaseGame.left = 45; log("[FAZA] Start! Zabij zjawy Szumu, zanim wyssą ci siły.", "tip"); } else { v2cPhaseRow(en); log("[FAZA] Start! Stań na 5 niebieskich polach przed bossem.", "tip"); } }
+    return { mx: 0, my: 0 };
+  }
+  if (en.invuln) return { mx: 0, my: 0 };
+  const enraged = en.hp <= en.maxHp * 0.6;
+  if (en.stunT > 0) { en.stunT -= dt; return { mx: 0, my: 0 }; }
+  if (en.warden) {
+    // Sekwencja rytmu: co kilka sekund 4 podkładki (w fazie 2 szybciej i 5 podkładek)
+    en.seqCd = (en.seqCd === undefined ? 4 : en.seqCd) - dt;
+    if (en.seqCd <= 0 && !en.tele && !en.dash && !en.invuln) {
+      v2cPadSequence(en, enraged ? 5 : 4);
+      en.seqCd = enraged ? 6 : 8;
+    }
+  }
+  en.bossCd = (en.bossCd === undefined ? 1.6 : en.bossCd) - dt;
+  if (en.waveT > 0) { en.waveT -= dt; if (en.waveT <= 0) for (let i = 0; i < 16; i++) V2C.bullets.push({ x: en.x, y: en.y, vx: Math.cos(i / 16 * Math.PI * 2 + 0.2) * 370, vy: Math.sin(i / 16 * Math.PI * 2 + 0.2) * 370, from: "e", boss: true, dmg: v2cArr(en.dmg, 6), acc: en.acc, life: 4, src: en.name }); }
+  if (en.queue && en.queue.length) { // zaplanowane pociski i dashe
+    en.queue.forEach((q) => { q.t -= dt; });
+    const due = en.queue.filter((q) => q.t <= 0); en.queue = en.queue.filter((q) => q.t > 0);
+    due.forEach((q) => q.fire());
+  }
+  if (en.dash > 0) {
+    en.dash -= dt;
+    if (d < 34 && en.attack <= 0) v2cEnemyHit(en);
+    return { mx: en.dsx * 480, my: en.dsy * 480 };
+  }
+  if (en.tele) {
+    en.tele.aimX = ux; en.tele.aimY = uy;
+    en.tele.t -= dt;
+    if (en.tele.t <= 0) { const k = en.tele.kind; en.tele = null; v2cBossFire(en, k, ux, uy); }
+    return { mx: 0, my: 0 };
+  }
+  if (en.bossCd <= 0) {
+    const kinds = enraged ? ["ring", "fan", "charge", "ring2", "spiral", "volley", "ring3"] : ["ring", "fan", "charge", "spiral", "volley"];
+    const kind = kinds[Math.floor(Math.random() * kinds.length)];
+    en.tele = { kind, t: kind.startsWith("ring") ? 1.0 : 0.7, aimX: ux, aimY: uy };
+    en.bossCd = (enraged ? 1.8 : 2.4) + Math.random() * 0.6;
+    return { mx: 0, my: 0 };
+  }
+  const want = 150, sp = enraged ? 70 : 55;
+  if (d > want) return { mx: ux * sp, my: uy * sp };
+  if (d < want * 0.7) return { mx: -ux * 45, my: -uy * 45 };
+  const s = en.dir || 1;
+  return { mx: -uy * 40 * s, my: ux * 40 * s };
+}
+// Telegraf ataku bossa (rysowany pod bossem)
+function v2cBossTeleDraw(c, en) {
+  const tl = en.tele; if (!tl) return;
+  const total = tl.kind.startsWith("ring") ? 1.0 : 0.7;
+  const p = 1 - Math.max(0, tl.t) / total;
+  c.save();
+  if (tl.kind.startsWith("ring")) {
+    c.strokeStyle = `rgba(251,113,133,${(0.3 + 0.5 * p).toFixed(3)})`; c.lineWidth = 3;
+    c.beginPath(); c.arc(en.x, en.y, 30 + p * 90, 0, Math.PI * 2); c.stroke();
+    c.fillStyle = "rgba(251,113,133,0.1)"; c.fill();
+  } else {
+    const ang = Math.atan2(tl.aimY, tl.aimX), len = tl.kind === "charge" ? 300 : 240;
+    if (tl.kind === "charge") { c.globalAlpha = 0.2 + 0.3 * p; c.strokeStyle = "#fb7185"; c.lineWidth = 18; c.beginPath(); c.moveTo(en.x, en.y); c.lineTo(en.x + Math.cos(ang) * len, en.y + Math.sin(ang) * len); c.stroke(); }
+    else {
+      c.strokeStyle = `rgba(251,113,133,${(0.3 + 0.5 * p).toFixed(3)})`; c.lineWidth = 2; c.setLineDash([6, 6]);
+      for (let i = -3; i <= 3; i++) { const a = ang + i * 0.18; c.beginPath(); c.moveTo(en.x, en.y); c.lineTo(en.x + Math.cos(a) * len, en.y + Math.sin(a) * len); c.stroke(); }
+      c.setLineDash([]);
+    }
+  }
+  c.restore();
+}
+// Śmierć bossa: pierścienie, odłamki, powiększenie i blaknięcie, na końcu krwawa plama
+function v2cBossDeathDraw(c, en) {
+  const p = Math.min(1, 1 - en.dying / 2.2);
+  c.save();
+  for (let r = 0; r < 3; r++) {
+    const rp = Math.min(1, Math.max(0, p * 1.4 - r * 0.2));
+    if (rp <= 0) continue;
+    c.strokeStyle = `rgba(253,224,71,${((1 - rp) * 0.8).toFixed(3)})`; c.lineWidth = 4 * (1 - rp) + 1;
+    c.beginPath(); c.arc(en.x, en.y, 20 + rp * 220, 0, Math.PI * 2); c.stroke();
+  }
+  if (Math.random() < 0.9) fxSpark(en.x + (Math.random() - 0.5) * 50, en.y + (Math.random() - 0.5) * 50, Math.random() < 0.5 ? "#e11d48" : "#fde68a", 4);
+  const s = 1 + p * 0.6;
+  c.globalAlpha = Math.max(0, 1 - p * 1.1);
+  c.fillStyle = p < 0.15 ? "#ffffff" : v2cColorOf(en);
+  c.beginPath(); c.arc(en.x, en.y, (en.r || 26) * s, 0, Math.PI * 2); c.fill();
+  c.restore();
+  V2FX.shake = Math.max(V2FX.shake, 5 * (1 - p));
+}
+// Pasek HP bossa na górze ekranu: duch opóźnienia, progi faz, liczby
+// Baner z instrukcją minigry fazy (ekran)
+function v2cPhaseBanner(c, W, b) {
+  const lines = b.phaseIntro > 0 ? [
+    `FAZA ${(b.phaseIdx || 1) + 1} — Strażnik zbiera rytm…`,
+    "Podchodzi na środek. Boss nie przyjmuje obrażeń do końca minigry.",
+  ] : [
+    "MINIGRA FAZY — boss nie przyjmuje obrażeń",
+    b.phaseGame.mode === "phantoms" ? "Zjawy mają 2 pkt tarczy i 1 HP. Zabij je, zanim wyssą wodę i jedzenie." : (b.phaseGame.mode === "order" ? "Stań na polach w kolejności 1 → 5. Zła kolejność = od nowa." : (b.phaseGame.show ? "Patrz: pola świecą w kolejności…" : "Powtórz kolejność świecących pól.")),
+    `Zaliczone: ${b.phaseGame.ok}/${b.phaseGame.need || 5} · zostało ${Math.ceil(b.phaseGame.left || 0)} s`,
+  ];
+  const w = 454, h = 14 + lines.length * 18, x = 16, y = 70; // lewa strona, żeby nie zasłaniać minimapy
+  // Baner minigry znika: po 6 s płynnie gaśnie w 2 s
+  if (b.phaseIntro <= 0 && b.phaseGame) {
+    if (!b.phaseGame.bannerT0) b.phaseGame.bannerT0 = performance.now();
+    const age = (performance.now() - b.phaseGame.bannerT0) / 1000;
+    if (age >= 8) return;
+    var bannerAlpha = age < 6 ? 1 : 1 - (age - 6) / 2;
+  } else var bannerAlpha = 1;
+  c.save();
+  c.globalAlpha = bannerAlpha;
+  c.fillStyle = "rgba(2,6,12,0.88)"; c.strokeStyle = "#67e8f9"; c.lineWidth = 2;
+  c.fillRect(x, y, w, h); c.strokeRect(x, y, w, h);
+  c.fillStyle = "#e2e8f0"; c.font = "12px sans-serif"; c.textAlign = "center";
+  lines.forEach((ln, i) => c.fillText(ln, x + w / 2, y + 20 + i * 18));
+  c.restore();
+}
+// Strażnik Sygnału: hybryda – mechaniczny szkielet z zarażoną, pulsującą tkanką w środku i szepczącymi cząsteczkami
+// Wypaczony: wystrzeliwuje serię dymnych kul (2-5) w kierunku gracza
+function v2cSmokeVolley(en) {
+  const n = 2 + Math.floor(Math.random() * 4);
+  const base = Math.atan2(V2D.y - en.y, V2D.x - en.x);
+  fxRing(en.x, en.y, "#a855f7", 16);
+  for (let i = 0; i < n; i++) {
+    const a = base + (i - (n - 1) / 2) * 0.18;
+    V2C.bullets.push({ x: en.x, y: en.y, vx: Math.cos(a) * 300, vy: Math.sin(a) * 300, from: "e", smoke: true, dmg: 0, acc: 1, life: 3, src: en.name });
+  }
+}
+
+// Efekt Spaczenie na gracza: 4,5 s, -50% prędkości, zawężone widzenie, -25% zadawanych obrażeń
+function v2cApplySpaczenie() {
+  V2D.spaczT = 4.5;
+  fxNum(V2D.x, V2D.y - 30, "SPACZENIE", "#d946ef");
+  log("[SPACZENIE] Spowolnienie, zamglone widzenie i słabsze ciosy przez 4,5 s.", "danger");
+}
+
+// Tarcza wroga: niebieska obwódka + segmentowy pasek (liczba trafień)
+function v2cShieldDraw(c, en, t) {
+  const max = en.shieldMax || 0;
+  if (!max) return;
+  if (en.shield > 0) {
+    c.save();
+    c.strokeStyle = `rgba(103,232,249,${(0.55 + 0.25 * Math.sin(t * 6)).toFixed(2)})`;
+    c.lineWidth = 2.5; c.shadowColor = "#67e8f9"; c.shadowBlur = 10;
+    c.beginPath(); c.arc(en.x, en.y, (en.r || 14) + 6, 0, Math.PI * 2); c.stroke();
+    c.restore();
+  }
+  const bw = 36, seg = bw / max, x0 = en.x - bw / 2, y0 = en.y - (en.r || 14) - 20;
+  c.save();
+  c.fillStyle = "rgba(0,0,0,0.6)"; c.fillRect(x0 - 1, y0 - 1, bw + 2, 6);
+  for (let i = 0; i < max; i++) {
+    c.fillStyle = i < en.shield ? "#67e8f9" : "rgba(30,41,59,0.9)";
+    c.fillRect(x0 + i * seg + 1, y0, seg - 2, 4);
+  }
+  c.restore();
+}
+
+// Wypaczony: neonowy czarny dym i cząsteczki wokół wroga
+function v2cVariantAura(c, en, t) {
+  const N = 16;
+  c.save();
+  // czarny dym: miękka, ciemna poświata
+  const g = c.createRadialGradient(en.x, en.y - 4, 2, en.x, en.y - 4, (en.r || 14) * 2.2);
+  g.addColorStop(0, "rgba(8,0,16,0.55)"); g.addColorStop(1, "rgba(8,0,16,0)");
+  c.fillStyle = g; c.beginPath(); c.arc(en.x, en.y - 4, (en.r || 14) * 2.2, 0, Math.PI * 2); c.fill();
+  for (let i = 0; i < N; i++) {
+    const seed = i * 12.9898;
+    const p = (t * 0.7 + i / N) % 1;
+    const drift = Math.sin(seed + t * 2) * (en.r || 14) * (0.5 + p);
+    const x = en.x + drift, y = en.y - p * 36 + 4;
+    const rad = 2.5 + 4 * (1 - p);
+    const a = (1 - p) * 0.8;
+    // dym
+    c.fillStyle = `rgba(6,0,12,${(a * 0.7).toFixed(3)})`;
+    c.beginPath(); c.arc(x, y, rad * 1.6, 0, Math.PI * 2); c.fill();
+    // neonowa cząsteczka (fioletowa / cyjanowa)
+    const neon = i % 2 ? "#22d3ee" : "#d946ef";
+    c.shadowColor = neon; c.shadowBlur = 8;
+    c.fillStyle = neon; c.globalAlpha = a * (en.alive ? 1 : 0);
+    c.beginPath(); c.arc(x, y, Math.max(0.8, rad * 0.45), 0, Math.PI * 2); c.fill();
+    c.globalAlpha = 1; c.shadowBlur = 0;
+  }
+  c.restore();
+}
+
+function v2cDrawWarden(c, en, bob, k) {
+  const t = performance.now() / 1000, r = en.r || 26, x = en.x, y = en.y + bob;
+  const rage = en.hp <= en.maxHp * 0.6, minigame = !!en.phaseGame;
+  c.save(); c.globalAlpha = k; c.lineCap = "round";
+  if (minigame) { // halo fazy: miga cyjan/magenta
+    const p = 0.5 + 0.5 * Math.sin(t * 8);
+    c.strokeStyle = p > 0.5 ? "#67e8f9" : "#e879f9"; c.lineWidth = 3;
+    c.globalAlpha = k * (0.5 + 0.4 * p); c.beginPath(); c.arc(x, y, r + 16 + p * 5, 0, Math.PI * 2); c.stroke();
+    c.globalAlpha = k;
+  }
+  // cztery mechaniczne nogi z kolanami, animowane krokiem
+  c.strokeStyle = "#1e293b"; c.lineWidth = 4;
+  for (let i = 0; i < 4; i++) {
+    const a = (i / 4) * Math.PI * 2 + Math.PI / 4, st = Math.sin(t * 6 + i * 1.6) * 3;
+    const hx = x + Math.cos(a) * r * 0.85, hy = y + Math.sin(a) * r * 0.85;
+    const kx = x + Math.cos(a) * (r + 10) + st, ky = y + Math.sin(a) * (r + 10) - Math.abs(st) * 0.4;
+    const fx = x + Math.cos(a) * (r + 22), fy = y + Math.sin(a) * (r + 22) + 4 + Math.abs(st) * 0.5;
+    c.beginPath(); c.moveTo(hx, hy); c.lineTo(kx, ky); c.lineTo(fx, fy); c.stroke();
+    c.fillStyle = "#67e8f9"; c.beginPath(); c.arc(kx, ky, 2.2, 0, Math.PI * 2); c.fill();
+  }
+  // stalowy korpus: sześciokąt z płytami i nitami
+  c.fillStyle = "#334155"; c.strokeStyle = "#0f172a"; c.lineWidth = 3;
+  c.beginPath();
+  for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2 + Math.PI / 6; const px = x + Math.cos(a) * r, py = y + Math.sin(a) * r * 0.92; i ? c.lineTo(px, py) : c.moveTo(px, py); }
+  c.closePath(); c.fill(); c.stroke();
+  c.fillStyle = "#94a3b8";
+  for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2 + Math.PI / 6; c.beginPath(); c.arc(x + Math.cos(a) * r * 0.8, y + Math.sin(a) * r * 0.74, 1.6, 0, Math.PI * 2); c.fill(); }
+  // zarażona tkanka w środku: pulsująca plama z mackami
+  const pulse = rage ? 1.6 : 1;
+  c.beginPath();
+  for (let j = 0; j <= 28; j++) {
+    const a = (j / 28) * Math.PI * 2, rr = r * 0.5 * (1 + 0.12 * Math.sin(a * 3 + t * 3 * pulse) + 0.06 * Math.sin(a * 5 - t * 4));
+    const px = x + Math.cos(a) * rr, py = y + Math.sin(a) * rr;
+    j ? c.lineTo(px, py) : c.moveTo(px, py);
+  }
+  const g = c.createRadialGradient(x, y, 1, x, y, r * 0.55);
+  g.addColorStop(0, rage ? "#fecaca" : "#d9f99d"); g.addColorStop(0.5, rage ? "#be123c" : "#7e22ce"); g.addColorStop(1, "#2e1065");
+  c.fillStyle = g; c.fill();
+  c.strokeStyle = rage ? "#fb7185" : "#a3e635"; c.lineWidth = 1.6; c.shadowColor = c.strokeStyle; c.shadowBlur = 6;
+  for (let i = 0; i < 5; i++) { // macki
+    const a = (i / 5) * Math.PI * 2 + t * 0.3, len = r * (0.8 + 0.2 * Math.sin(t * 4 * pulse + i));
+    const mx = x + Math.cos(a) * len * 0.5 + Math.sin(t * 5 + i) * 4, my = y + Math.sin(a) * len * 0.5 + Math.cos(t * 5 + i) * 4;
+    c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo(mx, my, x + Math.cos(a) * len, y + Math.sin(a) * len); c.stroke();
+  }
+  c.shadowBlur = 0;
+  // szept: cząsteczki krążące wokół ciała
+  c.fillStyle = "rgba(192,132,252,0.8)";
+  for (let i = 0; i < 6; i++) {
+    const a = t * 1.2 + (i * Math.PI) / 3, d = r + 14 + 4 * Math.sin(t * 3 + i);
+    c.globalAlpha = k * (0.2 + 0.25 * (0.5 + 0.5 * Math.sin(t * 4 + i)));
+    c.beginPath(); c.arc(x + Math.cos(a) * d, y + Math.sin(a) * d * 0.8, 1.6, 0, Math.PI * 2); c.fill();
+  }
+  c.globalAlpha = k;
+  // antena z migającą, organiczną żarówką zamiast oczu
+  c.strokeStyle = "#334155"; c.lineWidth = 2; c.beginPath(); c.moveTo(x, y - r * 0.9); c.lineTo(x + 2, y - r * 0.9 - 14); c.stroke();
+  const blink = 0.6 + 0.4 * Math.sin(t * 5);
+  c.fillStyle = rage ? "#f43f5e" : "#a3e635"; c.shadowColor = c.fillStyle; c.shadowBlur = 10 * blink;
+  c.globalAlpha = k * blink; c.beginPath(); c.arc(x + 2, y - r * 0.9 - 16, 3.2, 0, Math.PI * 2); c.fill();
+  c.restore();
+}
+// Gdy wezwany Głos Szumu jest w sali, a jej pokój nie istnieje (np. wznowiony rajd), buduje go od razu
+function v2dGlosEnsure() {
+  if (!raid || raid.over || !raid.glosSummoned || raid.glosKilled || raid.node !== V2C_GLOS_ROOM || V2C.rooms[V2C_GLOS_ROOM]) return;
+  const en = MAP.nodes[V2C_GLOS_ROOM] && MAP.nodes[V2C_GLOS_ROOM].enemy;
+  if (en && getViewMode() === "2d") v2dTryLive(en.id);
+}
+function v2cBossBar(c, W) {
+  v2dGlosEnsure();
+  if (V2C.ammoMsgUntil && performance.now() < V2C.ammoMsgUntil) {
+    c.save();
+    c.fillStyle = "rgba(127,29,29,0.9)"; c.strokeStyle = "#fca5a5"; c.lineWidth = 2;
+    c.fillRect(W / 2 - 200, 60, 400, 34); c.strokeRect(W / 2 - 200, 60, 400, 34);
+    c.fillStyle = "#fee2e2"; c.font = "bold 14px sans-serif"; c.textAlign = "center";
+    c.fillText("BOSS UPUŚCIŁ AMUNICJE! SHIFT+R", W / 2, 82);
+    c.restore();
+  }
+  const room = V2C.rooms[raid.node];
+  const b = room && room.enemies.find((e) => e.boss && e.alive);
+  if (!b) return;
+  if (b.phaseIntro > 0 || b.phaseGame) v2cPhaseBanner(c, W, b);
+  const bw = 430, x = 16, y = 24, h = 12; // z lewej, żeby nie zasłaniać minimapy
+  const f = Math.max(0, b.hp / b.maxHp);
+  b.ghost = b.ghost === undefined ? f : b.ghost + (f - b.ghost) * 0.06;
+  c.save();
+  c.font = "700 12px 'Share Tech Mono', monospace"; c.textAlign = "center"; c.fillStyle = "#fecdd3";
+  c.textAlign = "left"; c.fillText(b.name.toUpperCase(), x, y - 7); c.textAlign = "center";
+  c.fillStyle = "rgba(2,6,12,0.85)"; c.fillRect(x - 3, y - 3, bw + 6, h + 6);
+  c.fillStyle = "#3f0d16"; c.fillRect(x, y, bw, h);
+  c.fillStyle = "#fde68a"; c.fillRect(x, y, bw * b.ghost, h);
+  const g = c.createLinearGradient(0, y, 0, y + h); g.addColorStop(0, "#fb7185"); g.addColorStop(1, "#9f1239");
+  c.fillStyle = g; c.fillRect(x, y, bw * f, h);
+  c.fillStyle = "rgba(255,255,255,0.75)"; [0.6, 0.3].forEach((t) => c.fillRect(x + bw * t - 1, y - 2, 2, h + 4));
+  c.strokeStyle = "#fecdd3"; c.lineWidth = 1; c.strokeRect(x - 3, y - 3, bw + 6, h + 6);
+  c.font = "600 11px 'Share Tech Mono', monospace"; c.fillStyle = "#fff1f2"; c.textAlign = "right";
+  c.fillText(`${Math.max(0, Math.ceil(b.hp))} / ${b.maxHp}`, x + bw, y + h + 14);
+  c.textAlign = "left";
+  if (b.phaseGame) { c.fillStyle = "#67e8f9"; c.fillText(`MINIGRA FAZY: ${b.phaseGame.ok}/${b.phaseGame.need} · BOSS NIEŚMIERTELNY`, x, y + h + 14); }
+  else if (f <= 0.6) { c.fillStyle = "#fb7185"; c.fillText(f <= 0.33 ? "FAZA 3 · SZAŁ" : "FAZA 2 · WŚCIEKŁA", x, y + h + 14); }
+  c.restore();
+}
+
+
+// Strażnik Sygnału: sekwencja "rytmu". Podkładki pulsują i kurczą się do krawędzi; trzeba wejść na nią albo strzelić w nią
+// dokładnie w oknie czasowym (pierścień na krawędzi). Dobrze: Strażnik traci HP i zostaje ogłuszony. Źle: wachlarz pocisków.
+function v2cPadResolve(room, p, ok) {
+  if (p.done) return;
+  p.done = true;
+  const boss = room.enemies.find((e) => e.boss && e.alive);
+  fxRing(p.x, p.y, ok ? "#67e8f9" : "#f87171", 30);
+  if (!boss) return;
+  if (boss.phaseGame) {
+    // Minigra fazy: trzeba zaliczyć `need` podkładek; porażka = wachlarz, bez obrażeń
+    if (ok) { boss.phaseGame.ok++; log(`[FAZA] Rytm ${boss.phaseGame.ok}/${boss.phaseGame.need}.`, "tip"); }
+    else { log("[FAZA] Pudło! Strażnik odpowiada wachlarzem.", "danger"); const ux = V2D.x - boss.x, uy = V2D.y - boss.y, d = Math.hypot(ux, uy) || 1; v2cBossFire(boss, "fan", ux / d, uy / d); }
+    if (boss.phaseGame.ok >= boss.phaseGame.need) {
+      boss.phaseGame = null; boss.invuln = false; room.pads = [];
+      boss.tele = null; boss.bossCd = 1.4;
+      log("[FAZA] Minigra zaliczona! Boss znów podatny na obrażenia.", "tip");
+      fxRing(boss.x, boss.y, "#67e8f9", 90);
+    }
+    return;
+  }
+  if (ok) {
+    boss.stunT = 1.2; boss.tele = null; boss.bossCd = Math.max(boss.bossCd || 0, 1.6);
+    log("[SYGNAŁ] Trafienie w rytm! Strażnik ogłuszony.", "tip");
+    boss.hp -= Math.round(boss.maxHp * 0.06);
+    fxNum(boss.x, boss.y - 30, "-6%", "#67e8f9");
+    if (boss.hp <= 0) v2cKill(boss);
+  } else {
+    log("[SYGNAŁ] Zły rytm! Strażnik odpowiada wachlarzem.", "danger");
+    const ux = V2D.x - boss.x, uy = V2D.y - boss.y, d = Math.hypot(ux, uy) || 1;
+    v2cBossFire(boss, "fan", ux / d, uy / d);
+  }
+}
+function v2cPadsUpdate(dt) {
+  const room = V2C.rooms[raid.node];
+  if (!room || !room.pads || !room.pads.length) return;
+  const boss = room.enemies.find((e) => e.boss && e.alive);
+  if (!boss) { room.pads = []; return; }
+  if (boss.phaseGame) { // minigra fazy: 5 pól, tryb "order" (kolejność z numerów) albo "memory" (powtórz błysk)
+    const g = boss.phaseGame;
+    room.pads.forEach((p, i) => { p.lit = g.litIdx === i; });
+    if (g.show) { // memory: pokaz kolejnosci, pola zapalają się po kolei
+      g.show.t -= dt;
+      if (g.show.t <= 0) {
+        g.show.i++; g.show.t = 0.7;
+        if (g.show.i > g.seq.length) { g.show = null; g.litIdx = -1; log("[FAZA] Teraz powtórz kolejność!", "tip"); }
+        else g.litIdx = g.seq[g.show.i - 1];
+      }
+    } else {
+      const touched = room.pads.find((q) => !q.done && Math.hypot(V2D.x - q.x, V2D.y - q.y) < 24);
+      if (touched) {
+        const idx = room.pads.indexOf(touched);
+        const good = g.mode === "order" ? touched.n === g.next : idx === g.seq[g.next];
+        if (good) {
+          touched.done = true; g.next++; g.ok++; fxRing(touched.x, touched.y, "#67e8f9", 30);
+          log(`[FAZA] Dobrze ${g.ok}/${g.need}.`, "tip");
+        } else {
+          fxRing(touched.x, touched.y, "#f87171", 40);
+          log(g.mode === "order" ? "[FAZA] Zła kolejność! Zaczynasz od 1." : "[FAZA] Źle! Pokażę kolejność jeszcze raz.", "danger");
+          room.pads.forEach((q) => { q.done = false; });
+          g.ok = 0;
+          if (g.mode === "order") g.next = 1;
+          else { g.next = 0; g.seq = v2cShuffle([0, 1, 2, 3, 4]); g.show = { i: 0, t: 1.0 }; }
+        }
+      }
+    }
+    if (g.ok >= g.need) {
+      boss.phaseGame = null; boss.invuln = false; room.pads = []; boss.tele = null; boss.bossCd = 1.4;
+      log("[FAZA] Minigra zaliczona! Boss znów podatny na obrażenia.", "tip");
+      fxRing(boss.x, boss.y, "#67e8f9", 90);
+      return;
+    }
+    if (!g.show) g.left -= dt;
+    if (g.left <= 0) {
+      const dd = Math.hypot(V2D.x - boss.x, V2D.y - boss.y) || 1;
+      log("[FAZA] Czas minął! Boss odpowiada wachlarzem, minigra zaczyna się od nowa.", "danger");
+      v2cBossFire(boss, "fan", (V2D.x - boss.x) / dd, (V2D.y - boss.y) / dd);
+      v2cPhaseRow(boss);
+    }
+    return;
+  }
+  room.pads.forEach((p) => {
+    if (p.done) return;
+    p.t += dt;
+    if (p.t < 0) return; // jeszcze nie pojawiła się
+    if (Math.hypot(V2D.x - p.x, V2D.y - p.y) < 22) v2cPadResolve(room, p, Math.abs(p.t - 1.2) <= 0.22);
+    else if (p.t > 1.5) v2cPadResolve(room, p, false);
+  });
+  room.pads = room.pads.filter((p) => !p.done || p.t < 1.9);
+}
+// Strzał gracza w podkładkę: trafienie liczy się tylko w oknie
+function v2cPadHit(x, y) {
+  const room = V2C.rooms[raid.node];
+  if (!room || !room.pads) return false;
+  const p = room.pads.find((q) => !q.done && !q.row && q.t >= 0 && Math.hypot(q.x - x, q.y - y) < 22);
+  if (!p) return false;
+  v2cPadResolve(room, p, Math.abs(p.t - 1.2) <= 0.22);
+  return true;
+}
+// Minigra fazy: 5 pól w rzędzie przed bossem; tryb zależy od fazy (order / memory)
+function v2cShuffle(arr) { const a = arr.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+function v2cPhaseRow(en) {
+  const room = V2C.rooms[raid.node];
+  if (!room || !en.phaseGame) return;
+  const g = en.phaseGame, cx = V2D.RW / 2, cy = V2D.RH / 2;
+  let y = cy + 130;
+  if ([0, 1, 2, 3, 4].some((i) => v2cBlocked(cx + (i - 2) * 96, y, 24))) y = cy - 130;
+  room.pads = [];
+  for (let i = 0; i < 5; i++) room.pads.push({ x: cx + (i - 2) * 96, y, t: 0, done: false, row: true, n: 0, lit: false });
+  g.ok = 0; g.left = 15;
+  if (g.mode === "order") { const perm = v2cShuffle([1, 2, 3, 4, 5]); room.pads.forEach((p, i) => { p.n = perm[i]; }); g.next = 1; g.show = null; }
+  else { g.seq = v2cShuffle([0, 1, 2, 3, 4]); g.show = { i: 0, t: 1.0 }; g.litIdx = -1; g.next = 0; }
+}
+// Przejście fazy bossa (66% i 33% HP): minigra rytmu, boss nieśmiertelny do jej zaliczenia
+function v2cBossPhaseCheck(en) {
+  const PH = [0.66, 0.33];
+  if (en.phaseIdx === undefined) en.phaseIdx = 0;
+  if (en.phaseIdx >= PH.length || !(en.hp <= en.maxHp * PH[en.phaseIdx])) return;
+  en.phaseIdx++;
+  en.invuln = true; en.tele = null; en.dash = 0;
+  en.phaseGame = en.id === "choir_glos" ? { need: 6, ok: 0, left: 45, mode: "phantoms", spawnT: 0 } : { need: 5, ok: 0, left: 15, mode: en.phaseIdx === 1 ? "order" : "memory" };
+  en.phaseIntro = 3; // najpierw idzie na środek i pulsuje 3 s, dopiero potem podkładki
+  { const r = V2C.rooms[raid.node]; if (r) r.pads = []; }
+  log(`[FAZA ${en.phaseIdx + 1}] Boss przechodzi w nową fazę! Zalicz rytm (5/6), zanim zadasz mu obrażenia.`, "danger");
+  fxRing(en.x, en.y, "#e11d48", 80);
+}
+// Startuje sekwencję 4 podkładek (2D, Strażnik Sygnału)
+function v2cPadSequence(en, n, phase) {
+  const room = V2C.rooms[raid.node];
+  if (!room) return;
+  room.pads = phase ? [] : room.pads || [];
+  for (let i = 0; i < n; i++) {
+    let x = 0, y = 0;
+    for (let t = 0; t < 60; t++) {
+      x = 80 + Math.random() * (V2D.RW - 160); y = 80 + Math.random() * (V2D.RH - 160);
+      if (!v2cBlocked(x, y, 24) && !room.pads.some((q) => !q.done && Math.hypot(q.x - x, q.y - y) < 170)) break;
+    }
+    room.pads.push({ x, y, t: -i * 2.4, done: false }); // co 2.4 s, tylko jedna podkładka aktywna naraz
+  }
+}
+
+// Walka z bossem: gdy skończy się amunicja do broni palnej, spada po 1 sztuce co 3 s, aż będzie 6
+function v2cBossAmmoUpdate(dt) {
+  const room = V2C.rooms[raid.node];
+  if (!room || !room.enemies.some((e) => e.boss && e.alive)) { V2C.ammoRain = null; return; }
+  const { w } = v2cSpec();
+  const id = w && w.ammo;
+  if (!id) return;
+  if (!V2C.ammoRain && countItem(raid.bag, id) < 1) V2C.ammoRain = { id, t: 0 };
+  if (!V2C.ammoRain) return;
+  V2C.ammoRain.t += dt;
+  if (V2C.ammoRain.t < 3) return;
+  V2C.ammoRain.t = 0;
+  if (countItem(raid.bag, id) >= 55) { V2C.ammoRain = null; return; }
+  // Paczka czeka na ziemi, aż ją zabierzesz (Shift+R); następna dopiero po podniesieniu poprzedniej
+  if (countItem(groundOf(raid.node), id) > 0) return;
+  const qty = 15 + Math.floor(Math.random() * 8); // 15–22 sztuki
+  addToContainer(groundOf(raid.node), id, qty);
+  V2C.ammoMsgUntil = performance.now() + 3000;
+  log(`[AMUNICJA] Boss upuścił ${qty} szt. ${ITEMS[id]?.name || id}. SHIFT+R zbiera.`, "tip");
+}
+
+function v2cEnemiesUpdate(dt) {
+  v2cPhantomPhaseTick(dt);
+  if ((V2C.phantomQueue || 0) > 0 && raid && !raid.over) { V2C.phantomQueue--; v2dSpawnPhantom(); }
+  const room = V2C.rooms[raid.node];
+  if (!room || raid.over) return;
+  room.enemies.forEach((en) => {
+    if (!en.alive) return;
+    if (en.placeNear) { const p = v2dGlosSpot(); en.x = p.x; en.y = p.y; en.placeNear = false; } // boss startuje w kadrze, obok gracza
+    if (en.phantom) { v2cPhantomTick(en, dt); return; }
+    if (!en.aware) {
+      const aggroR = V2C_AGGRO * Math.min(1.3, Math.max(0.4, 1 - v2dStat("stealth") / 100)); // Stealth zawęża zasięg wykrycia
+      if (room.alerted || Math.hypot(V2D.x - en.x, V2D.y - en.y) < aggroR) { en.aware = true; fxNum(en.x, en.y - 26, "!", "#f87171"); }
+      else return;
+    }
+    en.cool -= dt;
+    en.attack -= dt;
+    if (en.variant) { en.smokeT = (en.smokeT ?? 4) - dt; if (en.smokeT <= 0) { en.smokeT = 4; v2cSmokeVolley(en); } }
+    const m = en.mech || {};
+    const dx = V2D.x - en.x, dy = V2D.y - en.y, d = Math.hypot(dx, dy) || 1;
+    const ux = dx / d, uy = dy / d;
+    let mx = 0, my = 0;
+    const beh = en.behaviour;
+
+    if (beh === "shooter") {
+      // Strzelec: trzyma dystans; seria (shots) wystrzelana co 0.12 s
+      const range = m.range || 360;
+      if (d > range * 0.6) { mx = ux * 40; my = uy * 40; }
+      else if (d < range * 0.3) { mx = -ux * 40; my = -uy * 40; }
+      if (en.cool <= 0 && d < range) {
+        en.cool = m.cool || 1.6;
+        // Seria losowo 1–3 pocisków
+        en.shotsLeft = randInt(1, 3) - 1; en.shotT = 0.12;
+        v2cEnemyShot(en, ux, uy);
+      }
+      if (en.shotsLeft > 0) {
+        en.shotT -= dt;
+        if (en.shotT <= 0) { en.shotT = 0.12; en.shotsLeft--; v2cEnemyShot(en, ux, uy); }
+      }
+    } else if (beh === "spitter") {
+      // Plwacz: podchodzi do zasięgu, staje (stand s) i pluje kwasem, potem się odsuwa
+      const range = m.range || 150;
+      en.state = en.state || "approach";
+      en.stateT = (en.stateT || 0) - dt;
+      if (en.state === "approach") {
+        if (d > range) { mx = ux * 58; my = uy * 58; }
+        else { en.state = "spit"; en.stateT = m.stand || 2; en.spitCool = 0; }
+      } else if (en.state === "spit") {
+        en.spitCool = (en.spitCool || 0) - dt;
+        if (en.spitCool <= 0) { en.spitCool = 0.5; v2cSpitAt(en); }
+        if (en.stateT <= 0) { en.state = "rest"; en.stateT = 1.5; }
+        if (d < 30 && en.attack <= 0) v2cEnemyHit(en);
+      } else {
+        mx = -ux * 50; my = -uy * 50;
+        if (en.stateT <= 0) en.state = "approach";
+      }
+    } else if (beh === "heavy") {
+      // Ciężki: wolny, przed uderzeniem stoi i sygnalizuje (windup), potem uderzenie obszarowe
+      const rad = m.radius || 72;
+      if (en.windupT > 0) {
+        en.windupT -= dt;
+        if (en.windupT <= 0) {
+          en.slamFx = 0.4;
+          fxRing(en.x, en.y, "#f87171", rad);
+          if (d < rad + V2D.R && Math.random() < en.acc && !v2dDodge()) {
+            const dm = v2cArr(en.dmg, 6);
+            damage(dm, en.name);
+            fxNum(V2D.x, V2D.y - 18, dm, "#f87171");
+          }
+          en.cool = m.cd || 2.5;
+        }
+      } else if (en.cool <= 0 && d < rad * 0.9) {
+        en.windupT = m.windup || 1.2;
+      } else {
+        mx = ux * (m.speed || 36); my = uy * (m.speed || 36);
+      }
+    } else if (beh === "stalker") {
+      // Tropiciel: krąży wokół gracza i wyskakuje z cienia (krótki rywek)
+      if (en.dashT > 0) {
+        en.dashT -= dt;
+        mx = en.dsx * 260; my = en.dsy * 260;
+        if (d < 26 && en.attack <= 0) v2cEnemyHit(en);
+      } else if (en.cool <= 0 && d > 40 && d < 150) {
+        en.dashT = 0.28; en.dsx = ux; en.dsy = uy; en.cool = m.cd || 2.2;
+      } else if (d > 70) {
+        mx = ux * (m.speed || 95); my = uy * (m.speed || 95);
+      } else {
+        en.dir = en.dir || 1;
+        mx = -uy * 110 * en.dir + ux * (d - 60); my = ux * 110 * en.dir + uy * (d - 60);
+      }
+    } else if (beh === "pounce") {
+      // Ecruwół: patroluje, a z odległości skacze w przód
+      if (en.pounceT > 0) {
+        en.pounceT -= dt;
+        mx = en.pdx * 240; my = en.pdy * 240;
+        if (d < 26 && en.attack <= 0) v2cEnemyHit(en);
+      } else if (en.cool <= 0 && d > 80 && d < 170) {
+        en.pounceT = 0.35; en.pdx = ux; en.pdy = uy; en.cool = 2.2;
+      } else if (d > 170) {
+        en.travel = (en.travel || 0) + dt;
+        mx = en.dir * 34;
+        if (en.travel > 1.6) { en.dir *= -1; en.travel = 0; }
+      } else { mx = ux * 40; my = uy * 40; }
+    } else if (beh === "boss") {
+      const bm = v2cBossUpdate(en, d, ux, uy, dt);
+      mx = bm.mx; my = bm.my;
+    } else if (beh === "phantom") {
+      // Zjawa: dryfuje ku graczowi, nie atakuje dotykiem
+      mx = ux * (m.speed || 24); my = uy * (m.speed || 24);
+    } else {
+      // Rush / runner: idzie do gracza i bije w zwarciu
+      const sp = m.speed || 58;
+      mx = ux * sp; my = uy * sp;
+      if (d < 26 && en.attack <= 0) v2cEnemyHit(en);
+    }
+    if (en.human) {
+      // Ludzie: szybsi i robią uniki (boczne uskoki w walce)
+      mx *= 2.2; my *= 2.2;
+      if (d < 320) { const side = Math.sin(performance.now() / 260 + en.x * 0.05); mx += -uy * 130 * side; my += ux * 130 * side; }
+    }
+    const nx = en.x + mx * dt, ny = en.y + my * dt;
+    if (!v2cBlocked(nx, en.y)) en.x = Math.min(V2D.RW - 16, Math.max(16, nx));
+    if (!v2cBlocked(en.x, ny)) en.y = Math.min(V2D.RH - 16, Math.max(16, ny));
+  });
+}
+
+// Plwocina: lot pocisku, kałuża kwasu pod celem, bezpośrednie trafienie daje efekt żółci (-HP przez kilka sekund)
+function v2cSpitAt(en) {
+  const room = V2C.rooms[raid.node];
+  if (!room) return;
+  room.blobs = room.blobs || [];
+  const tx = V2D.x + (Math.random() - 0.5) * 16, ty = V2D.y + (Math.random() - 0.5) * 16;
+  room.blobs.push({ x: en.x, y: en.y, tx, ty, t: 0, dur: 0.55, dmg: v2cArr(en.dmg, 6) });
+  fxSpark(en.x, en.y, "#a3e635", 5);
+}
+function v2cBileUpdate(dt) {
+  const room = V2C.rooms[raid.node];
+  if (!room || raid.over) return;
+  room.blobs = (room.blobs || []).filter((b) => {
+    b.t += dt;
+    if (b.t < b.dur) return true;
+    room.acid = room.acid || [];
+    room.acid.push({ x: b.tx, y: b.ty, r: 30, life: 5, dmg: Math.max(2, Math.round(b.dmg * 0.35)), tick: 0 });
+    fxSpark(b.tx, b.ty, "#84cc16", 8);
+    if (Math.hypot(V2D.x - b.tx, V2D.y - b.ty) < 22 + V2D.R * 0.5) {
+      damage(v2dToxic(Math.max(1, Math.round(b.dmg * 0.4))), "żółć");
+      fxNum(V2D.x, V2D.y - 18, "ŻÓŁĆ", "#a3e635");
+      V2C.bileT = 5;
+    }
+    return false;
+  });
+  room.acid = (room.acid || []).filter((a) => {
+    a.life -= dt; a.tick -= dt;
+    if (Math.hypot(V2D.x - a.x, V2D.y - a.y) < a.r && a.tick <= 0) {
+      a.tick = 0.5;
+      damage(v2dToxic(a.dmg), "kwas");
+      fxNum(V2D.x, V2D.y - 18, a.dmg, "#a3e635");
+    }
+    return a.life > 0;
+  });
+  if (V2C.bileT > 0) {
+    V2C.bileT -= dt;
+    V2C.bileTick = (V2C.bileTick || 0) - dt;
+    if (V2C.bileTick <= 0) { V2C.bileTick = 1; damage(v2dToxic(2), "żółć"); fxNum(V2D.x, V2D.y - 26, 2, "#a3e635"); }
+  }
+}
+function v2cBileHud(c) {
+  if (!(V2C.bileT > 0)) return;
+  c.save();
+  c.font = "600 11px 'Share Tech Mono', monospace"; c.textAlign = "center";
+  c.fillStyle = "#a3e635";
+  c.fillText(`ŻÓŁĆ ${Math.ceil(V2C.bileT)} s`, V2D.x, V2D.y - V2D.R - 14);
+  c.restore();
+}
+
+function v2cFxUpdate(dt) {
+  V2C.fx = V2C.fx.filter((f) => {
+    f.life -= dt;
+    if (f.k === "p") { f.x += f.vx * dt; f.y += f.vy * dt; f.vx *= 0.9; f.vy *= 0.9; }
+    if (f.k === "n") f.y -= 40 * dt;
+    return f.life > 0;
+  });
+  const room = V2C.rooms[raid.node];
+  if (room) room.enemies.forEach((en) => {
+    en.flash = Math.max(0, (en.flash || 0) - dt);
+    en.squash = Math.max(0, (en.squash || 0) - dt);
+    if (en.alertT !== undefined) en.alertT = Math.max(0, en.alertT - dt);
+    en.slash = Math.max(0, (en.slash || 0) - dt);
+    if (en.dying > 0) en.dying = Math.max(0, en.dying - dt);
+  });
+}
+
+function v2dCombatUpdate(dt) {
+  if (typeof v2lUpdate === "function") v2lUpdate();
+  v2cFxUpdate(dt);
+  // Odrzut wrogów: zanika po trafieniu
+  const kr = V2C.rooms[raid.node];
+  if (kr) kr.enemies.forEach((en) => {
+    if (!en.alive || !(Math.abs(en.kbx || 0) + Math.abs(en.kby || 0) > 1)) return;
+    const nx = en.x + en.kbx * dt, ny = en.y + en.kby * dt;
+    if (!v2cBlocked(nx, en.y)) en.x = Math.min(V2D.RW - 16, Math.max(16, nx));
+    if (!v2cBlocked(en.x, ny)) en.y = Math.min(V2D.RH - 16, Math.max(16, ny));
+    en.kbx *= 0.8; en.kby *= 0.8;
+  });
+  if (!is2DActive() || qteActive || raid.terminal) return;
+  v2cFireUpdate(dt);
+  v2cEnemiesUpdate(dt);
+  v2cSeparate();
+  v2cBulletsUpdate(dt);
+  v2cPadsUpdate(dt);
+  v2cBossAmmoUpdate(dt);
+  v2cBileUpdate(dt);
+  V2C.flashes = V2C.flashes.filter((f) => { if (f.wait > 0) { f.wait -= dt; return true; } f.t -= dt; return f.t > 0; });
+}
+
+// Rysowanie wrogów, pocisków i celownika
+// === HALUCYNACJE (karabin Chóru) w 2D: zjawa dryfuje do gracza, wysysa głód/pragnienie, znika po 2 dotknięciach lub po czasie ===
+V2C.phantomQueue = 0;
+V2C.wisps = [];
+
+// Zjawa pojawia się w pobliżu gracza z mgiełką (wejście z zanikania)
+function v2dSpawnPhantom() {
+  if (!raid || raid.over) return;
+  const W = V2D.RW, H = V2D.RH;
+  const room = V2C.rooms[raid.node] || (V2C.rooms[raid.node] = { enemies: [], cleared: false });
+  const a = Math.random() * Math.PI * 2;
+  const x = Math.min(W - 60, Math.max(60, V2D.x + Math.cos(a) * 240));
+  const y = Math.min(H - 60, Math.max(60, V2D.y + Math.sin(a) * 240));
+  room.enemies.push({
+    id: "zjawa_chor", name: "Zjawa Szumu", phantom: true, invuln: false, shield: 2, shieldMax: 2, aware: true, alive: true, boss: false, warden: false,
+    x, y, r: 14, hp: 1, maxHp: 1, dmg: [0, 0], acc: 0, behaviour: "phantom", mech: {}, human: false,
+    cool: 1, attack: 0, dir: 1, travel: 0, life: 12, touches: 0, touchCd: 0.6, fadeIn: 0, phantomGone: false,
+  });
+  room.cleared = false;
+  fxRing(x, y, "#9ca3af", 30);
+  log("Z cienia wyłania się zjawa.", "danger");
+}
+
+// Minigra Głosu Szumu: zjawy pojawiają się co kilka sekund, zabicie = +1 do zaliczenia fazy
+function v2cBossOf() { const room = V2C.rooms[raid.node]; return room && room.enemies.find((e) => e.boss && e.alive); }
+function v2cPhantomKilled() {
+  const boss = v2cBossOf();
+  if (!boss || !boss.phaseGame || boss.phaseGame.mode !== "phantoms") return;
+  const g = boss.phaseGame;
+  g.ok++;
+  log(`[FAZA] Zjawa zniszczona ${g.ok}/${g.need}.`, "tip");
+  if (g.ok >= g.need) v2cPhantomPhaseEnd(boss);
+}
+function v2cPhantomPhaseEnd(boss) {
+  const room = V2C.rooms[raid.node];
+  boss.phaseGame = null; boss.invuln = false; boss.tele = null; boss.bossCd = 1.4;
+  if (room) { room.enemies.forEach((e) => { if (e.phantom && e.alive) v2cPhantomDissolve(e); }); room.pads = []; }
+  log("[FAZA] Zjawy zniknęły! Boss znów podatny na obrażenia.", "tip");
+  fxRing(boss.x, boss.y, "#67e8f9", 90);
+}
+function v2cPhantomPhaseTick(dt) {
+  const boss = v2cBossOf();
+  if (!boss || !boss.phaseGame || boss.phaseGame.mode !== "phantoms" || boss.phaseIntro > 0) return;
+  const g = boss.phaseGame, room = V2C.rooms[raid.node];
+  g.left -= dt;
+  if (g.left <= 0) { // czas minął: zjawy znikają, licznik od zera
+    g.left = 45; g.ok = 0;
+    room.enemies.forEach((e) => { if (e.phantom && e.alive) v2cPhantomDissolve(e); });
+    const dd = Math.hypot(V2D.x - boss.x, V2D.y - boss.y) || 1;
+    log("[FAZA] Czas minął! Boss odpowiada wachlarzem, zjawy wracają od zera.", "danger");
+    v2cBossFire(boss, "fan", (V2D.x - boss.x) / dd, (V2D.y - boss.y) / dd);
+  }
+  const alive = room.enemies.filter((e) => e.phantom && e.alive).length;
+  g.spawnT = (g.spawnT || 0) - dt;
+  if (g.spawnT <= 0 && alive < 3) { g.spawnT = 2.2; if (typeof v2dSpawnPhantom === "function") v2dSpawnPhantom(); }
+}
+
+// Ruch zjawy: dryfuje ku graczowi, falująco
+function v2cPhantomTick(en, dt) {
+  en.life -= dt;
+  en.fadeIn = Math.min(1, (en.fadeIn || 0) + dt * 1.2);
+  en.touchCd = (en.touchCd || 0) - dt;
+  const dx = V2D.x - en.x, dy = V2D.y - en.y, d = Math.hypot(dx, dy) || 1;
+  const sp = 44 + 12 * Math.sin(performance.now() / 420);
+  // Mocne uniki: co 1,4–2,2 s szybki skok w bok (w lewo lub w prawo) względem gracza
+  en.dodgeCd = (en.dodgeCd === undefined ? 1.0 : en.dodgeCd) - dt;
+  if (en.dodgeCd <= 0) {
+    en.dodgeCd = 1.4 + Math.random() * 0.8;
+    const side = Math.random() < 0.5 ? 1 : -1;
+    en.dashT = 0.32; en.dashVx = (-dy / d) * side * 340; en.dashVy = (dx / d) * side * 340;
+    fxRing(en.x, en.y, "#c4b5fd", 14);
+  }
+  if (en.dashT > 0) { en.dashT -= dt; en.x += en.dashVx * dt; en.y += en.dashVy * dt; }
+  else if (d > 26) { en.x += (dx / d) * sp * dt; en.y += (dy / d) * sp * dt; }
+  en.x = Math.min(V2D.RW - 16, Math.max(16, en.x)); en.y = Math.min(V2D.RH - 16, Math.max(16, en.y));
+  // Jeden pocisk wypaczenia co 3 s
+  en.shotCd = (en.shotCd === undefined ? 2.0 : en.shotCd) - dt;
+  if (en.shotCd <= 0 && d < 420) {
+    en.shotCd = 3;
+    const a = Math.atan2(dy, dx), spd = 300;
+    V2C.bullets.push({ x: en.x, y: en.y, vx: Math.cos(a) * spd, vy: Math.sin(a) * spd, from: "e", smoke: true, dmg: 0, acc: 1, life: 3, src: en.name }); // ta sama dymna kula co u Wypaczonych
+    fxRing(en.x, en.y, "#a855f7", 10);
+  }
+  if (d < 34 && en.touchCd <= 0) { en.touchCd = 2.2; v2cPhantomTouch(en); }
+  if (en.life <= 0 || en.touches >= 2) v2cPhantomDissolve(en);
+}
+
+// Dotknięcie: wysysa głód albo pragnienie 4-8% (jak w trybie turowym)
+function v2cPhantomTouch(en) {
+  en.touches = (en.touches || 0) + 1;
+  const amt = 4 + Math.floor(Math.random() * 5);
+  if (Math.random() < 0.5) {
+    save.hunger = Math.max(0, (save.hunger || 0) - amt);
+    log(`Zjawa wysysa twoje siły: głód -${amt}%.`, "warn");
+    fxNum(V2D.x, V2D.y - 22, `-${amt}% głodu`, "#c4b5fd");
+  } else {
+    save.thirst = Math.max(0, (save.thirst || 0) - amt);
+    log(`Zjawa wysysa twoje siły: pragnienie -${amt}%.`, "warn");
+    fxNum(V2D.x, V2D.y - 22, `-${amt}% wody`, "#c4b5fd");
+  }
+  writeSave(save);
+  for (let i = 0; i < 10; i++) V2C.wisps.push(v2cWisp(V2D.x, V2D.y, "#c4b5fd"));
+  fxRing(V2D.x, V2D.y, "#c4b5fd", 22);
+  if (typeof render === "function") render();
+}
+
+// Zniknięcie zjawy: rozpływa się w cząsteczki
+function v2cPhantomDissolve(en, killed) {
+  for (let i = 0; i < 16; i++) V2C.wisps.push(v2cWisp(en.x, en.y, "#9ca3af"));
+  en.alive = false;
+  en.phantomGone = true;
+  const room = V2C.rooms[raid.node];
+  if (room) {
+    room.enemies = room.enemies.filter((e) => !e.phantomGone);
+    if (!room.enemies.some((e) => e.alive)) room.cleared = true;
+  }
+  log("Zjawa rozpływa się w powietrzu. Nic po niej nie zostaje.", "tip");
+}
+
+function v2cWisp(x, y, col) {
+  const a = Math.random() * Math.PI * 2, s = 20 + Math.random() * 50;
+  return { x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 10, col, born: performance.now(), life: 0.9 + Math.random() * 0.5 };
+}
+
+// Cząsteczki po zjawie (gasną, unoszą się)
+function v2cDrawWisps(c) {
+  const now = performance.now();
+  V2C.wisps = V2C.wisps.filter((w) => (now - w.born) / 1000 < w.life);
+  c.save();
+  V2C.wisps.forEach((w) => {
+    const age = (now - w.born) / 1000, k = 1 - age / w.life;
+    const x = w.x + w.vx * age, y = w.y + w.vy * age - age * 14;
+    c.globalAlpha = Math.max(0, k) * 0.9;
+    c.fillStyle = w.col; c.shadowColor = w.col; c.shadowBlur = 8;
+    c.beginPath(); c.arc(x, y, 2 + 2.5 * k, 0, Math.PI * 2); c.fill();
+  });
+  c.restore();
+}
+
+// Rysowanie zjawy: półprzezroczysta sylwetka z mgłą, wyciągniętą dłonią i cząsteczkami
+function v2cPhantomDraw(c, en, t) {
+  const fade = en.fadeIn * Math.min(1, Math.max(0, (en.life) / 1.5));
+  const bob = Math.sin(t * 3 + en.x) * 4;
+  const x = en.x, y = en.y + bob;
+  const dx = V2D.x - x, dy = V2D.y - y, d = Math.hypot(dx, dy) || 1;
+  c.save();
+  c.globalAlpha = fade * (0.55 + 0.1 * Math.sin(t * 5));
+  // mgła (aura)
+  const g = c.createRadialGradient(x, y, 2, x, y, 30);
+  g.addColorStop(0, "rgba(209,213,219,0.45)"); g.addColorStop(1, "rgba(209,213,219,0)");
+  c.fillStyle = g; c.beginPath(); c.arc(x, y, 30, 0, Math.PI * 2); c.fill();
+  // sylwetka: głowa + zwężający się tułów z falującym dołem
+  c.fillStyle = "rgba(229,231,235,0.85)";
+  c.beginPath(); c.arc(x, y - 12, 7, 0, Math.PI * 2); c.fill();
+  c.beginPath();
+  c.moveTo(x - 8, y - 4); c.lineTo(x + 8, y - 4); c.lineTo(x + 5, y + 14);
+  for (let i = 0; i < 4; i++) c.lineTo(x + 5 - (i + 1) * 3.3, y + 14 + (i % 2 ? 5 : 0) + Math.sin(t * 8 + i) * 1.5);
+  c.lineTo(x - 5, y + 14); c.closePath(); c.fill();
+  // wyciągnięta ręka w stronę gracza
+  c.strokeStyle = "rgba(229,231,235,0.7)"; c.lineWidth = 3; c.lineCap = "round";
+  c.beginPath(); c.moveTo(x + 6, y - 2); c.quadraticCurveTo(x + dx * 0.25 + Math.sin(t * 4) * 6, y + dy * 0.25 - 10, x + (dx / d) * 22, y + (dy / d) * 22); c.stroke();
+  // iskry
+  c.fillStyle = "#e5e7eb";
+  for (let i = 0; i < 4; i++) { const a = t * 2 + i * 1.6; c.globalAlpha = fade * 0.6; c.beginPath(); c.arc(x + Math.cos(a) * 18, y + Math.sin(a * 1.3) * 14, 1.6, 0, Math.PI * 2); c.fill(); }
+  c.restore();
+}
+
+// Dźwignia ewakuacji w pokoju (2D): stały punkt w centrum-prawo-górze (centrum pokoju jest zawsze wolne)
+function v2dLeverPos() { return { x: V2D.RW / 2 + 100, y: V2D.RH / 2 - 100 }; }
+
+// Rysowanie dźwigni: podczas scenki otwierania obraca się w górę i świeci na zielono
+function v2dDrawLever(c) {
+  const lv = MAP.evac && MAP.evac.lever;
+  if (!lv || raid.node !== lv.node) return;
+  const { x, y } = v2dLeverPos();
+  const dur = 2.4, left = V2FX.leverT || 0;
+  const busy = left > 0;
+  const prog = busy ? 1 - left / dur : (raid.evacOpen ? 1 : 0);
+  const t = performance.now() / 1000;
+  const pulse = 0.5 + 0.5 * Math.sin(t * 14);
+  c.save();
+  if (busy) { // zielone światła podczas scenki
+    c.shadowColor = "#4ade80"; c.shadowBlur = 16;
+    c.fillStyle = `rgba(74,222,128,${(0.4 + 0.6 * pulse).toFixed(2)})`;
+    for (let i = 0; i < 3; i++) { c.beginPath(); c.arc(x - 24 + i * 24, y - 34, 4, 0, Math.PI * 2); c.fill(); }
+    c.strokeStyle = `rgba(74,222,128,${(0.3 + 0.5 * pulse).toFixed(2)})`; c.lineWidth = 3;
+    c.beginPath(); c.arc(x, y, 22, 0, Math.PI * 2); c.stroke();
+  }
+  c.shadowBlur = 0;
+  c.fillStyle = "#334155"; c.beginPath(); c.arc(x, y, 14, 0, Math.PI * 2); c.fill();
+  const ang = -1.3 + 2.2 * prog; // dźwignia: w dół (zamknięta) -> w górę (otwarta)
+  c.strokeStyle = "#cbd5e1"; c.lineWidth = 5; c.lineCap = "round";
+  c.beginPath(); c.moveTo(x, y); c.lineTo(x + Math.cos(ang) * 30, y + Math.sin(ang) * 30); c.stroke();
+  if (raid.evacOpen && !busy) { c.fillStyle = "rgba(74,222,128,0.55)"; c.beginPath(); c.arc(x, y - 22, 4, 0, Math.PI * 2); c.fill(); }
+  c.restore();
+}
+
+function v2dDrawLive(c) {
+  v2dDrawLever(c);
+  v2cDrawWisps(c);
+  const room = V2C.rooms[raid.node];
+  // Żółć: lecąca plwocina i kałuże kwasu
+  if (room) {
+    (room.acid || []).forEach((a) => {
+      const pulse = 0.85 + Math.sin(performance.now() / 180 + a.x) * 0.1;
+      const fade = Math.min(1, a.life / 1.2);
+      c.save(); c.globalAlpha = fade;
+      c.fillStyle = "rgba(132,204,22,0.35)"; c.beginPath(); c.ellipse(a.x, a.y, a.r * pulse, a.r * 0.6 * pulse, 0, 0, Math.PI * 2); c.fill();
+      c.fillStyle = "rgba(190,242,100,0.5)"; c.beginPath(); c.ellipse(a.x - 4, a.y - 2, a.r * 0.45, a.r * 0.25, 0, 0, Math.PI * 2); c.fill();
+      c.restore();
+    });
+    room.enemies.forEach((en) => {
+      if (!en.alive || !(en.windupT > 0)) return;
+      const rad = (en.mech && en.mech.radius) || 72, k = 1 - en.windupT / ((en.mech && en.mech.windup) || 1.2);
+      c.save(); c.globalAlpha = 0.25 + k * 0.4;
+      c.fillStyle = "rgba(248,113,113,0.25)"; c.beginPath(); c.arc(en.x, en.y, rad * (0.4 + 0.6 * k), 0, Math.PI * 2); c.fill();
+      c.strokeStyle = "#f87171"; c.lineWidth = 2; c.beginPath(); c.arc(en.x, en.y, rad, 0, Math.PI * 2); c.stroke();
+      c.restore();
+    });
+    (room.pads || []).forEach((p) => {
+      if (p.done) return;
+      if (p.row) { const pu = 0.5 + 0.5 * Math.sin(performance.now() / 160); c.save(); c.fillStyle = p.lit ? "rgba(253,230,138,0.95)" : `rgba(34,211,238,${(0.25 + 0.35 * pu).toFixed(2)})`; c.strokeStyle = p.lit ? "#fde68a" : "#67e8f9"; c.lineWidth = 3; c.beginPath(); c.arc(p.x, p.y, 22, 0, Math.PI * 2); c.fill(); c.stroke(); if (p.n) { c.fillStyle = "#0b192c"; c.font = "bold 16px sans-serif"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText(String(p.n), p.x, p.y + 1); } c.restore(); return; }
+      if (p.t < 0) { c.save(); c.globalAlpha = 0.25; c.strokeStyle = "#22d3ee"; c.lineWidth = 1; c.beginPath(); c.arc(p.x, p.y, 20, 0, Math.PI * 2); c.stroke(); c.restore(); return; }
+      const k = Math.min(1, p.t / 1.2), win = Math.abs(p.t - 1.2) <= 0.22;
+      c.save();
+      c.fillStyle = win ? "rgba(103,232,249,0.4)" : "rgba(34,211,238,0.15)";
+      c.beginPath(); c.arc(p.x, p.y, 20, 0, Math.PI * 2); c.fill();
+      c.strokeStyle = win ? "#67e8f9" : "rgba(34,211,238,0.6)"; c.lineWidth = win ? 4 : 2;
+      c.beginPath(); c.arc(p.x, p.y, 20 + (1 - k) * 45, 0, Math.PI * 2); c.stroke();
+      c.restore();
+    });
+    (room.blobs || []).forEach((b) => {
+      const p = Math.min(1, b.t / b.dur);
+      const x = b.x + (b.tx - b.x) * p, y = b.y + (b.ty - b.y) * p - Math.sin(p * Math.PI) * 26;
+      c.fillStyle = "#a3e635"; c.shadowColor = "#a3e635"; c.shadowBlur = 8;
+      c.beginPath(); c.arc(x, y, 4, 0, Math.PI * 2); c.fill(); c.shadowBlur = 0;
+    });
+  }
+  // Łupy leżące na ziemi (kupki w miejscach śmierci wrogów)
+  const piles = V2C.piles[raid.node] || [];
+  if (piles.length && v2cGroundCount(groundOf(raid.node)) > 0) {
+    piles.forEach((p, i) => {
+      const pulse = 0.6 + 0.4 * Math.sin(performance.now() / 260 + i);
+      c.save();
+      c.globalAlpha = 0.35 * pulse;
+      c.fillStyle = "#fde68a";
+      c.beginPath(); c.arc(p.x, p.y, 15, 0, Math.PI * 2); c.fill();
+      c.restore();
+      c.fillStyle = "#78716c";
+      c.fillRect(p.x - 7, p.y - 4, 14, 9);
+      c.fillStyle = "#fbbf24";
+      c.fillRect(p.x - 4, p.y - 2, 4, 3);
+      c.fillRect(p.x + 1, p.y - 6, 3, 3);
+    });
+  }
+  // Wrogowie: cień, animacja ruchu, błysk trafienia, pochylenie przy śmierci
+  if (room) room.enemies.forEach((en) => {
+    const dying = en.dying || 0;
+    if (en.boss && !en.alive) {
+      if (dying > 0) v2cBossDeathDraw(c, en);
+      else { c.fillStyle = "rgba(127,29,29,0.7)"; c.beginPath(); c.ellipse(en.x, en.y + 4, 30, 12, 0, 0, Math.PI * 2); c.fill(); }
+      return;
+    }
+    if (!en.alive && dying <= 0) return;
+    if (en.boss && en.alive) v2cBossTeleDraw(c, en);
+    if (en.alive && !v2dEnemyVisible(en.x, en.y)) return;
+    const t = performance.now() / 1000;
+    if (en.phantom) { v2cPhantomDraw(c, en, t); if (en.shield > 0) v2cShieldDraw(c, en, t); return; }
+    const bob = en.alive ? Math.sin(t * 9 + en.x) * 1.5 : 0;
+    const k = en.alive ? 1 : Math.max(0, dying / 0.45);
+    const col = v2cColorOf(en);
+    c.save();
+    c.globalAlpha = k;
+    c.fillStyle = "rgba(0,0,0,0.35)";
+    c.beginPath(); c.ellipse(en.x, en.y + 11, 11, 4, 0, 0, Math.PI * 2); c.fill();
+    if (en.variant && en.alive) { v2cVariantAura(c, en, t); v2cShieldDraw(c, en, t); }
+    if (!en.alive) { // rozpad: rozlana plama krwi zamiast postaci
+      c.fillStyle = "rgba(127,29,29,0.8)";
+      c.beginPath(); c.ellipse(en.x, en.y + 4, 14 * (1.2 - k * 0.2), 6, 0, 0, Math.PI * 2); c.fill();
+      c.restore();
+      return;
+    }
+    if (en.aware && en.alertT === undefined) en.alertT = 0.7; // pierwsze zauważenie gracza
+    if ((en.alertT || 0) > 0 && !en.boss) { c.save(); c.fillStyle = "#fbbf24"; c.font = "bold 14px sans-serif"; c.textAlign = "center"; c.fillText("!", en.x, en.y - (en.r || 10) - 8 - Math.sin(t * 20) * 2); c.restore(); }
+    c.fillStyle = (en.flash || 0) > 0 ? "#ffffff" : col;
+    const br = en.r || 10;
+    if (en.boss && en.hp <= en.maxHp * 0.6) { c.globalAlpha = k * (0.3 + 0.25 * Math.sin(performance.now() / 120)); c.fillStyle = "#fb7185"; c.beginPath(); c.arc(en.x, en.y + bob, br + 8, 0, Math.PI * 2); c.fill(); c.globalAlpha = k; }
+    if (en.warden) { v2cDrawWarden(c, en, bob, k); }
+    else if (en.boss) { // boss: segmentowany kolec (Matka), bez oczu
+      const sides = en.warden ? 6 : 8, rot = t * 0.4 + (en.warden ? 0 : 0.4);
+      c.beginPath();
+      for (let i = 0; i < sides; i++) {
+        const a = rot + (i / sides) * Math.PI * 2, rr = en.warden ? br : (i % 2 ? br * 0.72 : br * 1.12);
+        const px = en.x + Math.cos(a) * rr, py = en.y + bob + Math.sin(a) * rr;
+        if (i) c.lineTo(px, py); else c.moveTo(px, py);
+      }
+      c.closePath(); c.fill();
+      c.lineWidth = 3; c.strokeStyle = "#0b192c"; c.stroke();
+      c.fillStyle = "rgba(255,255,255,0.3)"; c.beginPath(); c.arc(en.x, en.y + bob, br * 0.42, 0, Math.PI * 2); c.fill();
+    } else {
+      const sq = (en.squash || 0) / 0.16; // ścisk: rozszerza się w bok, spłaszcza w pionie
+      c.beginPath(); c.ellipse(en.x, en.y + bob, br * (1 + 0.3 * sq), br * (1 - 0.22 * sq), 0, 0, Math.PI * 2); c.fill();
+      c.lineWidth = 2; c.strokeStyle = "rgba(2,6,12,0.85)"; c.stroke();
+    }
+    c.fillStyle = "#1c1917";
+    const ex = Math.cos(en.face || 0) * 3, ey = Math.sin(en.face || 0) * 3;
+    if (!en.boss) { c.fillRect(en.x - 4 + ex * 0.5, en.y - 2 + bob + ey * 0.5, 2, 2); c.fillRect(en.x + 2 + ex * 0.5, en.y - 2 + bob + ey * 0.5, 2, 2); }
+    if ((en.slash || 0) > 0) { // łuk ataku przy zwarciu
+      c.strokeStyle = "rgba(226,232,240,0.9)";
+      c.lineWidth = 3;
+      c.beginPath(); c.arc(en.x, en.y, 20, (en.face || 0) - 0.7, (en.face || 0) + 0.7); c.stroke();
+    }
+    if (en.hp < en.maxHp && !en.boss) { // pasek HP
+      c.fillStyle = "rgba(0,0,0,0.6)";
+      c.fillRect(en.x - 12, en.y - 19, 24, 3);
+      c.fillStyle = "#4ade80";
+      c.fillRect(en.x - 12, en.y - 19, 24 * Math.max(0, en.hp / en.maxHp), 3);
+    }
+    c.restore();
+  });
+  // Pociski
+  V2C.bullets.forEach((b) => {
+    if (b.wait > 0) { // ładowanie plazmy: rosnąca kula przy lufie
+      const k = 1 - b.wait / (b.chargeT || 0.12), rr = 1.5 + 5 * k;
+      const ph = Math.floor(performance.now() / 60) % 2;
+      c.save(); c.globalAlpha = 0.5 + 0.5 * k; c.shadowColor = ph ? "#facc15" : "#38bdf8"; c.shadowBlur = 12;
+      c.fillStyle = ph ? "#facc15" : "#38bdf8"; c.beginPath(); c.arc(b.x, b.y, rr, 0, Math.PI * 2); c.fill(); c.restore();
+      return;
+    }
+    if (b.plasma) { // pocisk plazmowy: okrągły, niebiesko-żółty, miga między kolorami
+      const ph = Math.floor(performance.now() / 70) % 2;
+      const pc = ph ? "#facc15" : "#38bdf8";
+      c.save(); c.shadowColor = pc; c.shadowBlur = 12; c.fillStyle = pc;
+      c.beginPath(); c.arc(b.x, b.y, 4.5, 0, Math.PI * 2); c.fill();
+      c.globalAlpha = 0.5; c.fillStyle = ph ? "#38bdf8" : "#facc15";
+      c.beginPath(); c.arc(b.x, b.y, 2.2, 0, Math.PI * 2); c.fill();
+      c.restore();
+      return;
+    }
+    if (b.smoke) { // dymna kula: czarne jądro i neonowa obwódka
+      c.save(); c.shadowColor = "#d946ef"; c.shadowBlur = 12;
+      c.fillStyle = "rgba(8,0,16,0.9)"; c.beginPath(); c.arc(b.x, b.y, 7, 0, Math.PI * 2); c.fill();
+      c.strokeStyle = "#e879f9"; c.lineWidth = 1.5; c.stroke(); c.restore();
+      return;
+    }
+    c.save();
+    const col = b.col || (b.from === "p" ? "#fde68a" : "#f87171");
+    const tr = b.boss ? 0.1 : (b.from === "p" ? 0.09 : 0.04); // pociski gracza mają dłuższą smugę
+    c.strokeStyle = col; c.lineWidth = b.boss ? 3.5 : 2; c.globalAlpha = 0.7;
+    c.beginPath(); c.moveTo(b.x - b.vx * tr, b.y - b.vy * tr); c.lineTo(b.x, b.y); c.stroke();
+    c.globalAlpha = 1; c.fillStyle = col; c.shadowColor = col; c.shadowBlur = 10;
+    c.beginPath(); c.arc(b.x, b.y, b.boss ? 5.5 : 2.5, 0, Math.PI * 2); c.fill();
+    c.restore();
+  });
+  // Błyski wystrzałów i zamachy broni białej (styl zależny od broni)
+  V2C.flashes.forEach((f) => {
+    if (!f.melee || f.wait > 0) return;
+    const p = Math.min(1, 1 - f.t / f.dur);
+    const ox = V2D.x, oy = V2D.y; // zamach jest przyklejony do postaci
+    const col = f.col || "226,232,240";
+    c.save();
+    c.lineCap = "round";
+    if (f.style === "jab") {
+      // pięść: szare przedramię i zaciśniona pięść z kłykciami
+      const ext = f.reach * (0.3 + 0.7 * Math.sin(p * Math.PI));
+      const x0 = ox + Math.cos(f.a) * 8, y0 = oy + Math.sin(f.a) * 8;
+      const fx1 = ox + Math.cos(f.a) * ext, fy1 = oy + Math.sin(f.a) * ext;
+      c.strokeStyle = `rgba(107,114,128,${0.9 * (1 - p * 0.5)})`;
+      c.lineWidth = 5;
+      c.beginPath(); c.moveTo(x0, y0); c.lineTo(fx1, fy1); c.stroke();
+      c.globalAlpha = 1 - p * 0.4;
+      c.fillStyle = `rgb(${col})`; c.strokeStyle = "#374151"; c.lineWidth = 1.5;
+      c.beginPath(); c.arc(fx1, fy1, 6.5, 0, Math.PI * 2); c.fill(); c.stroke();
+      c.strokeStyle = "#4b5563"; c.lineWidth = 1;
+      const pa = f.a + Math.PI / 2;
+      for (let k = -1; k <= 1; k++) { // kłykcie
+        const kx = fx1 + Math.cos(f.a) * 3 + Math.cos(pa) * k * 2.8, ky = fy1 + Math.sin(f.a) * 3 + Math.sin(pa) * k * 2.8;
+        c.beginPath(); c.arc(kx, ky, 1, 0, Math.PI * 2); c.stroke();
+      }
+    } else if (f.style === "stab") {
+      // dźgnięcie: ostrze wyrzuca się w kierunku ataku i wraca
+      const ext = f.reach * (0.25 + 0.75 * Math.sin(p * Math.PI));
+      const x0 = ox + Math.cos(f.a) * 10, y0 = oy + Math.sin(f.a) * 10;
+      const x1 = ox + Math.cos(f.a) * ext, y1 = oy + Math.sin(f.a) * ext;
+      c.strokeStyle = `rgba(${col},${0.9 * (1 - p * 0.5)})`;
+      c.lineWidth = f.style === "jab" ? 4 : 2.5;
+      c.shadowColor = `rgb(${col})`; c.shadowBlur = 8;
+      c.beginPath(); c.moveTo(x0, y0); c.lineTo(x1, y1); c.stroke();
+      c.shadowBlur = 0;
+      c.fillStyle = `rgba(${col},${0.6 * (1 - p)})`;
+      c.beginPath(); c.arc(x1, y1, f.style === "jab" ? 4 : 3, 0, Math.PI * 2); c.fill();
+    } else if (f.style === "chop") {
+      // uderzenie z góry: wąski, szybki łuk o większym zasięgu, ciemniejsza smuga
+      const sweepA = f.a - f.arc / 2 + f.arc * p;
+      c.strokeStyle = `rgba(${col},${0.3 * (1 - p)})`;
+      c.lineWidth = 14;
+      c.beginPath(); c.arc(ox, oy, f.reach * 0.95, sweepA - f.arc * 0.35, sweepA); c.stroke();
+      c.strokeStyle = `rgba(${col},${0.95 * (1 - p * 0.5)})`;
+      c.lineWidth = 4;
+      c.shadowColor = `rgb(${col})`; c.shadowBlur = 10;
+      c.beginPath(); c.moveTo(ox + Math.cos(sweepA) * f.reach * 0.3, oy + Math.sin(sweepA) * f.reach * 0.3);
+      c.lineTo(ox + Math.cos(sweepA) * f.reach, oy + Math.sin(sweepA) * f.reach); c.stroke();
+    } else {
+      // zamach poziomy: szeroki łuk
+      const sweepA = f.a - f.arc / 2 + f.arc * p;
+      c.strokeStyle = `rgba(${col},${0.35 * (1 - p)})`;
+      c.lineWidth = 10;
+      c.beginPath(); c.arc(ox, oy, f.reach * 0.92, sweepA - f.arc * 0.4, sweepA); c.stroke();
+      c.strokeStyle = `rgba(${col},${0.9 * (1 - p * 0.6)})`;
+      c.lineWidth = 3;
+      c.shadowColor = `rgb(${col})`; c.shadowBlur = 8;
+      c.beginPath(); c.moveTo(ox + Math.cos(sweepA) * f.reach * 0.3, oy + Math.sin(sweepA) * f.reach * 0.3);
+      c.lineTo(ox + Math.cos(sweepA) * f.reach, oy + Math.sin(sweepA) * f.reach); c.stroke();
+    }
+    c.restore();
+  });
+  // Efekty: iskry, pierścienie, światła, liczby obrażeń
+  V2C.fx.forEach((f) => {
+    const a = Math.max(0, f.life / f.max);
+    if (f.k === "p") {
+      c.save(); c.globalAlpha = a; c.fillStyle = f.color;
+      c.fillRect(f.x, f.y, f.size, f.size); c.restore();
+    } else if (f.k === "r") {
+      const rr = f.r * (1.2 - a);
+      c.save(); c.globalAlpha = a; c.strokeStyle = f.color; c.lineWidth = 2;
+      c.beginPath(); c.arc(f.x, f.y, rr, 0, Math.PI * 2); c.stroke(); c.restore();
+    } else if (f.k === "l") {
+      const rr = f.r * (1.2 - a * 0.6);
+      const g = c.createRadialGradient(f.x, f.y, 0, f.x, f.y, rr);
+      g.addColorStop(0, `rgba(${f.color},${0.7 * a})`);
+      g.addColorStop(1, `rgba(${f.color},0)`);
+      c.save(); c.fillStyle = g;
+      c.beginPath(); c.arc(f.x, f.y, rr, 0, Math.PI * 2); c.fill(); c.restore();
+    } else if (f.k === "n") {
+      c.save(); c.globalAlpha = a; c.fillStyle = f.color;
+      c.font = "bold 12px monospace"; c.textAlign = "center";
+      c.fillText(f.text, f.x, f.y); c.restore();
+    }
+  });
+  // Celownik (tryb Mysz)
+  if (getAimMode() === "mouse" && V2C.mouse && is2DActive()) {
+    c.save();
+    c.strokeStyle = "rgba(248,250,252,0.85)";
+    c.lineWidth = 1.5;
+    c.beginPath(); c.arc((V2C.mouse.x + (V2D.camX || 0)), (V2C.mouse.y + (V2D.camY || 0)), 7, 0, Math.PI * 2); c.stroke();
+    c.beginPath();
+    c.moveTo((V2C.mouse.x + (V2D.camX || 0)) - 11, (V2C.mouse.y + (V2D.camY || 0))); c.lineTo((V2C.mouse.x + (V2D.camX || 0)) - 4, (V2C.mouse.y + (V2D.camY || 0)));
+    c.moveTo((V2C.mouse.x + (V2D.camX || 0)) + 4, (V2C.mouse.y + (V2D.camY || 0))); c.lineTo((V2C.mouse.x + (V2D.camX || 0)) + 11, (V2C.mouse.y + (V2D.camY || 0)));
+    c.moveTo((V2C.mouse.x + (V2D.camX || 0)), (V2C.mouse.y + (V2D.camY || 0)) - 11); c.lineTo((V2C.mouse.x + (V2D.camX || 0)), (V2C.mouse.y + (V2D.camY || 0)) - 4);
+    c.moveTo((V2C.mouse.x + (V2D.camX || 0)), (V2C.mouse.y + (V2D.camY || 0)) + 4); c.lineTo((V2C.mouse.x + (V2D.camX || 0)), (V2C.mouse.y + (V2D.camY || 0)) + 11);
+    c.stroke(); c.restore();
+  }
+}
+// Kursor śledzony na całym oknie (także poza planszą), żeby postać zawsze patrzyła za myszką
+let v2dMouseBound = false;
+function v2dBindMouse() {
+  if (v2dMouseBound) return;
+  v2dMouseBound = true;
+  window.addEventListener("mousemove", (ev) => {
+    const cv = V2D.canvas;
+    if (!cv || !cv.isConnected) return;
+    const r = cv.getBoundingClientRect();
+    const s = Math.min(r.width / V2D.W, r.height / V2D.H) || 1;
+    const ox = (r.width - V2D.W * s) / 2, oy = (r.height - V2D.H * s) / 2;
+    V2C.mouse = { x: (ev.clientX - r.left - ox) / s, y: (ev.clientY - r.top - oy) / s };
+  });
+}
+// Wejście na canvas: mysz celuje, LPM strzela (tryb Mysz)
+function v2dBindCanvas(cv) {
+  const pos = (ev) => {
+    const r = cv.getBoundingClientRect();
+    const s = Math.min(r.width / V2D.W, r.height / V2D.H);
+    const ox = (r.width - V2D.W * s) / 2, oy = (r.height - V2D.H * s) / 2;
+    return { x: (ev.clientX - r.left - ox) / s, y: (ev.clientY - r.top - oy) / s };
+  };
+  v2dBindMouse();
+  cv.addEventListener("mousedown", (ev) => {
+    if (ev.button !== 0 || getAimMode() !== "mouse" || !is2DActive()) return;
+    V2C.mouse = pos(ev);
+    V2C.held = true;
+    V2C.queued = true;
+  });
+}
+
+function v2cRelease() {
+  V2C.held = false;
+  const { spec } = v2cSpec();
+  if (spec.charge) V2C.queued = V2C.charge >= 0.4;
+}
+
+window.addEventListener("keydown", (e) => {
+  if (e.code !== "Space" || e.target.tagName === "INPUT" || !is2DActive() || qteActive || raid.terminal) return;
+  e.preventDefault();
+  if (e.repeat) return;
+  V2C.held = true;
+  V2C.queued = true;
+});
+window.addEventListener("keyup", (e) => {
+  if (e.code === "Space") v2cRelease();
+});
+window.addEventListener("mouseup", (ev) => {
+  if (ev.button === 0 && getAimMode() === "mouse") v2cRelease();
+});
+document.addEventListener("DOMContentLoaded", refreshAimModeButton);
+
+// === Wezwanie Głosu Szumu: sekwencja klawiszy "lkop" podczas rajdu w Posterunku Chóru (2D) ===
+const V2C_GLOS_ROOM = "hall"; // Sala Zebrań Chóru – pomieszczenie bossa Chóru Szumu
+const V2C_GLOS_SEQ = "lkop";
+// Miejsce bossa: w sali, ale w zasięgu kadru od gracza (nie na odległym środku pokoju)
+function v2dGlosSpot() {
+  const W = V2D.RW, H = V2D.RH;
+  const cx = W / 2, cy = H / 2;
+  let dx = cx - V2D.x, dy = cy - V2D.y;
+  const d = Math.hypot(dx, dy) || 1;
+  const dist = Math.min(d, 190); // 190 px od gracza: w kadrze 720x420 (połowa: 360x210)
+  const x = Math.min(W - 70, Math.max(70, V2D.x + dx / d * dist));
+  const y = Math.min(H - 70, Math.max(70, V2D.y + dy / d * dist));
+  return { x, y };
+}
+function v2dMakeGlos() {
+  const ed = ENEMIES.choir_glos;
+  let k = 1; try { k = Number(diffMultFor(MAP.tier != null ? MAP.tier : 1)) || 1; } catch (e) { k = 1; }
+  const hp = Math.round(ed.hp * k * 4); // boss: HP x4 (jak pozostali bossowie 2D)
+  return {
+    boss: true, r: 26, warden: false, variant: false, shield: 0, shieldMax: 0, smokeT: 1,
+    id: "choir_glos", name: ed.name, x: V2D.RW / 2, y: V2D.RH / 2, placeNear: true, hp, maxHp: hp,
+    dmg: Array.isArray(ed.dmg) ? ed.dmg.map((v) => Math.round(v * k)) : ed.dmg,
+    acc: ed.acc || 0.8, behaviour: "boss", mech: { ...(V2C_MECH.choir_glos || {}) },
+    aware: true, spotted: false, human: ed.strain === "human", cool: 0.4 + Math.random(), attack: 0,
+    dir: 1, travel: 0, alive: true,
+  };
+}
+function v2dSummonGlos() {
+  if (getViewMode() !== "2d" || typeof raid === "undefined" || !raid || raid.over) return;
+  const mapKey = (typeof params !== "undefined" && params.get("map")) || "";
+  if (mapKey !== "tau_e_colony") return;
+  if (raid.glosKilled) { log("[ECHO] Głos Szumu już nie żyje.", "tip"); return; }
+  if (raid.glosSummoned && (V2C.rooms[V2C_GLOS_ROOM] || {enemies: []}).enemies.some((e) => e.boss && e.alive)) {
+    log("[ECHO] Głos Szumu już jest w Sali Zebrań.", "tip"); return;
+  }
+  raid.glosSummoned = true; // stan rajdu (zapisywany w snapshot): działa też po odświeżeniu strony
+  // Sala mogła zostać oznaczona jako wyczyszczona (raid.cleared) – wezwany boss ma ją odblokować
+  if (raid.cleared) raid.cleared[V2C_GLOS_ROOM] = false;
+  const room = V2C.rooms[V2C_GLOS_ROOM];
+  if (room) {
+    if (!room.enemies.some((e) => e.boss && e.alive)) { room.enemies.push(v2dMakeGlos()); room.cleared = false; }
+  } else if (raid.node === V2C_GLOS_ROOM) {
+    // gracz już stoi w sali, a jej pokój nie został zbudowany (np. po wznowieniu rajdu): budujemy go teraz
+    const en = MAP.nodes[V2C_GLOS_ROOM] && MAP.nodes[V2C_GLOS_ROOM].enemy;
+    if (en) v2dTryLive(en.id);
+    else { V2C.rooms[V2C_GLOS_ROOM] = { enemies: [v2dMakeGlos()], cleared: false }; }
+  }
+  log("[ECHO] Coś wzywa Głos Szumu. Sala Zebrań Chóru.", "danger");
+}

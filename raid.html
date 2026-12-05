@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="pl">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Project Whisper - Rajd</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Chakra+Petch:ital,wght@0,400;0,600;0,700;1,400&family=Karla:ital,wght@0,300..800;1,300..800&family=Orbitron:wght@500;700;900&family=Share+Tech+Mono&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="css/style.css" />
+  </head>
+
+  <body>
+    <div id="transition-overlay"></div>
+
+    <div id="game-container" class="wide xl raid-wide">
+      <div id="raid-screen" class="screen active">
+        <!-- Pasek telemetryczny rajdu -->
+        <div class="raid-head">
+          <div style="display:flex; align-items:center; gap:10px;">
+            <span class="term-pulse-dot"></span>
+            <h2 id="loc-name" style="margin:0;"></h2>
+          </div>
+          <div class="raid-stats">
+            <div class="bar"><span id="hp-bar"></span><em id="hp-text"></em></div>
+            <div class="prov-row"><span id="prov-f">F: 100%</span><span id="prov-w">W: 100%</span></div>
+            <div class="bar prov-bar"><span id="prov-bar"></span><em id="prov-text">Prowiant</em></div>
+            <div id="storm-text"></div>
+          </div>
+        </div>
+
+        <div class="raid-layout">
+          <div class="raid-left">
+            <div id="art" class="art"></div>
+            <div id="objectives" class="objectives" style="display: none"></div>
+            <div id="log" class="log"></div>
+            <!-- Widok 2D: duży obszar gry (w trybie uproszczonym ukryty). Mapa i opcje wchodzą tu jako nakładki -->
+            <div id="stage2d" class="stage2d" style="display:none;"></div>
+            <div id="actions" class="actions"></div>
+            <!-- Wyposażenie pod panelem ruchu (W A S D, zadania, dźwignie): kwadratowe sloty -->
+            <div id="equipment-slots-panel" class="panel" style="padding:6px 10px;">
+              <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
+                <h3 style="margin:0; font-size:0.85rem;">Wyposażenie <span class="hint eq-hint">↓ rozwiń / ↑ zwiń</span></h3>
+              </div>
+              <div id="eq-slots-container" style="display:grid; grid-template-columns: repeat(3, 1fr); gap:6px;"></div>
+            </div>
+          </div>
+
+          <div class="raid-right">
+            <!-- GÓRNY RZĄD: Stan anatomii postaci & Aktywne sloty wyposażenia -->
+            <div class="raid-top-row" style="display:grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap:10px;">
+              <div id="map-panel" class="panel" style="padding:8px; min-width:0;">
+                <h3 style="margin:0 0 6px 0;">Mapa</h3>
+                <div id="minimap"></div>
+              </div>
+
+              <div id="anatomy-panel" class="panel" style="padding:6px 10px;"></div>
+            </div>
+
+            <!-- GŁÓWNY RZĄD: ZIEMIA PO LEWEJ, PLECAK PO PRAWEJ -->
+            <!-- Widok normalny: ziemia + plecak (podczas walki zastępowany przez UI walki) -->
+            <div id="inv-wrap">
+            <button id="bag-back-btn" class="sm primary-btn bag-back" style="display:none;">⚔ Wróć do walki</button>
+            <div class="raid-inv-row">
+              <!-- Ziemia (po lewej od ekwipunku) -->
+              <div id="ground-panel" class="panel" style="padding:8px 10px; display:flex; flex-direction:column; align-items:center; overflow:hidden; position:relative;">
+                <div style="width:100%; display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
+                  <h3 style="margin:0; font-size:0.95rem;">Ziemia</h3>
+                  <button id="take-all" class="sm" style="margin:0; width:auto; padding:2px 6px; font-size:0.72rem;">Zabierz wszystko</button>
+                </div>
+                <div id="ground-grid" style="display:flex; justify-content:center; width:100%;"></div>
+              </div>
+
+              <!-- Plecak (po prawej) -->
+              <div id="bag-panel" class="panel" style="padding:8px 10px; display:flex; flex-direction:column; align-items:center; overflow:hidden;">
+                <div style="width:100%; display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
+                  <h3 style="margin:0; font-size:0.95rem;">Plecak <small id="bag-info"></small></h3>
+                  <span class="hint">R: obróć</span>
+                </div>
+                <div id="bag-grid" style="display:flex; justify-content:center; width:100%;"></div>
+                <button id="pocket-toggle" class="sm ghost" type="button">▸ Personalny Sejf</button>
+                <div id="pocket-wrap">
+                <h4 style="margin:10px 0 4px;">Personalny Sejf</h4>
+                <div id="pocket-grid" style="display:flex; justify-content:center; width:100%;"></div>
+                </div>
+              </div>
+            </div>
+            </div>
+
+            <!-- UI WALKI: zastępuje plecak i ziemię podczas walki -->
+            <div id="combat-ui" class="combat-ui" style="display:none;">
+              <div class="combat-head">
+                <h3>Walka</h3>
+                <button id="combat-bag-btn" class="bag-icon" title="Otwórz plecak">🎒 Plecak</button>
+              </div>
+              <div id="combat-body"></div>
+            </div>
+
+            <!-- Informacja o przedmiocie na dole -->
+            <div id="item-info" class="panel item-info" style="padding:6px 10px; min-height:48px;"></div>
+          </div>
+        </div>
+      </div>
+      <div id="win-flash" class="win-flash" aria-hidden="true"><span class="slash"></span><span class="slash s2"></span></div>
+    </div>
+
+    <!-- Skrypty bazy danych i silnika -->
+    <script src="data/lore.js"></script>
+    <script src="data/skills.js"></script>
+    <script src="data/body.js"></script>
+    <script src="data/items.js"></script>
+    <script src="data/ship.js"></script>
+    <script src="data/enemies.js"></script>
+    <script src="data/maps.js"></script>
+    <script src="data/traders.js"></script>
+    <script src="data/perks.js"></script>
+    <script src="js/wiki.js"></script>
+    <script src="js/icons.js"></script>
+    <script src="js/grid.js"></script>
+    <script src="js/save.js"></script>
+    <script src="js/ui.js"></script>
+    <script src="js/dialogue.js"></script>
+    <script src="js/daynight.js"></script>
+    <script src="js/view2d.js"></script>
+    <script src="js/combat2d.js"></script>
+    <script src="js/loot2d.js"></script>
+    <script src="js/raid.js"></script>
+  <script src="js/cachebtn.js"></script>
+  <div id="build-version" aria-hidden="true">1.93.149</div>
+</body>
+</html>
