@@ -1038,7 +1038,7 @@ function v2dUpdate(dt) {
   // Bezwładność: postać przyspiesza i hamuje zamiast zatrzymywać się w miejscu
   const r = V2D.R;
   // Kolizja z wrogiem melee: 0.5 s spowolnienia (połowa prędkości)
-  const slow = ((V2D.slowT || 0) > 0 || (V2D.spaczT || 0) > 0) ? 0.5 : 1;
+  const slow = Math.min(((V2D.slowT || 0) > 0 || (V2D.spaczT || 0) > 0) ? 0.5 : 1, typeof v2dWindupSlow === "function" ? v2dWindupSlow() : 1);
   V2D.slowT = Math.max(0, (V2D.slowT || 0) - dt);
   V2D.spaczT = Math.max(0, (V2D.spaczT || 0) - dt);
   const sm = v2dSpeedMult();

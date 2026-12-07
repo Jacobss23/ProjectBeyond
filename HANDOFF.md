@@ -2,6 +2,18 @@ WERSJA: format 1.<duża>[.<mała>]. Duża zmiana podnosi drugą cyfrę o 1 i zer
 WERSJA: format 1.<duża>[.<mała>]. Duża zmiana podnosi drugą cyfrę o 1 i zeruje małą (np. 1.94.x → 1.95, bez końcowej cyfry). Mała zmiana podnosi trzecią cyfrę o 1 (1.94.0 → 1.94.1). Nazwa zipa = nazwa folderu.
 WERSJA: format 1.<duża>[.<mała>]. Duża zmiana podnosi drugą cyfrę o 1 i zeruje małą (np. 1.94.x → 1.95, bez końcowej cyfry). Mała zmiana podnosi trzecią cyfrę o 1 (1.94.0 → 1.94.1). Nazwa zipa = nazwa folderu.
 
+## Aktualizacja v.1.95.11 – Zmutowany Górnik Kopuły (2D)
+- HP +10% (combat2d.js, v2dTryLive: mnożnik dla infected_brute_miner).
+- Strefa ładowania ciężkiego uderzenia (windupT, promień mech.radius 78): gracz w kole zwalnia o 75% (v2dWindupSlow; view2d.js, ruch: min(slow, strefa)).
+
+## Aktualizacja v.1.95.10 – klik w oknach UI nie strzela (2D)
+- Kliknięcie w panelu Ziemia (i w innych oknach UI: akcje, przyciski, plecak, wyposażenie) nie uruchamia strzału/zamachu. Filtr w window mousedown (combat2d.js) po ev.target.closest(...).
+
+## Aktualizacja v.1.95.9 – przycisk Ziemia w 2D: ikona i animacja
+- W spoczynku przycisk Ziemia (raid.html #ground-panel) ma wielkość ikony (30 px), w prawym dolnym rogu.
+- Po najechaniu najpierw rozwija się w szerokość (30 → 320 px, 0,25 s), dopiero potem lista rośnie w górę (opóźnienie 0,25 s). CSS na końcu css/style.css (v.1.95.9). Kliknięcie (ground-hold) zachowuje rozwinięcie.
+- Test headless: 30 px w spoczynku; po najechaniu szerokość 159 px po 100 ms, 320 px i lista 176 px po ~300 ms.
+
 ## Aktualizacja v.1.95.8 – Broń Palna (umiejętność) i rozrzut w 2D
 - Umiejętność Broń Palna (save.js, playerStats): zasięg broni palnej +0,8% na poziom (12% na 15, rangedRangeMul); odrzut mniejszy o 35%/15 na poziom (rangedRecoilMul); szansa na nieużycie amunicji 2/15% na poziom (2% na 15, dołożona do ammoSaveChance).
 - Zasięg w 2D: v2cRangeOf(spec) (combat2d.js), używany przy celowaniu i długości pocisku.

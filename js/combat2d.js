@@ -224,7 +224,7 @@ function v2dTryLive(enemyId) {
     const eid = drawId();
     const ed = ENEMIES[eid] || e;
     const melee = !(["shooter", "spitter", "phantom"].includes(V2C_BEHAVIOUR[eid] || "rush"));
-    const hp0 = ed.boss ? v2dBossHp(eid) : Math.round(Math.max(12, Math.round(ed.hp * k * 0.5)) * (melee ? 2 : 1) * 1.15); // zwykli wrogowie +15% HP (bossy bez zmian)
+    const hp0 = ed.boss ? v2dBossHp(eid) : Math.round(Math.max(12, Math.round(ed.hp * k * 0.5)) * (melee ? 2 : 1) * 1.15 * (eid === "infected_brute_miner" ? 1.1 : 1)); // zwykli wrogowie +15% HP (bossy bez zmian); Górnik +10%
     const variant = !ed.boss && Math.random() < V2D_VARIANT_CHANCE; // wariant: większy, szybszy (nie biegacz), mocniejszy
     const sh = variant ? (Math.random() < 0.5 ? 3 : 5) : 0; // tarcza: liczba trafień (nie HP)
     const mech = { ...(V2C_MECH[eid] || {}) };
@@ -581,6 +581,17 @@ function v2dScaleDmg(dmg) {
 function v2dBossHp(id) {
   const f = { signal_warden: 0.7, choir_glos: 0.85, archive_mother: 1 }[id] ?? 1; // Strażnik najmniej, potem Chór, Matka najwięcej
   return Math.round(v2dBossHpCurve() * f);
+}
+// Strefa ładowania ciężkiego uderzenia Górnika: w kole gracz zwalnia o 75%
+function v2dWindupSlow() {
+  const room = V2C.rooms[raid.node];
+  if (!room) return 1;
+  for (const en of room.enemies) {
+    if (!en.alive || !(en.windupT > 0) || en.id !== "infected_brute_miner") continue;
+    const rad = (en.mech && en.mech.radius) || 78;
+    if (Math.hypot(V2D.x - en.x, V2D.y - en.y) <= rad) return 0.25;
+  }
+  return 1;
 }
 function v2dBossHpCurve() {
   const L = Math.max(1, (save && save.level) || 1);
@@ -1992,6 +2003,8 @@ function v2dBindCanvas(cv) {
     if (getAimMode() !== "mouse" || !is2DActive() || !cv) return;
     const rr = cv.getBoundingClientRect();
     if (ev.clientX < rr.left || ev.clientX > rr.right || ev.clientY < rr.top || ev.clientY > rr.bottom) return;
+    // Klik w oknach UI (Ziemia, akcje, przyciski, pola) nie strzela
+    if (ev.target && ev.target.closest && ev.target.closest("#ground-panel, #actions, #test-panel, #bag-panel, #equipment-slots-panel, button, input, select, textarea, label")) return;
     if (ev.button === 2) ev.preventDefault();
     V2C.mouse = pos(ev);
     // LPM (jak Spacja): strzał z broni dystansowej; bez broni dystansowej – zamach wręcz

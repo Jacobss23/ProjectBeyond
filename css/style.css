@@ -2226,3 +2226,11 @@ body.lever-cine #actions, body.lever-cine #equipment-slots-panel, body.lever-cin
 .mode-2d #stage2d #ground-panel.ground-2d.ground-hold #ground-grid { max-height: 260px; opacity: 1; overflow: auto; transition-delay: 0.4s; }
 .mode-2d #stage2d #ground-panel.ground-2d.ground-closed #ground-grid { max-height: 0 !important; opacity: 0 !important; transition-delay: 0s !important; }
 .ground-icon { display: block; flex: 0 0 auto; }
+
+/* v.1.95.9: Ziemia w 2D – w spoczynku tylko ikona; po najechaniu najpierw rozwija się w szerokość (jak na zrzucie), potem lista rośnie w górę */
+.mode-2d #stage2d #ground-panel.ground-2d { width: 30px !important; max-width: 320px; transition: width 0.25s ease; overflow: hidden; padding: 4px 5px !important; }
+.mode-2d #stage2d #ground-panel.ground-2d:hover,
+.mode-2d #stage2d #ground-panel.ground-2d.ground-hold { width: 320px !important; }
+.mode-2d #stage2d #ground-panel.ground-2d:hover #ground-grid,
+.mode-2d #stage2d #ground-panel.ground-2d.ground-hold #ground-grid { transition-delay: 0.25s; }
+.mode-2d #stage2d #ground-panel.ground-2d > div:last-child { justify-content: center !important; }
