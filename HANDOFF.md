@@ -2,6 +2,66 @@ WERSJA: format 1.<duża>[.<mała>]. Duża zmiana podnosi drugą cyfrę o 1 i zer
 WERSJA: format 1.<duża>[.<mała>]. Duża zmiana podnosi drugą cyfrę o 1 i zeruje małą (np. 1.94.x → 1.95, bez końcowej cyfry). Mała zmiana podnosi trzecią cyfrę o 1 (1.94.0 → 1.94.1). Nazwa zipa = nazwa folderu.
 WERSJA: format 1.<duża>[.<mała>]. Duża zmiana podnosi drugą cyfrę o 1 i zeruje małą (np. 1.94.x → 1.95, bez końcowej cyfry). Mała zmiana podnosi trzecią cyfrę o 1 (1.94.0 → 1.94.1). Nazwa zipa = nazwa folderu.
 
+## Aktualizacja v.1.95.8 – Broń Palna (umiejętność) i rozrzut w 2D
+- Umiejętność Broń Palna (save.js, playerStats): zasięg broni palnej +0,8% na poziom (12% na 15, rangedRangeMul); odrzut mniejszy o 35%/15 na poziom (rangedRecoilMul); szansa na nieużycie amunicji 2/15% na poziom (2% na 15, dołożona do ammoSaveChance).
+- Zasięg w 2D: v2cRangeOf(spec) (combat2d.js), używany przy celowaniu i długości pocisku.
+- Odrzut 2D: narastanie odrzutu mnożone przez rangedRecoilMul.
+- Obrażenia broni palnej w OG: dodany rangedDmgMult (raid.js, oba miejsca dmg dla broni palnej). Celność w 2D: rozrzut dzielony przez rangedAcc.
+- Rozrzut 2D (v2cShoot): bazowy dodatek 0,6° × mnożnik ceny (1 − wartość/2000, min 0,35); cały rozrzut ×2,5 w ruchu (V2D.vx/vy > 8). Test headless (pistolet 250 kr): stojąc 1,44°, w ruchu 3,6°.
+- Nie sprawdzono w pełnej grze (odczucie celności i zasięgu).
+
+## Aktualizacja v.1.95.7 – hełmy: noktowizor i pancerz u Nadii
+- Hełm nocny z noktowizorem (helmet_night): zamiast pancerza (def 4) daje +8% szansy na unik (helmetStat dodgeChance: 8). Opis zaktualizowany (data/items.js).
+- Nadia (trader4, stock tier 1) sprzedaje Hełm ciężki (helmet_heavy, pancerz 7) zamiast Hełmu nocnego (data/traders.js).
+- Test headless: Nadia tier 1 zawiera helmet_heavy, nie zawiera helmet_night; helmet_night zakładany → dodgeChance 8.
+- Uwaga: Hełm balistyczny (helmet_tactical) ma teraz +10% krytyka i jest w questach Nadii (Sprawdzenie Hełmu, Zbrojownia Nadii, nagroda Wzmocnienie Płyt). Nie zmieniano.
+
+## Aktualizacja v.1.95.6 – ukryty kontener (Percepcja) + audyt Umiejętności Ocalałego
+- Percepcja: szansa na pokój 3,5% × (poziom/15) na mebel z listy niedostępnych (V2L_NO_CONT) staje się przeszukiwalny (js/loot2d.js, v2lEnsureRoom, v2lHiddenChance). Losowane raz na pokój, tylko w 2D.
+- Zawartość (rollHiddenContainerLoot): 25% jeden z rifle_choir / rifle_assault / rifle_orbit / sniper_dragoon; 25% jeden z armor_choir / titan_plate (broń i pancerz nigdy razem); zawsze 1 wartościowy do 1500 kr, 10% dwa, 4% trzy (pickEnemyValuable).
+- Poświata czerwono-szara (v2lDrawHiddenGlows, wołane w v2dDrawScene), znika po opróżnieniu.
+- Test headless: 200 000 losowań: broń 24,8%, pancerz 25,1%, razem 0, wartościowe 85,9% / 10,1% / 4,1%, maks. 1500 kr; szansa na pokój 3,5% (poz. 15), 0% (poz. 0).
+
+### Audyt Umiejętności Ocalałego (stan na 1.95.6)
+- Siła: meleeMult działa (biała broń). Brak: „większy udźwig” (brak systemu wagi).
+- Wytrzymałość: fleeMod w OG. Brak: „wolniejsze zmęczenie” (brak systemu zmęczenia); ucieczki nie ma w 2D.
+- Witalność: bonusHp tylko w 2D (w OG bez zmian, zgodnie z wcześniejszą notatką).
+- Przeszukiwanie: rareMult działa (loot w 2D i OG). Brak: „szybsze przeszukiwanie” (V2L_DUR stałe 1500 ms).
+- Percepcja: intuition (wykrycie i unik zasadzki) działa; klucz ambushResist nieużywany.
+- Broń Palna: rangedDmgMult tylko w 2D; rangedAcc tylko w OG (brak w celności 2D).
+- Medycyna: healMult tylko w hubie; leczenie w rajdzie (raid.js, useInst) bez mnożnika.
+- Inżynieria: brak podwójnego wyrobu (doubleCraftChance nieużywane) i brak tańszych ulepszeń bazy.
+- Metabolizm: niezaimplementowany (nutriMult i lvlMetabolizm nieużywane).
+- Przetrwanie: resist frost/radiation w OG (hazardy), toxic w 2D; brak redukcji w burzy 2D; limit „do 25%” nie jest egzekwowany (przy max poziomie wychodzi ok. 37%); hazardResist nieużywany.
+
+## Aktualizacja v.1.95.5 – szanse na wartościowy drop
+- Wypaczony: 8,5% na wartościowy przedmiot (11% gdy trudność mapy > 3). Zastępuje podstawową szansę dla wariantów (raid.js, variantValuableChance).
+- Wartościowy drop z wroga (podstawowy i wypaczony): losowany równo spośród przedmiotów warte do 1500 kr (pickEnemyValuable). Tani i drogi mają tę samą szansę.
+- Podstawowa szansa wartościowego: 2% + 1,2% za każdy poziom trudności mapy (było 0,3%). valuableChance() używane też przy lootcie na ziemi.
+- Broń z wypaczonego bez zmian: 8% (rifle_orbit, rifle_assault, sniper_dragoon, machete).
+- Test headless: 17 przedmiotów z wartością ≤ 1500 kr, każdy ~5,9%; tier 3 → podstawowa 5,6%, wariant 8,5%; tier 4 → wariant 11%.
+
+## Aktualizacja v.1.95.4 – drop z wypaczonych przeciwników
+- Wypaczony przeciwnik (wariant) po śmierci: 4,5% szansy na wartościowy przedmiot (pickValuable) i 8% szansy na jedną z rzadkich broni: Karabin szturmowy Orbit (rifle_orbit), Karabin szturmowy ACR-K (rifle_assault), Karabin snajperski Dragoon (sniper_dragoon), Maczeta saperska (machete). Nie biorą tego najrzadsze bronie (rail_gauss, rifle_choir).
+- Losowanie w variantExtraLoot() (js/raid.js), wywoływane w winCombat tylko dla e.variant.
+- 2D: v2cKill (js/combat2d.js) przenosi flagę variant do raid.enemy, więc działa też w 2D (wcześniej raid.enemy jej nie miał).
+- Test headless: 200 000 losowań → wartościowy 4,53%, broń 7,9% (rozkład orbit/acr/dragoon/maczeta po ~2%).
+- Nie sprawdzono w pełnej grze (zabicie wypaczonego i zdobycie przedmiotu na ziemi).
+
+## Aktualizacja v.1.95.3 – Ziemia rośnie w górę, rozwijanie CSS
+- Przycisk „Zabierz wszystko” usunięty z panelu Ziemia (Shift+R nadal zabiera wszystko w raidzie).
+- Lista Ziemi jest przed nagłówkiem (ikona 3x3) w HTML, więc po rozwinięciu rośnie w górę, a ikona zostaje na dole.
+- Otwieranie czysto w CSS: .ground-2d:hover #ground-grid, opóźnienie 0,4 s (transition-delay). Nie zależy od pętli gry, bo w grze JS nie rozwijał panelu.
+- JS (loot2d.js, v2gUpdate) tylko: dodaje .ground-closed po ruchu gracza o 80 px od miejsca najechania (do ponownego wejścia kursorem), .ground-hold gdy niesiemy przedmiot (lista zostaje otwarta).
+- Test headless: 0,25 s zamknięta, ~1 s otwarta, po zjechaniu zamknięta, ikona stoi w miejscu.
+- Nie sprawdzono: .ground-hold i .ground-closed w grze.
+
+## Aktualizacja v.1.95.2 – ikona Ziemi, rozwijanie po kursorze
+- Nagłówek panelu Ziemia: zamiast tekstu „Ziemia (N)” ikona SVG 3x3 (biały / pusty / biały, pusty / biały / pusty, biały / pusty / biały). Przycisk „Zabierz wszystko” zostaje w tym samym miejscu co przed zmianą (prawa strona nagłówka).
+- Zwinięty panel pokazuje tylko nagłówek, lista chowa się (.ground-collapsed hides #ground-grid).
+- Najechanie wykrywane po pozycji kursora względem prostokąta panelu (mousemove na dokumencie), a nie przez mouseenter/mouseleave. Wcześniej w grze nie rozwijał się.
+- Test headless: 0,6 s zwinięty, 1,5 s rozwinięty, zjazd zwija.
+
 ## Aktualizacja v.1.95.1 – Ziemia w 2D rozwija się po najechaniu
 - Panel Ziemia w 2D startuje zwinięty (nagłówek „Ziemia (N)”, 170 px). Rozwija się po 1,2 s najechania myszką (V2G_HOVER_MS).
 - Zwija się, gdy myszka zjedzie z panelu, chyba że trzymamy przedmiot (drag.moved), oraz gdy gracz przejdzie 80 px od miejsca rozwinięcia (V2G_MOVE_PX). Po ruchu panel wraca dopiero po ponownym najechaniu (V2G.blocked).

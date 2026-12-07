@@ -267,7 +267,7 @@ function v2cKill(en) {
   fxRing(en.x, en.y, "#f87171", 30);
   const def = ENEMIES[en.id];
   log(`Pokonano: ${en.name}.`, "tip");
-  raid.enemy = { id: en.id, ...def, hp: 0, maxHp: en.maxHp, dmg: en.dmg };
+  raid.enemy = { id: en.id, ...def, hp: 0, maxHp: en.maxHp, dmg: en.dmg, variant: !!en.variant };
   en.dying = en.boss ? 2.2 : 0.45;
   if (en.boss) { V2FX.shake = 12; V2FX.flash = 0.6; }
   fxSpark(en.x, en.y, "#f87171", 22);
@@ -315,12 +315,14 @@ function v2cApplyHit(en, dmg) {
 }
 
 // Kierunek celowania: mysz (tryb Mysz) albo najbliższy wróg w zasięgu (tryb Auto), w razie braku - kierunek patrzenia
+// Zasięg broni palnej z umiejętności Broń Palna (+12% na 15)
+function v2cRangeOf(spec) { return spec.range * ((st && st.rangedRangeMul) || 1); }
 function v2cAimDir(spec) {
   if (getAimMode() === "mouse" && V2C.mouse) {
     const dx = V2C.mouse.x + (V2D.camX || 0) - V2D.x, dy = V2C.mouse.y + (V2D.camY || 0) - V2D.y, d = Math.hypot(dx, dy) || 1;
     return { x: dx / d, y: dy / d };
   }
-  const range = spec.melee ? spec.reach * 1.3 : spec.range;
+  const range = spec.melee ? spec.reach * 1.3 : v2cRangeOf(spec);
   let best = null, bd = Infinity;
   v2cRoomEnemies().forEach((en) => {
     if (!en.alive) return;
@@ -422,7 +424,13 @@ function v2cShoot(spec, w) {
   const chargeMul = spec.charge ? (0.4 + 0.6 * V2C.charge) : 1;
   V2C.charge = 0;
   const n = spec.pellets || 1;
-  const spreadDeg = spec.spread + (spec.recoil ? V2C.recoil : 0);
+  // Rozrzut: bardzo mały bazowy; w ruchu x3; droższa broń = mniejszy; celność z umiejętności Broń Palna
+  const priceF = Math.min(1, Math.max(0.35, 1 - (w.value || 0) / 2000));
+  const moving = Math.hypot(V2D.vx || 0, V2D.vy || 0) > 8;
+  const tinySpread = 0.6 * priceF;
+  const moveMul = moving ? 2.5 : 1;
+  const accSkill = (st && st.rangedAcc) || 1;
+  const spreadDeg = (spec.spread + (spec.recoil ? V2C.recoil : 0) + tinySpread) * moveMul / accSkill;
   const sp = (n > 1 ? 520 : 640) * (v2cItemId(w) === "rifle_choir" ? 1.4 : 1); // Karabin Chóru: pociski +40%
   for (let i = 0; i < n; i++) {
     const a = base + (Math.random() * 2 - 1) * spreadDeg * Math.PI / 180;
@@ -430,7 +438,7 @@ function v2cShoot(spec, w) {
     const isPl = spec === V2C_WEAPON.plasma;
     if (v2cItemId(w) === "rifle_choir") for (let k = 0; k < 4; k++) V2C.wisps.push(v2cWisp(V2D.x + Math.cos(a) * 18, V2D.y + Math.sin(a) * 18, "#9ca3af"));
     const lk = v2cBulletLook(w);
-    V2C.bullets.push({ x: V2D.x, y: V2D.y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, from: "p", col: lk.col, bw: lk.bw, tr: lk.tr, rr: lk.rr, plasma: isPl, wait: isPl ? 0.12 : 0, chargeT: 0.12, life: spec.range / sp, dmg, acc: Math.min(0.98, (w.acc || 0.8) * (st && st.rangedAcc ? st.rangedAcc : 1) + (save.globalBuffs?.nebula > 0 ? 0.12 : 0)) });
+    V2C.bullets.push({ x: V2D.x, y: V2D.y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, from: "p", col: lk.col, bw: lk.bw, tr: lk.tr, rr: lk.rr, plasma: isPl, wait: isPl ? 0.12 : 0, chargeT: 0.12, life: v2cRangeOf(spec) / sp, dmg, acc: Math.min(0.98, (w.acc || 0.8) * (st && st.rangedAcc ? st.rangedAcc : 1) + (save.globalBuffs?.nebula > 0 ? 0.12 : 0)) });
   }
   // Karabin Chóru: 5% szans na zjawę (bez tarczy) przy każdym strzale w 2D
   if (v2cItemId(w) === "rifle_choir" && Math.random() < 0.05) V2C.phantomQueue = (V2C.phantomQueue || 0) + 1;
@@ -439,7 +447,7 @@ function v2cShoot(spec, w) {
   fxSpark(mx, my, "#fde68a", 6);
   fxSpark(mx, my, "#ffffff", 3);
   fxSpark(V2D.x + (Math.random() - 0.5) * 8, V2D.y + 4, "#facc15", 2); // łuska
-  if (spec.recoil) V2C.recoil = Math.min(spec.recoilMax, V2C.recoil + spec.recoil);
+  if (spec.recoil) V2C.recoil = Math.min(spec.recoilMax, V2C.recoil + spec.recoil * ((st && st.rangedRecoilMul) || 1));
   V2C.cool = spec.auto ? spec.cool : Math.max(spec.cool, 0.3); // broń półautomatyczna/bolt: min. 0.3 s między strzałami
   V2D.face = aim;
   if (typeof v2dOnShot === "function") v2dOnShot(aim);

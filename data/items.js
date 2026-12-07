@@ -148,7 +148,7 @@ const ITEMS = {
   rifle_orbit: { name: "Karabin szturmowy Orbit", type: "weapon", caliber: "5,56 mm", size: [3, 2], value: 780, dmg: [14, 22], acc: 0.78, ammo: "ammo556", rarity: "rare", category: "rifle" },
   knife_throw: { name: "Nóż do rzucania", type: "weapon", caliber: "—", size: [1, 1], value: 60, dmg: [5, 9], acc: 0.85, category: "melee_short" },
   sledge_heavy: { name: "Młot kowalski", type: "weapon", caliber: "—", size: [2, 3], value: 230, dmg: [13, 19], acc: 0.7, category: "melee_long" },
-  helmet_night: { name: "Hełm nocny z noktowizorem", type: "helmet", size: [2, 2], value: 380, def: 4, tint: "#38bdf8", use: "Hełm z pancerzem (def 4).", rarity: "rare" },
+  helmet_night: { name: "Hełm nocny z noktowizorem", type: "helmet", size: [2, 2], value: 380, helmetStat: { dodgeChance: 8 }, tint: "#38bdf8", use: "Hełm: +8% szansy na unik (cios wroga może zniknąć).", rarity: "rare" },
   armor_light_mesh: { name: "Lekka kolczuga", type: "armor", size: [2, 2], value: 130, def: 2 },
   vest_civil: { name: "Kamizelka Cywilna", type: "armor", size: [2, 2], value: 170, def: 2 },
   plate_heavy: { name: "Płyta ciężka Titan", type: "armor", size: [3, 3], value: 900, def: 9, rarity: "rare" },

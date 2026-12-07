@@ -54,7 +54,7 @@ const TRADERS = [
     color: "#6366f1", // Indigo
         stock: {
       0: ["armor_damaged", "kompres_chlodzacy", "armor_light_mesh"],
-      1: ["armor_scout", "gas_mask", "racja_wojskowa", "helmet_night"],
+      1: ["armor_scout", "gas_mask", "racja_wojskowa", "helmet_heavy"],
       2: ["armor_vest", "armor_exo"],
     },
   },

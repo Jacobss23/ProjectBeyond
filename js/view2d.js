@@ -1390,6 +1390,7 @@ function v2dDrawScene(c) {
   // Meble: rysunki zależne od typu, bez napisów
   (V2D.decals || []).forEach((o) => v2dDrawObj(c, o));
   V2D.obs.forEach((o) => v2dDrawObj(c, o));
+  if (typeof v2lDrawHiddenGlows === "function") v2lDrawHiddenGlows(c);
   if (typeof v2lDrawGlow === "function") v2lDrawGlow(c);
   if (typeof v2dDrawLive === "function") v2dDrawLive(c);
 }
@@ -1622,7 +1623,7 @@ function v2dLayout() {
     if (mapPanel) mapPanel.style.display = "none";
     // Ziemia w 2D: panel przenoszony do obszaru gry (prawy dolny róg), zawsze widoczna lista tego, co leży w pokoju
     if (ground) {
-      if (ground.parentNode !== stage) { stage.appendChild(ground); v2gSetExpanded(false); } // przy wejściu w 2D zwinięta
+      if (ground.parentNode !== stage) { stage.appendChild(ground); }
       ground.classList.add("ground-2d"); ground.style.display = "";
     }
     if (bag && eq && eq.parentNode !== bag) bag.appendChild(eq);

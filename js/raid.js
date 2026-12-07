@@ -385,10 +385,34 @@ function pickValuable() {
   }
   return pool[0];
 }
-// Szansa na losowe wartościowe u wroga albo na ziemi: 2% + 0.3% za każdy poziom trudności mapy
+// Szansa na losowe wartościowe u wroga albo na ziemi: 2% + 1.2% za każdy poziom trudności mapy
 function valuableChance() {
   const t = typeof MAP !== "undefined" && MAP && MAP.tier != null ? MAP.tier : 0;
-  return 0.02 + 0.003 * t;
+  return 0.02 + 0.012 * t;
+}
+
+// Wypaczeni (warianty) po śmierci: 8,5% na wartościowy przedmiot (11% przy trudności powyżej 3),
+// 8% na jedną z rzadkich broni (nie najrzadsze): karabin Orbit, karabin ACR-K, snajperka Dragoon, maczeta saperska.
+const VARIANT_VALUABLE_CHANCE = 0.085;
+const VARIANT_VALUABLE_CHANCE_HARD = 0.11;
+const VARIANT_WEAPON_CHANCE = 0.08;
+const VARIANT_WEAPON_DROPS = ["rifle_orbit", "rifle_assault", "sniper_dragoon", "machete"];
+function variantValuableChance() {
+  const t = typeof MAP !== "undefined" && MAP && MAP.tier != null ? MAP.tier : 0;
+  return t > 3 ? VARIANT_VALUABLE_CHANCE_HARD : VARIANT_VALUABLE_CHANCE;
+}
+// Wartościowy przedmiot z dropu wroga: równa szansa na tani i drogi, do 1500 kr
+const ENEMY_VALUABLE_MAX_VALUE = 1500;
+function pickEnemyValuable() {
+  const pool = Object.keys(ITEMS).filter((id) => ITEMS[id].type === "valuable" && ITEMS[id].value <= ENEMY_VALUABLE_MAX_VALUE);
+  return pool[Math.floor(Math.random() * pool.length)];
+}
+function variantExtraLoot() {
+  const out = [];
+  if (Math.random() < VARIANT_WEAPON_CHANCE) {
+    out.push({ id: VARIANT_WEAPON_DROPS[Math.floor(Math.random() * VARIANT_WEAPON_DROPS.length)], qty: 1 });
+  }
+  return out;
 }
 
 const NEW_DRINK_IDS = ["tytan_woda", "herbata_hydro", "sol_max", "nebula_fizz", "vitalis_orbit"];
@@ -1528,7 +1552,7 @@ function attack() {
   if (Math.random() < acc) {
     let dmg = randInt(w.dmg[0], w.dmg[1]);
     if (!w.ammo) dmg = Math.round(dmg * st.meleeMult);
-    else dmg = Math.round(dmg * 1.1); // broń palna +10%
+    else dmg = Math.round(dmg * 1.1 * (st.rangedDmgMult || 1)); // broń palna +10% i umiejętność Broń Palna
 
     if (save.globalBuffs?.nebula > 0) dmg = Math.round(dmg * 1.1);
     if (raid.hp <= save.maxHp * 0.35 && st.adrenaline > 0) {
@@ -1742,7 +1766,7 @@ function stepAutoFight() {
   if (Math.random() < acc) {
     let dmg = randInt(w.dmg[0], w.dmg[1]);
     if (!w.ammo) dmg = Math.round(dmg * st.meleeMult);
-    else dmg = Math.round(dmg * 1.1); // broń palna +10%
+    else dmg = Math.round(dmg * 1.1 * (st.rangedDmgMult || 1)); // broń palna +10% i umiejętność Broń Palna
 
     if (save.globalBuffs?.nebula > 0) dmg = Math.round(dmg * 1.1);
     if (raid.hp <= save.maxHp * 0.35 && st.adrenaline > 0) {
@@ -1848,9 +1872,15 @@ function winCombat() {
     const n = 1 + Math.floor(Math.random() * 3);
     for (let i = 0; i < n; i++) extra.push({ id: pickValuable(), qty: 1 });
   }
-  if (!e.phantomLeft && Math.random() < valuableChance()) {
-    extra.push({ id: pickValuable(), qty: 1 });
+  const pValuable = e.variant ? variantValuableChance() : valuableChance();
+  if (!e.phantomLeft && Math.random() < pValuable) {
+    extra.push({ id: pickEnemyValuable(), qty: 1 });
     log("Wróg miał przy sobie coś wartościowego.", "tip");
+  }
+  if (e.variant) {
+    const vExtra = variantExtraLoot();
+    if (vExtra.length) log("Wypaczony upuścił coś ekstra.", "tip");
+    extra.push(...vExtra);
   }
   if (e.carriesKey) {
     extra.push({ id: "choir_key", qty: 1 });

@@ -11,6 +11,29 @@ const V2L_DUR = 1500;   // czas przeszukiwania mebla (ms)
 function v2lKey(o) { return `${o.type}@${o.x},${o.y}`; }
 function v2lStore(nodeId) { raid.v2dLoot = raid.v2dLoot || {}; return raid.v2dLoot[nodeId] || null; }
 
+// === UKRYTY KONTENER (Percepcja): mebel, który normalnie nie jest przeszukiwalny, staje się nim.
+// Szansa: 3,5% na pokój przy max Percepcji (15), liniowo mniej przy niższym poziomie.
+// Zawartość: 25% jeden karabin 5,56 mm / snajperka; 25% jeden dobry pancerz (> 1000 kr, bez osobliwości);
+// broń i pancerz nigdy razem; zawsze 1 wartościowy do 1500 kr, 10% 2 wartościowe, 4% 3 wartościowe.
+const V2L_HIDDEN_CHANCE_MAX = 0.035;
+const V2L_HIDDEN_WEAPONS = ["rifle_choir", "rifle_assault", "rifle_orbit", "sniper_dragoon"];
+const V2L_HIDDEN_ARMOR = ["armor_choir", "titan_plate"];
+function v2lPickOne(list) { return list[Math.floor(Math.random() * list.length)]; }
+function v2lPerceptionLevel() {
+  return (save && save.skills && save.skills.percepcja && save.skills.percepcja.level) || 0;
+}
+function v2lHiddenChance() { return V2L_HIDDEN_CHANCE_MAX * (v2lPerceptionLevel() / 15); }
+function rollHiddenContainerLoot() {
+  const out = [];
+  const u = Math.random();
+  if (u < 0.25) out.push({ id: v2lPickOne(V2L_HIDDEN_WEAPONS), qty: 1 });
+  else if (u < 0.5) out.push({ id: v2lPickOne(V2L_HIDDEN_ARMOR), qty: 1 });
+  const r = Math.random();
+  const nVal = r < 0.04 ? 3 : (r < 0.14 ? 2 : 1);
+  for (let i = 0; i < nVal; i++) out.push({ id: pickEnemyValuable(), qty: 1 });
+  return out;
+}
+
 // Rozdział lootu pokoju na losowe meble (wywoływane przy wejściu do pokoju)
 function v2lEnsureRoom(nodeId, obs) {
   if (!raid || !MAP.nodes[nodeId] || !MAP.nodes[nodeId].loot) return;
@@ -21,6 +44,14 @@ function v2lEnsureRoom(nodeId, obs) {
   const store = (raid.v2dLoot[nodeId] = raid.v2dLoot[nodeId] || {});
   const found = rollRoomLoot(nodeId);
   const cands = (obs || []).filter((o) => !V2L_NO_CONT.includes(o.type));
+  // Ukryty kontener z Percepcji (mebel z listy niedostępnych)
+  const hidCands = (obs || []).filter((o) => !o.decal && V2L_NO_CONT.includes(o.type));
+  if (hidCands.length && Math.random() < v2lHiddenChance()) {
+    const ho = hidCands[Math.floor(Math.random() * hidCands.length)];
+    const hk = v2lKey(ho);
+    store[hk] = { cont: newContainer(8, 2, true), o: { type: ho.type, x: ho.x, y: ho.y, w: ho.w, h: ho.h }, looted: false, hidden: true };
+    rollHiddenContainerLoot().forEach((r) => addToContainer(store[hk].cont, r.id, r.qty));
+  }
   raid.found = raid.found || {};
   found.forEach((r) => {
     raid.found[r.id] = (raid.found[r.id] || 0) + r.qty;
@@ -31,6 +62,28 @@ function v2lEnsureRoom(nodeId, obs) {
     addToContainer(store[key].cont, r.id, r.qty);
   });
   raid.searched[nodeId] = true;
+}
+
+// Poświata ukrytego kontenera: czerwono-szara, znika po opróżnieniu
+function v2lDrawHiddenGlows(c) {
+  const store = v2lStore(raid.node);
+  if (!store) return;
+  (V2D.obs || []).forEach((o) => {
+    const e = store[v2lKey(o)];
+    if (!e || !e.hidden || !e.cont.items.length) return;
+    const cx = o.x + o.w / 2, cy = o.y + o.h / 2;
+    const r = Math.max(o.w, o.h) * 0.9;
+    const g = c.createRadialGradient(cx, cy, 2, cx, cy, r);
+    g.addColorStop(0, "rgba(190,70,70,0.55)");
+    g.addColorStop(0.6, "rgba(120,100,100,0.25)");
+    g.addColorStop(1, "rgba(60,60,70,0)");
+    c.save();
+    c.fillStyle = g;
+    c.beginPath();
+    c.arc(cx, cy, r, 0, Math.PI * 2);
+    c.fill();
+    c.restore();
+  });
 }
 
 // Przedmioty fabularne (questowe) w 2D trafiają do losowego kontenera pokoju, nie na ziemię
@@ -228,36 +281,27 @@ function v2lDrawHud(c) {
   c.restore();
 }
 
-// === ZIEMIA W 2D: zwinięta do paska; rozwija się po 1,2 s najechania myszką, zwija przy zjechaniu (chyba że trzymamy przedmiot) albo po ruchu gracza ===
-const V2G = { inside: false, enterT: 0, expanded: false, anchor: null, ready: false, blocked: false };
-const V2G_HOVER_MS = 1200;
+// === ZIEMIA W 2D: rozwijanie w CSS (:hover, 0,4 s). JS tylko: zwija po ruchu gracza o 80 px od miejsca najechania; trzyma otwarte, gdy niesiemy przedmiot ===
+const V2G = { inside: false, anchor: null, ready: false };
 const V2G_MOVE_PX = 80;
 function v2gPanel() { return document.getElementById("ground-panel"); }
 function v2gHolding() { return typeof drag !== "undefined" && !!drag && !!drag.moved; }
-function v2gSetExpanded(on) {
-  const p = v2gPanel();
-  V2G.expanded = on;
-  V2G.anchor = on ? { x: V2D.x, y: V2D.y } : null;
-  if (p) p.classList.toggle("ground-collapsed", !on);
-}
 function v2gInit() {
-  const p = v2gPanel();
-  if (!p || V2G.ready) return;
+  if (V2G.ready) return;
   V2G.ready = true;
-  p.addEventListener("mouseenter", () => { V2G.inside = true; V2G.enterT = performance.now(); V2G.blocked = false; });
-  p.addEventListener("mouseleave", () => { V2G.inside = false; if (!v2gHolding()) v2gSetExpanded(false); });
+  document.addEventListener("mousemove", (e) => { V2G.mx = e.clientX; V2G.my = e.clientY; }, { passive: true });
+  document.addEventListener("mouseout", (e) => { if (!e.relatedTarget) { V2G.mx = -1; V2G.my = -1; } });
 }
 function v2gUpdate() {
   const p = v2gPanel();
   if (!p || !p.classList.contains("ground-2d")) return;
   v2gInit();
-  const h3 = p.querySelector("h3");
-  const n = raid && raid.node ? groundOf(raid.node).items.length : 0;
-  if (h3) { const t = `Ziemia (${n})`; if (h3.textContent !== t) h3.textContent = t; }
-  if (!V2G.expanded) {
-    if (V2G.inside && !V2G.blocked && performance.now() - V2G.enterT >= V2G_HOVER_MS) v2gSetExpanded(true);
-  } else if (V2G.anchor && Math.hypot(V2D.x - V2G.anchor.x, V2D.y - V2G.anchor.y) > V2G_MOVE_PX && !v2gHolding()) {
-    V2G.blocked = true; // po ruchu gracza wraca dopiero po ponownym wejściu myszką
-    v2gSetExpanded(false);
+  const r = p.getBoundingClientRect();
+  const now = V2G.mx >= r.left && V2G.mx <= r.right && V2G.my >= r.top && V2G.my <= r.bottom;
+  if (now && !V2G.inside) { V2G.inside = true; V2G.anchor = { x: V2D.x, y: V2D.y }; p.classList.remove("ground-closed"); }
+  else if (!now && V2G.inside) { V2G.inside = false; }
+  p.classList.toggle("ground-hold", v2gHolding());
+  if (V2G.inside && V2G.anchor && !v2gHolding() && Math.hypot(V2D.x - V2G.anchor.x, V2D.y - V2G.anchor.y) > V2G_MOVE_PX) {
+    p.classList.add("ground-closed"); // po ruchu gracza lista zamyka się, dopóki kursor nie wejdzie ponownie
   }
 }

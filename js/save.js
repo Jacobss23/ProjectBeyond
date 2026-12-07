@@ -334,7 +334,7 @@ function playerStats(s) {
     luck,
     critChance: Math.max(1, critChance + helmetBonus(s, "critChance")),
     dodgeChance: helmetBonus(s, "dodgeChance"),
-    ammoSaveChance: helmetBonus(s, "ammoSaveChance"),
+    ammoSaveChance: helmetBonus(s, "ammoSaveChance") + lvlBron * (2 / 15), // Broń Palna: 2% na poziomie 15
     immunity,
     intuition,
     stealth,
@@ -347,6 +347,8 @@ function playerStats(s) {
     meleeMult: (hasTrait("Silny") ? 1.25 : 1) * (1 + lvlSila * 0.03),
     rangedAcc: (hasTrait("Krótkowidz") || hasTrait("Krotkowidz") ? 0.8 : 1) * (1 + lvlBron * 0.015),
     rangedDmgMult: 1 + lvlBron * 0.02,
+    rangedRangeMul: 1 + lvlBron * 0.008, // Broń Palna: zasięg +12% na poziomie 15
+    rangedRecoilMul: 1 - lvlBron * (0.35 / 15), // Broń Palna: odrzut do -35% na poziomie 15
     xpMult: hasTrait("Bystry") ? 1.25 : 1,
     fleeMod: (hasTrait("Astmatyk") ? -0.15 : 0) + (s.planet === "Kepler-452 b" ? -0.1 : 0) + lvlWytrzymalosc * 0.02 + stealth * 0.005,
     rareMult: (hasTrait("Pechowiec") ? 0.6 : 1) * (1 + lvlPrzeszukiwanie * 0.025) * (1 + Math.max(-0.5, luck * 0.01)),
