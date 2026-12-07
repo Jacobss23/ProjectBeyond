@@ -3685,6 +3685,7 @@ const TERMINAL_COMMANDS = [
   { cmd: "devtest2312", desc: "daje działo szynowe, pancerz osobliwości, amunicję szynową i apteczki" },
   { cmd: "devKred1", desc: "daje 1200 kredytów (jednorazowo na zapis, potem nie działa)" },
   { cmd: "dev556", desc: "daje 120 sztuk amunicji 5.56mm NATO do magazynu" },
+  { cmd: "devTestPlace", desc: "uruchamia test raid w dużym pomieszczeniu (panel spawnu, nieśmiertelność, amunicja). Wyjście: exxitt" },
   { cmd: "devchoir", desc: "daje Karabin Chóru i 120 sztuk amunicji 5.56mm NATO do magazynu" },
 ];
 
@@ -3768,6 +3769,13 @@ function terminalCommand(raw) {
     persist();
     renderAll();
     say("DEV: wszyscy handlarze na Tier 1, lekarka (Dr Jana Vane) na Tier 2.", "hit");
+    return;
+  }
+  if (text.toLowerCase() === "devtestplace") {
+    try { localStorage.setItem("testBackup", JSON.stringify(save)); } catch (e) {} // kopia zapisu – przywracana przy wyjściu
+    save.raidStart = "test_arena";
+    writeSave(save);
+    window.location.replace("raid.html?map=test_arena&test=1&node=arena");
     return;
   }
   if (text.toLowerCase() === "devchoir") {

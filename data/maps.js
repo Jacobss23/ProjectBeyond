@@ -244,6 +244,17 @@ const LOOT = {
 
 // === SEKCJA: MAPY ===
 const MAPS = {
+  // Osobny pokój do testów (tylko devTestPlace) – nie występuje w grze
+  test_arena: {
+    name: "Arena testowa",
+    tint: "#1e293b",
+    start: "arena",
+    tier: 1,
+    intro: "[TEST] Arena testowa. Panel TEST RAID po prawej. Wyjście: e x x i t t.",
+    nodes: {
+      arena: { name: "Arena testowa", big: true, desc: "Pusta arena testowa. Nie istnieje w grze.", exits: [null, null, null, null] },
+    },
+  },
   tutorial: {
     name: "Mars - lądowanie awaryjne",
     tutorial: true,
@@ -1369,7 +1380,7 @@ Object.entries(MAP_TIERS).forEach(([mapId, t]) => {
 // === EWAKUACJA: poza samouczkiem start nigdy nie jest wyjściem; wyjście wymaga dźwigni i minimalnej liczby tur ===
 (function setupEvac() {
   Object.entries(MAPS).forEach(([id, m]) => {
-    if (id === "tutorial" || id === "titan_mines" || id === "tau_e_colony") return; // posterunek: wyjścia otwarte, bez dźwigni // kopalnia: tylko transit, bez wyjścia
+    if (id === "tutorial" || id === "titan_mines" || id === "tau_e_colony" || id === "test_arena") return; // arena testowa: bez ewakuacji // posterunek: wyjścia otwarte, bez dźwigni // kopalnia: tylko transit, bez wyjścia
     const tier = Math.max(1, Math.floor(m.tier != null ? m.tier : 1));
     const count = Object.keys(m.nodes).length;
     const minTurns = Math.min(16, 8 + tier * 2 + (count >= 10 ? 2 : 0));

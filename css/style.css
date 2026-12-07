@@ -2216,3 +2216,12 @@ button.sm.trash-btn svg { display: block; }
 body.lever-cine #actions, body.lever-cine #equipment-slots-panel, body.lever-cine #map-panel { opacity: 0 !important; pointer-events: none; transition: opacity 0.35s ease; }
 /* v.1.93.134 – przycisk powrotu na środku okna gry */
 #game-container { position: relative; }
+
+/* v.1.95: Ziemia w 2D – lista przedmiotów na ziemi w prawym dolnym rogu obszaru gry (zabierz klikiem, przeciągnięciem lub Shift+klik) */
+.mode-2d #stage2d #ground-panel.ground-2d { position: absolute !important; right: 12px !important; bottom: 12px !important; top: auto !important; left: auto !important; z-index: 3; width: auto; max-width: 320px; max-height: 46%; overflow: auto; background: rgba(5,11,20,0.9); border: 1px solid var(--btn-border); border-radius: 6px; padding: 6px 8px; }
+.mode-2d #stage2d #ground-panel.ground-2d #ground-grid { width: auto; }
+/* v.1.95.1: Ziemia zwinięta do paska (nagłówek z liczbą), rozwija się po najechaniu */
+.mode-2d #stage2d #ground-panel.ground-2d.ground-collapsed { max-height: none !important; width: 170px !important; padding: 4px 8px !important; overflow: hidden; }
+.mode-2d #stage2d #ground-panel.ground-2d.ground-collapsed #ground-grid,
+.mode-2d #stage2d #ground-panel.ground-2d.ground-collapsed #take-all { display: none !important; }
+.mode-2d #stage2d #ground-panel.ground-2d.ground-collapsed h3 { font-size: 0.8rem; }

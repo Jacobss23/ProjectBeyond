@@ -227,3 +227,37 @@ function v2lDrawHud(c) {
   c.fillStyle = "#fbbf24"; c.fillRect(x, y, 60 * f, 6);
   c.restore();
 }
+
+// === ZIEMIA W 2D: zwinięta do paska; rozwija się po 1,2 s najechania myszką, zwija przy zjechaniu (chyba że trzymamy przedmiot) albo po ruchu gracza ===
+const V2G = { inside: false, enterT: 0, expanded: false, anchor: null, ready: false, blocked: false };
+const V2G_HOVER_MS = 1200;
+const V2G_MOVE_PX = 80;
+function v2gPanel() { return document.getElementById("ground-panel"); }
+function v2gHolding() { return typeof drag !== "undefined" && !!drag && !!drag.moved; }
+function v2gSetExpanded(on) {
+  const p = v2gPanel();
+  V2G.expanded = on;
+  V2G.anchor = on ? { x: V2D.x, y: V2D.y } : null;
+  if (p) p.classList.toggle("ground-collapsed", !on);
+}
+function v2gInit() {
+  const p = v2gPanel();
+  if (!p || V2G.ready) return;
+  V2G.ready = true;
+  p.addEventListener("mouseenter", () => { V2G.inside = true; V2G.enterT = performance.now(); V2G.blocked = false; });
+  p.addEventListener("mouseleave", () => { V2G.inside = false; if (!v2gHolding()) v2gSetExpanded(false); });
+}
+function v2gUpdate() {
+  const p = v2gPanel();
+  if (!p || !p.classList.contains("ground-2d")) return;
+  v2gInit();
+  const h3 = p.querySelector("h3");
+  const n = raid && raid.node ? groundOf(raid.node).items.length : 0;
+  if (h3) { const t = `Ziemia (${n})`; if (h3.textContent !== t) h3.textContent = t; }
+  if (!V2G.expanded) {
+    if (V2G.inside && !V2G.blocked && performance.now() - V2G.enterT >= V2G_HOVER_MS) v2gSetExpanded(true);
+  } else if (V2G.anchor && Math.hypot(V2D.x - V2G.anchor.x, V2D.y - V2G.anchor.y) > V2G_MOVE_PX && !v2gHolding()) {
+    V2G.blocked = true; // po ruchu gracza wraca dopiero po ponownym wejściu myszką
+    v2gSetExpanded(false);
+  }
+}

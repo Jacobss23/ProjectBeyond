@@ -290,6 +290,7 @@ function renderGrid(view) {
     d.addEventListener("dblclick", (e) => {
       e.stopPropagation();
       if (view.opts.canPick && !view.opts.canPick(inst, view)) return;
+      if (view.opts.noDblQuick) return; // w rajdzie podwójne kliknięcie nie wyrzuca przedmiotu
       if (view.opts.onQuickMove) view.opts.onQuickMove(inst, view);
     });
 
@@ -395,7 +396,7 @@ function onPointerDownItem(e, view, inst, node) {
 
   const now = Date.now();
   // Obsługa podwójnego kliknięcia lub Shift+Klik do natychmiastowego przerzucania
-  if (e.shiftKey || (lastClickInfo.uid === inst.uid && now - lastClickInfo.time < 350)) {
+  if (e.shiftKey || (!view.opts.noDblQuick && lastClickInfo.uid === inst.uid && now - lastClickInfo.time < 350)) {
     lastClickInfo = { uid: null, time: 0 };
     if (view.opts.onQuickMove) {
       view.opts.onQuickMove(inst, view);

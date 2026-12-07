@@ -198,6 +198,11 @@ function renderAnatomyPanel(el, s) {
   };
 
   const active = getActiveBodyEffects(s);
+  // Efekty czasowe gracza w 2D (nie są w ciele): Spaczenie i spowolnienie – pokazywane z czasem do końca
+  if (typeof V2D !== "undefined") {
+    if ((V2D.spaczT || 0) > 0) active.push({ partKey: "global", partName: "Całe ciało", effId: "spaczenie", name: "Spaczenie", severity: "danger", secLeft: V2D.spaczT, desc: "-50% prędkości, zawężone widzenie, -25% zadawanych obrażeń." });
+    if ((V2D.slowT || 0) > 0) active.push({ partKey: "global", partName: "Całe ciało", effId: "spowolnienie", name: "Spowolnienie", severity: "warn", secLeft: V2D.slowT, desc: "Odrzut lub trafienie spowalnia ruch na chwilę." });
+  }
   // Pozytywne i negatywne efekty w jednej liście; pozytywne pokazują liczbę pozostałych tur.
 
   el.innerHTML = `
@@ -240,7 +245,7 @@ function renderAnatomyPanel(el, s) {
                  title="${eff.desc} &#10;ULECZENIE: ${eff.cureName || 'Mija samo z czasem'}">
               <div style="display:flex; justify-content:space-between;">
                 <strong style="color:${col};">${eff.name}</strong>
-                <span style="color:#94a3b8; font-size:0.68rem;">[${eff.partName}]${eff.turnsLeft ? ` · <span style="color:#4ade80;">${eff.turnsLeft} tur</span>` : ""}</span>
+                <span style="color:#94a3b8; font-size:0.68rem;">[${eff.partName}]${eff.turnsLeft ? ` · <span style="color:#4ade80;">${eff.turnsLeft} tur</span>` : ""}${eff.secLeft ? ` · <span style="color:#4ade80;">${eff.secLeft.toFixed(1)} s</span>` : ""}</span>
               </div>
               <div style="color:#cbd5e1; font-size:0.68rem; margin-top:1px;">
                 ${eff.cureName ? `Leczenie: <span style="color:#38bdf8;">${eff.cureName}</span>` : eff.desc}

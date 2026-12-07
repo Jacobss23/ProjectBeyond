@@ -518,6 +518,16 @@ function applyBackpackSize(s) {
   s.loadout.items = keep;
 }
 
+// Zakładanie/zdejmowanie plecaka w raidzie: siatka rajdu (raid.bag) też musi przejąć nowy rozmiar
+function syncRaidBag(s) {
+  applyBackpackSize(s);
+  if (typeof raid !== "undefined" && raid && raid.bag && s === save) {
+    raid.bag.w = s.loadout.w;
+    raid.bag.h = s.loadout.h;
+    if (typeof renderGrid === "function" && typeof bagView !== "undefined" && bagView) renderGrid(bagView);
+  }
+}
+
 function equipItem(s, itemId, slot, fromCont, inst) {
   if (!s || !ITEMS[itemId]) return false;
   s.equipped = s.equipped || { armor: null, ranged: null, ranged2: null, melee: null, backpack: null, helmet: null, activeWeapon: "ranged" };
@@ -556,6 +566,7 @@ function equipItem(s, itemId, slot, fromCont, inst) {
   }
 
   s.equipped[slot] = itemId;
+  if (slot === "backpack") syncRaidBag(s); // plecak od razu powiększa zestaw na rajd
   return true;
 }
 
@@ -573,6 +584,11 @@ function backpackHasOverflow(s) {
 function unequipItem(s, slot, targetCont) {
   if (!s || !s.equipped || !s.equipped[slot]) return false;
   if (slot === "backpack" && backpackHasOverflow(s)) return false; // blokada: przedmioty w rzędach plecaka by zginęły
+  if (slot === "backpack" && typeof raid !== "undefined" && raid && raid.bag && s === save) { // to samo w raidzie
+    const base = playerStats(s).bagRows;
+    const over = raid.bag.items.some((o) => { const sz = ITEMS[o.id] ? ITEMS[o.id].size : [1, 1]; return (o.y || 0) + (o.r ? sz[0] : sz[1]) > base; });
+    if (over) return false;
+  }
   const itemId = typeof s.equipped[slot] === "string" ? s.equipped[slot] : s.equipped[slot].id;
   const dest = targetCont || s.stash || s.loadout;
 
@@ -584,6 +600,7 @@ function unequipItem(s, slot, targetCont) {
   }
 
   s.equipped[slot] = null;
+  if (slot === "backpack") syncRaidBag(s);
   return true;
 }
 

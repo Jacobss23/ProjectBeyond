@@ -1,48 +1,186 @@
-## Aktualizacja v.1.93.149 (tryb 2D)
+WERSJA: format 1.<duża>[.<mała>]. Duża zmiana podnosi drugą cyfrę o 1 i zeruje małą (np. 1.94.x → 1.95, bez końcowej cyfry). Mała zmiana podnosi trzecią cyfrę o 1 (1.94.0 → 1.94.1). Nazwa zipa = nazwa folderu.
+WERSJA: format 1.<duża>[.<mała>]. Duża zmiana podnosi drugą cyfrę o 1 i zeruje małą (np. 1.94.x → 1.95, bez końcowej cyfry). Mała zmiana podnosi trzecią cyfrę o 1 (1.94.0 → 1.94.1). Nazwa zipa = nazwa folderu.
+WERSJA: format 1.<duża>[.<mała>]. Duża zmiana podnosi drugą cyfrę o 1 i zeruje małą (np. 1.94.x → 1.95, bez końcowej cyfry). Mała zmiana podnosi trzecią cyfrę o 1 (1.94.0 → 1.94.1). Nazwa zipa = nazwa folderu.
+
+## Aktualizacja v.1.95.1 – Ziemia w 2D rozwija się po najechaniu
+- Panel Ziemia w 2D startuje zwinięty (nagłówek „Ziemia (N)”, 170 px). Rozwija się po 1,2 s najechania myszką (V2G_HOVER_MS).
+- Zwija się, gdy myszka zjedzie z panelu, chyba że trzymamy przedmiot (drag.moved), oraz gdy gracz przejdzie 80 px od miejsca rozwinięcia (V2G_MOVE_PX). Po ruchu panel wraca dopiero po ponownym najechaniu (V2G.blocked).
+- Logika: loot2d.js (v2gUpdate, wołane z combat2d.js obok v2lUpdate), klasa .ground-collapsed w style.css. Rozwinięty panel ma max-height 46% obszaru gry, a pasek HP bossa jest rysowany w lewym górnym rogu płótna (v2cBossBar), więc się nie nakładają.
+- Test headless: 0,6 s zwinięty, 1,5 s rozwinięty, zjazd zwija, ruch 120 px zwija i nie rozwija z powrotem bez ponownego najechania.
+- Nie sprawdzono: zachowanie przy trzymaniu przedmiotu (kod jest, nie testowany).
+
+## Aktualizacja v.1.95 – Ziemia w 2D, kolory pocisków, plecak w raidzie
+- Ziemia w trybie 2D: panel „Ziemia” (ground-panel, ta sama siatka co poza 2D) przenoszony do obszaru gry, prawy dolny róg (klasa .ground-2d, !important, bo raid.html ma inline position:relative). Widać wszystko, co leży w pokoju; klik = szczegóły, przeciągnięcie / Shift+klik = zabierz. Poza 2D wraca obok plecaka. view2d.js (v2dLayout), style.css.
+- Kolory pocisków wg kalibru (v.1.94.1) i Karabin Chóru: v2cItemId(w) zamiast w.id (definicje ITEMS nie mają id).
+- Plecak zakładany w raidzie powiększa raid.bag (syncRaidBag w save.js, v.1.94.2).
+- Znane, celowo nieruszone: testDeleteItem (arena testowa, „Wyrzuć”) usuwa po ID, a nie po zaznaczonym egzemplarzu. Poza areną wyrzucanie działa po referencji (quickMove + consumeInst).
+- Nie sprawdzono w pełnej grze; test headless: panel na ziemi w 2D w prawym dolnym rogu, bez błędów.
+
+## Aktualizacja v.1.94.2 – plecak powiększa siatkę w raidzie
+- Przyczyna: raid.bag to kopia zestawu z chwili startu rajdu. Założenie plecaka w raidzie zmieniało save.loadout, ale nie raid.bag, więc siatka plecaka zostawała w starym rozmiarze.
+- save.js: nowa funkcja syncRaidBag(s) (applyBackpackSize + przepisanie w/h do raid.bag i odświeżenie bagView). Używana w equipItem i unequipItem.
+- Zdjęcie plecaka w raidzie jest blokowane, jeśli w raid.bag leżą przedmioty w rzędach plecaka.
+- Test headless (hideout i raid): h 5 -> 12 po założeniu, 12 -> 5 po zdjęciu.
+
+## Aktualizacja v.1.94.1 – kolory pocisków i Karabin Chóru
+- Przyczyna: definicje w ITEMS nie mają pola id, więc warunki `w.id === "rifle_choir"` (i rail_gauss, knife_throw) nigdy nie działały. Karabin Chóru strzelał zwykłym pociskiem 5,56 mm, a 5% zjawy i szary pocisk się nie odpalały. Dodano v2cItemId(w) (id z klucza ITEMS po referencji).
+- Kolory kalibrów rozdzielone: 9 mm żółty, 12G pomarańczowy, 5,56 mm białawy, 7,62 mm bursztynowy, .44 Magnum czerwony, 40 mm szynowe cyjan, plazma fiolet. Nieznany kalibr: fuksja.
+- Karabin Chóru: szaro-zielone pociski i szare obłoczki przy strzale.
+- raid.js (halucynacje Karabinu Chóru): ten sam błąd id naprawiony przez porównanie z ITEMS.rifle_choir.
+- Nie sprawdzono w przeglądarce.
+
+## Aktualizacja v.1.94.0 – plecak powiększa ekwipunek (tryb 2D i schron)
+- Założenie/zdjęcie plecaka (equipItem / unequipItem) od razu przelicza rozmiar zestawu (applyBackpackSize). Wcześniej rozmiar liczył się dopiero przy ponownym wczytaniu zapisu.
+- Start rajdu także przelicza rozmiar przed skopiowaniem plecaka (raid.bag).
+
+## Aktualizacja v.1.93.174 – podwójne kliknięcie nie wyrzuca, „Wyrzuć” w teście usuwa
+- W rajdzie podwójne szybkie kliknięcie na przedmiot w plecaku (noDblQuick) nie wyrzuca go na ziemię. Shift+klik nadal przerzuca.
+- W arenie testowej (test=1) przycisk „Wyrzuć” w panelu przedmiotu usuwa przedmiot z plecaka (testDeleteItem).
+- Uwaga: w kodzie nie ma przypisania klawisza Z; zgłoszone „dwukrotne Z” to prawdopodobnie podwójne kliknięcie.
+
+## Aktualizacja v.1.93.172 – plecak testowy resetuje się przy wejściu
+- Przyczyna: przy świeżym starcie (devTestPlace) raid.js najpierw wznawiał stary snapshot z sessionStorage, więc plecak z poprzedniego testu wracał.
+- Teraz świeży start czyści snapshot (clearRaidSnap), więc plecak startuje od zera.
+
+## Aktualizacja v.1.93.171 – pociski wg kalibru, ładowanie, zjawa z Karabinu Chóru (tryb 2D)
+- Wygląd pocisku gracza zależy od kalibru (v2cBulletLook): 9 mm żółty krótki, 12G pomarańczowy gruby, 5,56 jasnożółty, 7,62 złoty długi, .44 Magnum pomarańczowy, 40 mm szynowe i Karabin szynowy cyjan, plazma fioletowa grubsza. Karabin Chóru: szaro-zielony (#8fa89a).
+- Ładowanie: pierścień wokół postaci rośnie i domyka się podczas przytrzymania strzału z bronią z charge (np. snajperka), kolor wg kalibru. Pociski plazmowe mają dalej swoją animację ładowania przed strzałem.
+- Karabin Chóru w 2D: 5% szans przy każdym strzale na zjawę (bez tarczy, 1 HP). Zjawy z kolejki (v2dSpawnPhantom(true)) nie mają tarczy.
+
+## Aktualizacja v.1.93.170 – efekty w panelu, nóż do rzucania (tryb 2D)
+- Panel EFEKTY & RANY pokazuje też efekty czasowe gracza z 2D: Spaczenie i Spowolnienie (z liczbą sekund do końca). Wcześniej widoczne były tylko statusy z ciała.
+- Nóż do rzucania (knife_throw): przy zamachu dodatkowy mały odłamek (tiny) leci w kierunku ataku, 3–8 obrażeń, zasięg ~0,3 s.
+
+## Aktualizacja v.1.93.169 – zasięg zwarcia zgodny z animacją (tryb 2D)
+- Trafienie wręcz (v2cMelee) liczy zasięg do krawędzi wroga (dist − promień ≤ reach) i poszerza łuk o promień wroga.
+- Łuk zamachu (swing i chop) rysowany na pełnym zasięgu broni (wcześniej 92–95%), czyli tak jak trafia.
+
+## Aktualizacja v.1.93.168 – wypaczeni: +33% HP, nietykalność tarczy
+- HP wypaczonego: mnożnik 2.15 → 2.86 (2.15 × 1.33) w spawnie 2D (combat2d.js), turze (raid.js) i arenie testowej (testplace.js).
+- Po zbiciu punktu tarczy kolejny punkt jest nietykalny przez 0,35 s (en.shieldIFrame): trafienie daje „0” szarym tekstem, a pasek tarczy i obwódka są szare.
+
+## Aktualizacja v.1.93.167 – tarcza wypaczonych w arenie testowej
+- Test raid (js/testplace.js): wypaczeni nie dostawali tarczy (shield 0). Teraz 3 lub 5 trafień, tak jak w zwykłym spawnie.
+
+## Aktualizacja v.1.93.166 – LPM strzela, PPM atakuje wręcz (tryb 2D)
+- LPM (jak Spacja) = strzał z broni dystansowej; bez broni dystansowej LPM = atak wręcz. PPM = zawsze atak wręcz (przytrzymany, cooldown). Zmienia to poprzedni opis z v.1.93.163.
+- Podpowiedź (v2cControlHint, prawy dolny róg): 'LPM/Spacja Strz.' (bez broni: 'LPM Atk.') i pod spodem 'PPM Atk.'.
+
+## Aktualizacja v.1.93.165 – mniejszy baner fazy (wszystkie bossy, tryb 2D)
+- Baner fazy (v2cPhaseBanner): szerokość 454 → 300 px, czcionka 12 → 9 px, odstęp linii 18 → 14 px.
+
+## Aktualizacja v.1.93.164 – znacznik bossa tylko poza polem widzenia (tryb 2D)
+- Znacznik ataku bossa (v2cBossEdgeMarker) nie pokazuje się, gdy boss jest w polu widzenia (v2dEnemyVisible), także podczas ataku. Pojawia się tylko, gdy boss jest poza stożkiem widzenia (na krawędzi lub nad nim w kadrze).
+
+## Aktualizacja v.1.93.163 – sterowanie myszą, podpowiedź w rogu (2D)
+- LPM = atak wręcz (przytrzymany, cooldown). PPM = strzał z broni dystansowej. Bez broni dystansowej oba = atak wręcz (v2cSpec / getActiveWeaponObject). Spacja nadal strzela.
+- Przyciski działają w całym obszarze gry (window mousedown w granicach kanwy).
+- Podpowiedź (v2cControlHint, prawy dolny róg, 9 px, szara): 'PPM Strz.' / 'LPM Atk.' (przy braku broni dystansowej: 'PPM Atk.').
+
+## Aktualizacja v.1.93.163 – znacznik ataku bossa poza FOV
+- Znacznik bossa (v2cBossEdgeMarker) pokazuje się przy starcie ataku (telegraf, sprint, teleport) na 1,5 s, także gdy boss jest w kadrze, ale poza stożkiem widzenia (v2dEnemyVisible). W kadrze: nad bossem; poza kadrem: na krawędzi.
+
+## Aktualizacja v.1.93.163 – znacznik bossa poza kadrem, animacja śmierci Matki (tryb 2D)
+- Znacznik bossa poza kadrem (v2cBossEdgeMarker) rysowany na samym końcu v2dDraw (nad przyciemnieniem). Kropka z poświatą; przy ataku (telegraf, sprint, teleport) większa, czerwonawa, z '!'. Nazwa bossa obok.
+- Animacja śmierci Matki (v2cBossDeathDraw): pancerz pęka na segmenty odlatujące z żarem, jądro błyska i gaśnie, unoszą się iskry.
+
+## Aktualizacja v.1.93.163 – prawy przycisk myszy w rajdzie (2D)
+- Menu kontekstowe przeglądarki zablokowane w rajdzie 2D (contextmenu w combat2d.js).
+- Prawy przycisk = atak wręcz (v2cSwing z v2cMeleeWeapon) także przy broni palnej; respektuje cooldown.
+
+## Aktualizacja v.1.93.163 – teleport Matki widoczny, wskaźnik bossa poza kadrem
+- Teleport Matki: cel jest losowany z góry i pokazany w świecie (przerywana linia i pierścień orange) podczas zanikania.
+- Boss poza kadrem: pomarańczowy znacznik na krawędzi ekranu w kierunku bossa + nazwa (v2cBossEdgeMarker, wywoływane z v2cBossBar).
+
+## Aktualizacja v.1.93.163 – Matka: ruchy przed sprintem w szale
+- Szał Matki (v2cFrenzyUpdate, combat2d.js): przed sprintem losowo: (a) teleport – zanika 0,2 s (fadeA), pojawia się 120–220 px dalej (0,2 s), potem telegraf i sprint; (b) zygzak – fala na boki w stronę gracza (0,8 s / faza 2: 0,6 s), potem telegraf i sprint. Sprint zawsze w stronę gracza z pozycji po ruchu.
+- Faza 2 szybciej i częściej. Matka zanika w czasie teleportu (globalAlpha w rysowaniu).
+
+## Aktualizacja v.1.93.163 – Matka Archiwum: faza szału zamiast rytmu (tryb 2D)
+- Przywrócono standardowe ataki Matki (pierścień, wachlarz, szarża, spirala, salwa). Usunięto sprint jako zwykły atak (v2cMotherUpdate) z v.1.93.155.
+- Fazy Matki (66% i 33% HP): mode 'frenzy' w phaseGame – nieśmiertelna. Faza 1: 8 s, faza 2: 12 s, szybsze i częstsze sprinty (v2cFrenzyUpdate). Sprint poprzedza telegraf 0,32 s (faza 1) / 0,22 s (faza 2); kierunek 60% w stronę gracza z rozrzutem, 40% losowy. Po fazie Matka znów przyjmuje obrażenia.
+- Baner fazy: 'Matka szaleje, sprinty bez ostrzeżenia' (v2cPhaseBanner). Rytm i zjawy bez zmian dla pozostałych bossów.
+
+## Aktualizacja v.1.93.163 – bossy: HP wg bossa, kary minigier, pociski w rytmie (tryb 2D)
+- HP bossa = krzywa poziomu (v2dBossHpCurve: <5 → 750, 5 → 1000, 10 → 1500, 20 → 2800) × czynnik: Strażnik Sygnału 0.7, Głos Szumu (Chór) 0.85, Matka Archiwum 1.0 (v2dBossHp(id)).
+- Minigra rytmu (5 pól, czas 13 s): zły krok = boss +3% HP, gracz −5% aktualnego HP, minigra trwa (v2dPhaseWrong). Czas minął = boss +25% HP, gracz −35% aktualnego HP; poniżej 45% maks. HP = egzekucja; minigra zaczyna się od nowa (v2dPhaseTimeout).
+- Zjawy (Głos Szumu, 45 s): czas minął = ta sama kara timeout zamiast wachlarza.
+- W trakcie rytmu boss strzela wolnym pociskiem co 3 s (110 px/s, ~2% maks. HP, slow:true): odpycha gracza o 40 px i spowalnia na 1,5 s (V2D.slowT).
+
+## Aktualizacja v.1.93.163 – Matka Archiwum, skalowanie z poziomem (tryb 2D)
+- HP bossów: poniżej poziomu 5 stałe 750 HP (v2dBossHp). Od 5: 1000 / 10: 1500 / 20: 2800 (bez zmian).
+- Obrażenia wrogów (v2dDmgMult, v2dScaleDmg): poziom 1 = x1.00, poziom 20 = x1.55 (liniowo), potem +1% na poziom do 30 (x1.65). Stosowane przy tworzeniu wrogów i w teście.
+- Matka Archiwum (combat2d.js v2cMotherUpdate): zamiast ataków kołowych – sprint w gracza. Najpierw telegraf (pomarańczowa linia, kierunek zamrożony ok. 1 s, w gniewie 0,8 s), potem sprint 620 px/s przez 0,55 s; przerwa 1,5 s (w gniewie 0,9 s). Trzeba zejść z drogi.
+- Wygląd Matki: czarny pancerz z pomarańczowymi segmentami i żarzącym się jądrem (archive_mother w rysowaniu bossów, kolor w V2C_ENEMY_COLOR).
+
+## Aktualizacja v.1.93.163 – arena testowa, HP bossów wg poziomu
+- Nowa mapa test_arena (data/maps.js, tylko do devTestPlace): pojedynczy duży pokój 'arena', bez ewakuacji, nie występuje w grze. devTestPlace startuje w niej (raid.html?map=test_arena&test=1&node=arena).
+- HP bossów (combat2d.js v2dBossHp, używane też w teście): zależne od poziomu gracza (save.level): 5 → 1000, 10 → 1500, 20 → 2800; poniżej 5 spada (min 400), powyżej 20 rośnie (+130/poziom). Dotyczy wszystkich bossów (w tym Głosu Szumu).
+
+## Aktualizacja v.1.93.163 – panel przedmiotów w teście
+- js/testplace.js: sekcja 'Przedmioty (do plecaka)': broń (type weapon), pełne stosy amunicji (type ammo, stackMax), wyposażenie (armor, helmet, backpack), leczenie i prowiant (pełne stosy, listy HEAL_IDS / FOOD_IDS). Dodaje do plecaka rajdu; po wyjściu z testu zapis wraca do kopii.
+
+## Aktualizacja v.1.93.163 – tryb testowy: devTestPlace
+- Komenda w terminalu schronu: devTestPlace. Zapisuje kopię zapisu (localStorage testBackup) i uruchamia raid.html?map=tau_e_colony&test=1&node=hall (duże pomieszczenie Sala Zebrań Chóru).
+- Panel TEST RAID (js/testplace.js, tylko przy test=1): spawn każdego przeciwnika i bossa z listy ENEMIES, checkbox 'Wypaczona wersja', 'Nieśmiertelność' (raid.testGod, damage() przepuszcza), 'Nieskończona amunicja' (raid.testAmmo, v2cShoot).
+- Wyjście: klawisze e,x,x,i,t,t. Przywraca zapis z kopii sprzed startu (brak statystyk, questów i przedmiotów z testu) i wraca do schronu. Śmierć w teście też wraca do schronu bez skutków (die()).
+- raid.js: start w węźle z parametru node= (tylko test); enterNode(raid.node).
+- Nie objęte spawnem: Zjawa Szumu (zjawa_chor – to element minigry bossa). Bossy minigry (np. Strażnik Sygnału) mogą wymagać osobnej inicjalizacji faz – sprawdzić w teście.
+
+## Aktualizacja v.1.93.163 (tryb 2D): anatomia, rany, efekty
+- Przyczyna: w 2D trafienia wroga zadawały tylko HP (damage), bez uszkodzenia kończyn i bez efektów (krwawienie, zarażenie), a panel anatomii odświeżał się tylko w render().
+- Trafienia wrogów (zwarcie i pociski) losują kończynę jak w OG i nakładają statusOnHit wroga (v2dHitBody, combat2d.js; pociski mają pole eid).
+- Rany i zarażenie działają co turę 2D (9 s): wspólna funkcja bodyEffectsTick() (raid.js), wywoływana z tick() w OG i z v2dFoodUpdate w 2D.
+- Panel anatomii (STAN ANATOMII, EFEKTY & RANY) odświeżany na żywo w v2dHudLive.
+
+## Aktualizacja v.1.93.163 (tryb 2D)
+- Amunicja bossa: paczka 15–22 szt. co 6 s (zamiast 3 s), łącznie maks. 55 sztuk wypuszczonych przez bossa (V2C.ammoRain.dropped). Kolejna paczka dopiero po podniesieniu poprzedniej.
+
+## Aktualizacja v.1.93.163 (tryb 2D)
 - HP, pasek odżywiania, zapełnienie plecaka i siatki aktualizują się na żywo (js/view2d.js v2dHudLive, co 150 ms, bez zrywania przeciągania).
 - Zjawy bossa Chóru strzelają tą samą dymną kulą co Wypaczeni (smoke: true), 1 pocisk co 3 s.
 - Amunicja bossa: gdy gracz nie ma amunicji, boss zrzuca na ziemię paczkę 15–22 szt. kalibru broni co 3 s, aż w ekwipunku będzie 55 szt. Kolejna paczka dopiero po podniesieniu poprzedniej (Shift+R).
 - Baner 3 s: 'BOSS UPUŚCIŁ AMUNICJE! SHIFT+R' (combat2d.js v2cBossBar, V2C.ammoMsgUntil).
 
-## Aktualizacja v.1.93.149 – usunięcie wszelkich odniesień do „Tarkov”
+## Aktualizacja v.1.93.163 – usunięcie wszelkich odniesień do „Tarkov”
 - Usunięto słowo Tarkov z całego projektu: komentarze, opisy, dane (ship.js, summary JSON -> public/data/project-whisper-summary.json), CSS, SCHEMA.md, HANDOFF.md (w tym ścieżki i nagłówki).
 - Wersja i nazwa paczki: project-whisper-v.1.93.x.zip (zamiast space-tarkov-rpg-v.1.93.x).
 
-## Aktualizacja v.1.93.149 – nazwa gry
+## Aktualizacja v.1.93.163 – nazwa gry
 - Nazwa gry: Project Whisper (tytuły stron, index.html h1/og:title/opis, metadata.json, public/data summary 'project', eksport admin: project-whisper-gamedata.json).
 - Usunięto dopisek przy nagłówku Umiejętności Ocalałego (hideout.html). Klucze zapisu (localStorage) i nazwy plików nie zmieniane.
 
-## Aktualizacja v.1.93.149 (tryb 2D)
+## Aktualizacja v.1.93.163 (tryb 2D)
 - Karabin Chóru (rifle_choir): prędkość pocisku +40% (combat2d.js, v2cShoot: 640 -> 896 px/s).
 - Zjawy bossa Chóru (v2cPhantomTick): mocne uniki – co 1,4-2,2 s szybki skok w bok (340 px/s, 0,32 s); co 3 s jeden pocisk wypaczenia (300 px/s, 6 dmg, acc 0.7).
 - Baner minigry fazy (v2cPhaseBanner): po 6 s zanika w 2 s (łącznie znika po 8 s). Baner wstępu do fazy bez zmian.
 - Komenda devchoir (terminal w schronie): Karabin Chóru + 120 sztuk 5.56mm NATO.
 
-## Aktualizacja v.1.93.149 – poprawka dev556
+## Aktualizacja v.1.93.163 – poprawka dev556
 - addToContainer zwraca liczbę NIEumieszczonych sztuk, a nie bool. dev556 traktował 0 jako błąd. Teraz: 0 = sukces, inaczej komunikat z liczbą brakujących sztuk.
 
-## Aktualizacja v.1.93.149 – komenda dev556 (terminal w schronie)
+## Aktualizacja v.1.93.163 – komenda dev556 (terminal w schronie)
 - dev556: dodaje 120 sztuk Amunicji 5.56mm NATO do magazynu (js/hideout.js, TERMINAL_COMMANDS + terminalCommand).
 
-## Aktualizacja v.1.93.149 – Głos Szumu: sala oznaczona jako wyczyszczona / pokój nie zbudowany (tylko 2D)
+## Aktualizacja v.1.93.163 – Głos Szumu: sala oznaczona jako wyczyszczona / pokój nie zbudowany (tylko 2D)
 - Diagnoza z konsoli: gracz w hall, V2C.rooms bez "hall" (pokój nie zbudowany), raid.cleared.hall = true -> wejście nie buduje sali.
 - v2dSummonGlos odblokowuje raid.cleared[hall] i sam buduje pokój, gdy gracz już stoi w sali.
 - v2dGlosEnsure (wywoływane przy rysowaniu paska bossa) buduje pokój sali, gdy wezwanie jest aktywne, a pokoju brak.
 
-## Aktualizacja v.1.93.149 – Głos Szumu startuje w kadrze (tylko 2D)
+## Aktualizacja v.1.93.163 – Głos Szumu startuje w kadrze (tylko 2D)
 - Boss nie stoi na środku dużej sali (poza kadrem przy wejściu): przy pierwszej klatce ustawia się ok. 190 px od gracza w stronę środka sali (combat2d.js: v2dGlosSpot, placeNear).
 
-## Aktualizacja v.1.93.149 – Głos Szumu trwa w stanie rajdu (tylko 2D)
+## Aktualizacja v.1.93.163 – Głos Szumu trwa w stanie rajdu (tylko 2D)
 - Wezwanie zapisuje się w raid.glosSummoned (snapshot rajdu), więc działa po odświeżeniu strony i przy każdym wejściu do Sali Zebrań Chóru (combat2d.js, builder pokoju "hall").
 - raid.glosKilled po pokonaniu bossa (v2cKill); po śmierci nie wraca.
 - Komunikat/baner tylko z logu wezwania, bez "BOSS W POMIESZCZENIU" gdy bossa nie ma w sali.
 
-## Aktualizacja v.1.93.149 – Wezwanie Głosu Szumu (tylko tryb 2D)
+## Aktualizacja v.1.93.163 – Wezwanie Głosu Szumu (tylko tryb 2D)
 - Rajd w Posterunku Chóru Szumu (map tau_e_colony): sekwencja klawiszy l, k, o, p (lkop) w trakcie rajdu wzywa Głosa Szumu (choir_glos, boss, HP x4 jak inni bossowie 2D).
 - Boss pojawia się w Sali Zebrań Chóru (node "hall"). Jeśli sala nie była jeszcze wczytana, boss czeka i wejdzie z nią, gdy gracz tam wejdzie (V2C.pendingGlos). Jeśli boss już tam żyje, log "już jest".
 - Obsługa klawiszy: js/raid.js (bufor klawiszy, pomija pola tekstowe). Logika: js/combat2d.js (v2dSummonGlos, v2dMakeGlos, V2C_GLOS_ROOM, V2C_GLOS_SEQ).
 
-# Tryb 2D – zasady i plan (stan na v.1.93.149)
+# Tryb 2D – zasady i plan (stan na v.1.93.163)
 
 ZASADY (od użytkownika, obowiązują bezwzględnie):
 - Każda zmiana układu rajdu ma działać TYLKO w trybie 2D (klasa body .mode-2d, js/view2d.js). Tryb "Uproszczony" ma wracać do dawnego układu i zachowania.
@@ -2130,7 +2268,7 @@ W kolejności od najbezpieczniejszych:
 **Autor zmian:** poprzednia iteracja AI  
 **Status:** gotowe do przejęcia; patrz znane problemy w sekcji 17.
 
-## v.1.93.149
+## v.1.93.163
 - Głos Szumu pojawiał się jako „następca z Chóru” po zabiciu wroga (pula z wagą 1). Bossy są teraz wykluczone z puli następców, więc boss nie respawnuje się w pokoju.
 
 ## v.1.93.137

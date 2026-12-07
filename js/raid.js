@@ -118,7 +118,8 @@ function initRaid() {
   guardRaid();
   const freshStart = !!(save.raidStart && save.raidStart === raidMapKey());
   if (freshStart) {
-    // Świeży start ze schronu
+    // Świeży start ze schronu: stary snapshot (np. plecak z poprzedniego testu) nie może się wznowić
+    clearRaidSnap();
     save.raidStart = null;
     save.activeRaid = true;
     writeSave(save);
@@ -149,9 +150,10 @@ function initRaid() {
     return;
   }
   raid = {
-    node: MAP.start,
+    node: (params.get("test") === "1" && params.get("node")) || MAP.start,
+    testMode: params.get("test") === "1",
     hp: save.hp,
-    bag: clone(save.loadout),
+    bag: (applyBackpackSize(save), clone(save.loadout)), // rozmiar zestawu wg założonego plecaka
     ground: {},
     visited: {},
     searched: {},
@@ -190,7 +192,7 @@ function initRaid() {
     raid.flags = c.flags || {};
     raid.startLoadout = c.startLoadout || raid.startLoadout;
   }
-  raid.pos = { [MAP.start]: { x: 0, y: 0 } };
+  raid.pos = { [raid.node]: { x: 0, y: 0 } };
   raid.isNight = Math.random() < 0.5;
   save.lastNight = raid.isNight;
   writeSave(save);
@@ -213,7 +215,7 @@ function initRaid() {
   log(raid.isNight ? "[NOC] Zapada noc. Cienie są głębsze, a Pusty słabiej widzą w ciemności." : "[DZIEŃ] Jasne światło. Trudniej o ukrycie, ale widać więcej.", "tip");
   tip("start");
   tip("hud");
-  enterNode(MAP.start);
+  enterNode(raid.node || MAP.start); // w teście startujemy w wybranym pomieszczeniu (node=)
   tip("move");
 }
 
@@ -232,6 +234,7 @@ function mountRaidBag() {
     onSelect: renderInfo,
     onChange: onGridChange,
     onQuickMove: (inst) => dropToGround(inst),
+    noDblQuick: true, // dwa szybkie kliknięcia nie wyrzucają przedmiotu (Shift+klik nadal działa)
   });
   const takeBtn = $("take-all");
   if (takeBtn) {
@@ -340,6 +343,13 @@ function takeToBag(inst) {
   if (!canMoveItems()) return log("W walce nie możesz przekładać przedmiotów.", "warn");
   if (ITEMS[inst.id]?.type === "document") return collectDocument(inst);
   if (!quickMove(groundView, bagView, inst)) log("Brak miejsca w plecaku.", "warn");
+}
+
+// Arena testowa: „Wyrzuć” usuwa przedmiot z plecaka (nie zostawia go na ziemi)
+function testDeleteItem(inst) {
+  removeById(raid.bag, inst.id, inst.qty || 1);
+  log(`[TEST] Usunięto: ${(ITEMS[inst.id] || {}).name || inst.id}.`, "tip");
+  render();
 }
 
 function dropToGround(inst) {
@@ -480,7 +490,7 @@ function renderInfo() {
   if (it.read) row.appendChild(btn("Czytaj", () => readItem(inst)));
   if ((it.heal || it.cures || it.buff || it.hunger || it.thirst) && inBag) row.appendChild(btn("Użyj", () => useInst(inst)));
   row.appendChild(btn("Obróć (R)", () => rotateSelected(), "ghost"));
-  row.appendChild(btn(inBag ? "Wyrzuć" : "Zabierz", () => (inBag ? dropToGround(inst) : takeToBag(inst)), "ghost"));
+  row.appendChild(btn(inBag ? "Wyrzuć" : "Zabierz", () => (inBag ? (raid && raid.testMode ? testDeleteItem(inst) : dropToGround(inst)) : takeToBag(inst)), "ghost"));
   box.appendChild(row);
 }
 
@@ -545,6 +555,7 @@ function oxyUpdate() {
 }
 
 function damage(n, src, glow = "hurt") {
+  if (raid && raid.testGod) return raid.hp > 0; // tryb testowy: nieśmiertelność
   if (src !== "głód/pragnienie" && save.globalBuffs && save.globalBuffs.vitalis > 0) n = Math.max(1, Math.round(n * 0.8));
   raid.hp = Math.max(0, raid.hp - n);
   if (typeof v2dOnDamage === "function" && getViewMode() === "2d") v2dOnDamage(n);
@@ -615,18 +626,8 @@ function buffTurnTick() {
   });
 }
 
-function tick(kind = "move") {
-  raid.moves++;
-  nutritionTurn(kind);
-  oxyUpdate();
-
-  // Hałas opada z każdym ruchem; przy progu przyciąga Pustych z sąsiedztwa
-  if (raid.noise > 0) raid.noise--;
-  if ((raid.noise || 0) >= 3) {
-    raid.noise = 0;
-    attractPustych();
-  }
-
+// Obrażenia od ran i zarażenia (efekty anatomii) – co turę (OG) i co turę 2D (9 s)
+function bodyEffectsTick() {
   // Obrażenia od krwawienia z efektów anatomii
   const activeEffs = typeof getActiveBodyEffects === "function" ? getActiveBodyEffects(save) : [];
   let bleedDmg = 0;
@@ -645,6 +646,23 @@ function tick(kind = "move") {
     log(`[RANY] Utrata krwi z ran ciętych! Tracisz -${bleedDmg} HP. Użyj bandaża/opaski!`, "danger");
     if (!damage(bleedDmg, "krwawienie")) return false;
   }
+
+  return true;
+}
+
+function tick(kind = "move") {
+  raid.moves++;
+  nutritionTurn(kind);
+  oxyUpdate();
+
+  // Hałas opada z każdym ruchem; przy progu przyciąga Pustych z sąsiedztwa
+  if (raid.noise > 0) raid.noise--;
+  if ((raid.noise || 0) >= 3) {
+    raid.noise = 0;
+    attractPustych();
+  }
+
+  if (!bodyEffectsTick()) return false;
 
   // Głód i pragnienie: gdy średnia kondycja jest poniżej 50%, każdy ruch kosztuje 3% max HP
   if (kind === "move") {
@@ -1177,7 +1195,7 @@ function startCombat(enemyId) {
   const variant = enemyId !== "zjawa_chor" && !e.boss && Math.random() < (typeof V2D_VARIANT_CHANCE === "number" ? V2D_VARIANT_CHANCE : 0.068);
   let hpV = hp;
   if (variant) {
-    hpV = Math.round(hp * 2.15);
+    hpV = Math.round(hp * 2.86);
     dmg = Array.isArray(dmg) ? dmg.map((x) => Math.round(x * 1.75)) : Math.round(dmg * 1.75);
   }
   raid.enemy = { id: enemyId, ...e, name: variant ? `${typeof V2D_VARIANT_PREFIX !== "undefined" ? V2D_VARIANT_PREFIX : "Wypaczony"} ${e.name}` : e.name, variant, hp: hpV, maxHp: hpV, dmg };
@@ -1498,7 +1516,7 @@ function attack() {
 
   raid.noise = (raid.noise || 0) + (w.ammo ? 2 : 1);
   // Karabin Chóru: 11% szans na Halucynacje (3 kolejne ruchy)
-  if ((w.id === "rifle_choir" && Math.random() < 0.11) || (w.halluChance && Math.random() < w.halluChance)) {
+  if (((w === ITEMS.rifle_choir) && Math.random() < 0.11) || (w.halluChance && Math.random() < w.halluChance)) {
     raid.halluMoves = 3;
     log("Głosy z karabinu szepczą ci w głowie. Przez kolejne 3 ruchy coś może się pojawić.", "danger");
   }
@@ -2074,6 +2092,7 @@ function extract() {
 }
 
 function die() {
+  if (raid && raid.testMode) { testExit(); return; } // w teście śmierć wraca do schronu bez skutków
   raid.over = true;
   raid.enemy = null;
   log("Giniesz.", "danger");

@@ -973,6 +973,8 @@ function v2dFoodUpdate(dt) {
   if (!raid || raid.over) return;
   raid.drainT = (raid.drainT || 0) + dt;
   if (raid.drainT >= 5) { raid.drainT -= 5; nutrDrainStep(); }
+  raid.bodyT = (raid.bodyT || 0) + dt;
+  if (raid.bodyT >= V2D_TURN_S) { raid.bodyT -= V2D_TURN_S; if (typeof bodyEffectsTick === "function" && !bodyEffectsTick()) return; } // rany i zarażenie co turę 2D
   if (!save.globalBuffs) return;
   raid.buffTurnT = (raid.buffTurnT || 0) + dt;
   if (raid.buffTurnT >= V2D_TURN_S) { raid.buffTurnT -= V2D_TURN_S; buffTurnTick(); }
@@ -1526,6 +1528,8 @@ function v2dDraw() {
   }
   if (V2FX.flash > 0) { c.fillStyle = `rgba(239,68,68,${(V2FX.flash * 0.35).toFixed(3)})`; c.fillRect(-10, -10, W + 20, H + 20); }
   if (typeof v2lDrawHud === "function") v2lDrawHud(c);
+  if (typeof v2cBossEdgeMarker === "function") v2cBossEdgeMarker(c, W, H);
+  if (typeof v2cControlHint === "function") v2cControlHint(c, W, H); // boss poza kadrem: znacznik na krawędzi (nad przyciemnieniem)
 }
 
 // Prędkość gracza w 2D: +15% w dużych pokojach, -15% za każdą złamaną nogę, -3% za każdy siniak (sumują się)
@@ -1561,6 +1565,8 @@ function v2dHudLive(ts) {
   const bagI = document.getElementById("bag-info");
   if (bagI) bagI.textContent = `${usedCells(raid.bag)} / ${raid.bag.w * raid.bag.h}`;
   if (typeof renderNutritionHud === "function") renderNutritionHud();
+  const anat = document.getElementById("anatomy-panel");
+  if (anat && typeof renderAnatomyPanel === "function") renderAnatomyPanel(anat, save); // stan anatomii i efekty na żywo
   if (typeof refreshGrids === "function" && !(typeof drag !== "undefined" && drag)) refreshGrids(); // plecak na żywo, bez zrywania przeciągania
 }
 function v2dLoop(ts) {
@@ -1614,7 +1620,11 @@ function v2dLayout() {
     if (minimap && minimap.parentNode !== stage) stage.appendChild(minimap);
     if (actions && actions.parentNode !== stage) stage.appendChild(actions);
     if (mapPanel) mapPanel.style.display = "none";
-    if (ground) ground.style.display = "none";
+    // Ziemia w 2D: panel przenoszony do obszaru gry (prawy dolny róg), zawsze widoczna lista tego, co leży w pokoju
+    if (ground) {
+      if (ground.parentNode !== stage) { stage.appendChild(ground); v2gSetExpanded(false); } // przy wejściu w 2D zwinięta
+      ground.classList.add("ground-2d"); ground.style.display = "";
+    }
     if (bag && eq && eq.parentNode !== bag) bag.appendChild(eq);
     if (eq) eq.classList.add("eq-drawer");
   } else {
@@ -1623,7 +1633,12 @@ function v2dLayout() {
     if (minimap && mapPanel && minimap.parentNode !== mapPanel) mapPanel.appendChild(minimap);
     if (actions && actions.parentNode !== left) log.insertAdjacentElement("afterend", actions);
     if (mapPanel) mapPanel.style.display = "";
-    if (ground) ground.style.display = "";
+    if (ground) { // poza 2D: Ziemia wraca na swoje miejsce obok plecaka
+      const row = bag ? bag.parentNode : null;
+      if (row && ground.parentNode !== row) row.insertBefore(ground, bag);
+      ground.classList.remove("ground-2d", "ground-collapsed");
+      ground.style.display = "";
+    }
     if (eq) {
       eq.classList.remove("eq-drawer", "eq-open");
       if (eq.parentNode !== left) left.appendChild(eq);
