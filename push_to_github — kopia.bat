@@ -44,14 +44,11 @@ set "MSG=Updated: now (!STAMP!)"
 git commit --allow-empty -m "!MSG!"
 if errorlevel 1 goto :fail
 
-git push origin %BRANCH%
-if errorlevel 1 (
-  git push -u origin %BRANCH%
-  if errorlevel 1 goto :fail
-)
+git push --force -u origin %BRANCH%
+if errorlevel 1 goto :fail
 
 echo.
-echo [OK] Wyslano na origin/%BRANCH%.
+echo [OK] Wyslano z nadpisaniem na origin/%BRANCH%.
 pause
 exit /b 0
 
