@@ -1038,8 +1038,9 @@ function v2dUpdate(dt) {
   // Bezwładność: postać przyspiesza i hamuje zamiast zatrzymywać się w miejscu
   const r = V2D.R;
   // Kolizja z wrogiem melee: 0.5 s spowolnienia (połowa prędkości)
-  const slow = Math.min(((V2D.slowT || 0) > 0 || (V2D.spaczT || 0) > 0) ? 0.5 : 1, typeof v2dWindupSlow === "function" ? v2dWindupSlow() : 1);
+  const slow = Math.min(((V2D.slowT || 0) > 0 || (V2D.spaczT || 0) > 0) ? 0.5 : 1, typeof v2dWindupSlow === "function" ? v2dWindupSlow() : 1, (V2D.ringSlowT || 0) > 0 ? 0.4 : 1);
   V2D.slowT = Math.max(0, (V2D.slowT || 0) - dt);
+  V2D.ringSlowT = Math.max(0, (V2D.ringSlowT || 0) - dt);
   V2D.spaczT = Math.max(0, (V2D.spaczT || 0) - dt);
   const sm = v2dSpeedMult();
   const tvx = dx * V2D.SPEED * slow * sm, tvy = dy * V2D.SPEED * slow * sm;
@@ -1391,6 +1392,7 @@ function v2dDrawScene(c) {
   (V2D.decals || []).forEach((o) => v2dDrawObj(c, o));
   V2D.obs.forEach((o) => v2dDrawObj(c, o));
   if (typeof v2lDrawHiddenGlows === "function") v2lDrawHiddenGlows(c);
+  if (typeof v2cDrawDrap === "function") v2cDrawDrap(c);
   if (typeof v2lDrawGlow === "function") v2lDrawGlow(c);
   if (typeof v2dDrawLive === "function") v2dDrawLive(c);
 }

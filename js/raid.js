@@ -1213,8 +1213,10 @@ function startCombat(enemyId) {
   if (typeof v2dTryLive === "function" && v2dTryLive(enemyId)) return;
   const e = ENEMIES[enemyId];
   const k = diffMultFor(typeof MAP !== "undefined" && MAP && MAP.tier != null ? MAP.tier : 1);
-  const hp = Math.round(e.hp * k);
-  let dmg = Array.isArray(e.dmg) ? e.dmg.map((x) => Math.round(x * k)) : e.dmg;
+  const lmHp = typeof v2dLevelHpMult === "function" ? v2dLevelHpMult() : 1; // skalowanie do poziomu postaci (broń bez zmian)
+  const lmDmg = typeof v2dLevelMult === "function" ? v2dLevelMult() : 1;
+  const hp = Math.round(e.hp * k * (e.boss ? 1 : lmHp));
+  let dmg = Array.isArray(e.dmg) ? e.dmg.map((x) => Math.max(1, Math.round(x * k * (e.boss ? 1 : lmDmg)))) : e.dmg;
   // Wariant (rzadki, ~6,8%): więcej HP (x2.15) i obrażeń (x1.75); w trybie tury bez zmiany prędkości
   const variant = enemyId !== "zjawa_chor" && !e.boss && Math.random() < (typeof V2D_VARIANT_CHANCE === "number" ? V2D_VARIANT_CHANCE : 0.068);
   let hpV = hp;

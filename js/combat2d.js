@@ -25,10 +25,10 @@ const V2C_MECH = {
   szeptoszczur: { beh: "rush", speed: 95, cool: 0.8 },
   ecruwol: { beh: "pounce" },
   kornik_szumowy: { beh: "rush", speed: 70, cool: 0.7 },
-  drapowiec: { beh: "heavy", speed: 30, radius: 84, windup: 1.5, cd: 3 },
+  drapowiec: { beh: "drapowiec", speed: 30 }, // hak przyciąga gracza, potem koło (patrz DRAP)
   zjawa_chor: { beh: "phantom", speed: 24 },
   choir_glos: { beh: "boss", speed: 44 }, // boss AI (faza: idzie na środek, minigra, nieśmiertelność); wcześniej "heavy" omijał fazy i gonił gracza
-  choir_wyznawca: { beh: "rush", speed: 86, cool: 0.9 },
+  choir_wyznawca: { beh: "rush", speed: 73, cool: 0.9 }, // -15% prędkości (było 86); po uderzeniu zygzakuje wokół gracza 3 s
   choir_spiewak: { beh: "shooter", range: 360, cool: 1.4 },
   choir_kantor: { beh: "shooter", range: 340, cool: 2.0, shots: 3 },
   choir_dyrygent: { beh: "shooter", range: 400, cool: 1.2 },
@@ -224,7 +224,7 @@ function v2dTryLive(enemyId) {
     const eid = drawId();
     const ed = ENEMIES[eid] || e;
     const melee = !(["shooter", "spitter", "phantom"].includes(V2C_BEHAVIOUR[eid] || "rush"));
-    const hp0 = ed.boss ? v2dBossHp(eid) : Math.round(Math.max(12, Math.round(ed.hp * k * 0.5)) * (melee ? 2 : 1) * 1.15 * (eid === "infected_brute_miner" ? 1.1 : 1)); // zwykli wrogowie +15% HP (bossy bez zmian); Górnik +10%
+    const hp0 = ed.boss ? v2dBossHp(eid) : Math.round(Math.max(12, Math.round(ed.hp * k * 0.5)) * (melee ? 2 : 1) * 1.15 * (eid === "infected_brute_miner" ? 1.1 : 1) * v2dLevelHpMult()); // HP zwykłych wrogów skaluje się do poziomu postaci (v2dLevelMult) // zwykli wrogowie +15% HP (bossy bez zmian); Górnik +10%
     const variant = !ed.boss && Math.random() < V2D_VARIANT_CHANCE; // wariant: większy, szybszy (nie biegacz), mocniejszy
     const sh = variant ? (Math.random() < 0.5 ? 3 : 5) : 0; // tarcza: liczba trafień (nie HP)
     const mech = { ...(V2C_MECH[eid] || {}) };
@@ -261,7 +261,7 @@ function v2cKill(en) {
   if (en.boss) V2FX.hitstop = 0.25;
   V2FX.decals = (V2FX.decals || []).concat([{ x: en.x, y: en.y, r: en.r || 10, t: 0 }]).slice(-40); // ślad po wrogu
   fxRing(en.x, en.y, "#f97316", 28);
-  const xp = (ENEMIES[en.id] || {}).xp; if (xp) fxNum(en.x, en.y - 20, "+" + xp + " XP", "#fde68a");
+  const xp = (ENEMIES[en.id] || {}).xp; if (xp) fxNum(en.x, en.y - 42, "+" + xp + " XP", "#fde68a"); // wyżej, żeby nie zasłaniać liczby obrażeń (zadanych przy śmierci)
   fxSpark(en.x, en.y, "#ef4444", 22);
   fxSpark(en.x, en.y, "#78716c", 10); // kurz po śmierci
   fxRing(en.x, en.y, "#f87171", 30);
@@ -349,6 +349,7 @@ function v2cMelee(spec, w) {
       da = Math.atan2(Math.sin(da), Math.cos(da));
       if (Math.abs(da) > half + Math.asin(Math.min(1, er / dist))) return;
       if (en.human && Math.random() < 0.3) { fxNum(en.x, en.y - 18, "UNIK", "#67e8f9"); return; }
+      if (Math.random() < v2cDodgeChance(en)) { fxNum(en.x, en.y - 18, "UNIK", "#67e8f9"); return; }
       if (Math.random() < Math.min(0.98, (w.acc || 0.85) + (save.globalBuffs?.nebula > 0 ? 0.12 : 0))) v2cApplyHit(en, spec.jabDmg ? v2dMeleeMod(spec.jabDmg) : v2cRollDmg(w, spec, false));
     });
     const dur = Math.max(0.08, spec.dur || spec.cool * 0.4);
@@ -498,10 +499,12 @@ function v2cBulletsUpdate(dt) {
       if (v2cPadHit(b.x, b.y)) return false;
       for (const en of v2cRoomEnemies()) {
         if (!en.alive) continue;
+        if (b.missed && b.missed.includes(en)) continue; // pocisk już minął tego wroga (pudło)
         if (Math.hypot(en.x - b.x, en.y - b.y) < (en.r ? en.r + 4 : 14)) {
           if (en.human && Math.random() < 0.35) { fxNum(en.x, en.y - 18, "UNIK", "#67e8f9"); continue; }
-          if (Math.random() < b.acc) v2cApplyHit(en, b.dmg);
-          return false;
+          if (Math.random() < v2cDodgeChance(en)) { fxNum(en.x, en.y - 18, "UNIK", "#67e8f9"); (b.missed = b.missed || []).push(en); continue; }
+          if (Math.random() < b.acc) { v2cApplyHit(en, b.dmg); return false; }
+          (b.missed = b.missed || []).push(en); // pudło: pocisk leci dalej, nie znika w wrogu
         }
       }
       return true;
@@ -573,6 +576,15 @@ function v2dDmgMult() {
   if (L <= 20) return 1 + 0.55 * (L - 1) / 19;
   return 1.55 + 0.01 * (Math.min(L, 30) - 20);
 }
+// Skalowanie wrogów do poziomu postaci (broń NIE zmienia się). Jedna krzywa dla HP i obrażeń zwykłych wrogów.
+// Nowi wrogowie biorą poziom z chwili respawnu, więc zmiana poziomu w raidzie działa od następnego spawnu.
+function v2dLevelMult() { return v2dDmgMult(); } // obrażenia wrogów
+// HP wrogów: mocniej niż obrażenia, żeby broń z niższego poziomu przestała zabijać jednym strzałem
+function v2dLevelHpMult() {
+  const L = Math.max(1, (save && save.level) || 1);
+  if (L <= 20) return 1 + (2.6 / 19) * (L - 1); // poz. 1 = x1, poz. 20 = x3,6
+  return 3.6 + 0.16 * (Math.min(L, 30) - 20); // poz. 30 = x5,2
+}
 function v2dScaleDmg(dmg) {
   const m = v2dDmgMult();
   return Array.isArray(dmg) ? dmg.map((v) => Math.max(1, Math.round(v * m))) : Math.max(1, Math.round(dmg * m));
@@ -626,6 +638,100 @@ function v2dHitBody(dm, en) {
   const eid = en && en.id;
   applyDamageToPart(save, limb, dm, (ENEMIES[eid] || {}).statusOnHit);
 }
+// === DRAPOWIEC: hak (raz na 10 s) przyciąga gracza; po przyciągnięciu ładuje się koło wokół niego:
+// po załadowaniu 25 HP (lvl 0) każdemu stojącemu w środku, potem 5 s: -60% prędkości i 4 HP/s w kole. Skalowane v2dDmgMult().
+const DRAP = { hookSpeed: 420, hookRange: 360, hookR: 18, pullSpeed: 380, hookCd: 10, chargeT: 2.0, ringR: 120, ringT: 5.0, burst: 25, dps: 4, ringSlowFactor: 0.4 };
+function v2cDrapFire(en, ux, uy) {
+  const room = V2C.rooms[raid.node];
+  if (!room) return;
+  room.hooks = room.hooks || [];
+  room.hooks.push({ x: en.x, y: en.y, dx: ux, dy: uy, dist: 0, src: en });
+  en.hookCd = DRAP.hookCd;
+}
+function v2cDrapTick(dt, room) {
+  room.hooks = room.hooks || [];
+  room.rings = room.rings || [];
+  // Hak: lecąc przez pokój, trafia gracza -> przyciąganie i ładowanie koła
+  room.hooks = room.hooks.filter((h) => {
+    const step = DRAP.hookSpeed * dt;
+    h.x += h.dx * step; h.y += h.dy * step; h.dist += step;
+    if (v2cBlocked(h.x, h.y) || h.dist > DRAP.hookRange) return false;
+    if (!V2D.pull && Math.hypot(V2D.x - h.x, V2D.y - h.y) < DRAP.hookR + V2D.R) {
+      V2D.pull = { src: h.src };
+      h.src.ringCharge = DRAP.chargeT;
+      return false;
+    }
+    return true;
+  });
+  // Przyciąganie gracza do wroga (aż do zasięgu zwarcia)
+  if (V2D.pull) {
+    const p = V2D.pull;
+    if (!room.enemies.includes(p.src) || !p.src.alive) { V2D.pull = null; }
+    else {
+      const dx = p.src.x - V2D.x, dy = p.src.y - V2D.y, d = Math.hypot(dx, dy) || 1;
+      const stopD = v2cContactR(p.src);
+      if (d <= stopD) { V2D.pull = null; }
+      else {
+        const s = Math.min(d - stopD, DRAP.pullSpeed * dt);
+        const nx = V2D.x + dx / d * s, ny = V2D.y + dy / d * s;
+        if (!v2dBlocked(nx, V2D.y)) V2D.x = nx;
+        if (!v2dBlocked(V2D.x, ny)) V2D.y = ny;
+      }
+    }
+  }
+  // Ładowanie koła: po załadowaniu burst 25 HP (lvl 0) dla stojących w środku, potem koło trwa 5 s
+  room.enemies.forEach((en) => {
+    if (en.id !== "drapowiec" || !en.alive || !(en.ringCharge > 0)) return;
+    en.ringCharge -= dt;
+    if (en.ringCharge <= 0) {
+      en.ringCharge = 0;
+      room.rings.push({ x: en.x, y: en.y, t: DRAP.ringT, acc: 0 });
+      fxRing(en.x, en.y, "#f87171", DRAP.ringR);
+      if (Math.hypot(V2D.x - en.x, V2D.y - en.y) < DRAP.ringR + V2D.R) {
+        const dm = Math.round(DRAP.burst * v2dDmgMult());
+        damage(dm, en.name);
+        fxNum(V2D.x, V2D.y - 18, dm, "#f87171");
+      }
+    }
+  });
+  // Aktywne koła: -60% prędkości i DoT w środku
+  let inRing = false;
+  room.rings = room.rings.filter((rg) => {
+    rg.t -= dt;
+    if (Math.hypot(V2D.x - rg.x, V2D.y - rg.y) < DRAP.ringR + V2D.R) {
+      inRing = true;
+      rg.acc += DRAP.dps * v2dDmgMult() * dt;
+      if (rg.acc >= 1) { const n = Math.floor(rg.acc); rg.acc -= n; damage(n, "Drapowiec"); }
+    }
+    return rg.t > 0;
+  });
+  if (inRing) V2D.ringSlowT = Math.max(V2D.ringSlowT || 0, 0.05);
+}
+// Rysowanie haka, przyciągania, ładowania i koła (w świecie gry)
+function v2cDrawDrap(c) {
+  const room = V2C.rooms[raid.node];
+  if (!room) return;
+  (room.hooks || []).forEach((h) => {
+    c.save(); c.strokeStyle = "rgba(226,232,240,0.85)"; c.lineWidth = 3;
+    c.beginPath(); c.moveTo(h.src.x, h.src.y); c.lineTo(h.x, h.y); c.stroke();
+    c.beginPath(); c.arc(h.x, h.y, DRAP.hookR, 0, Math.PI * 2); c.fillStyle = "rgba(148,163,184,0.9)"; c.fill();
+    c.restore();
+  });
+  room.enemies.forEach((en) => {
+    if (en.id !== "drapowiec" || !en.alive || !(en.ringCharge > 0)) return;
+    const k = 1 - en.ringCharge / DRAP.chargeT;
+    c.save(); c.strokeStyle = "rgba(248,113,113,0.8)"; c.lineWidth = 2; c.setLineDash([6, 6]);
+    c.beginPath(); c.arc(en.x, en.y, DRAP.ringR * k, 0, Math.PI * 2); c.stroke(); c.restore();
+  });
+  (room.rings || []).forEach((rg) => {
+    const a = Math.min(1, rg.t);
+    c.save(); c.fillStyle = `rgba(239,68,68,${(0.12 * a).toFixed(3)})`; c.strokeStyle = `rgba(248,113,113,${(0.7 * a).toFixed(3)})`; c.lineWidth = 2;
+    c.beginPath(); c.arc(rg.x, rg.y, DRAP.ringR, 0, Math.PI * 2); c.fill(); c.stroke(); c.restore();
+  });
+}
+// Zasięg zwarcia wroga: promień separacji (wróg + gracz) + 8 px. Separacja trzyma wroga poza progiem 26 px,
+// więc przy stałym progu ludzie (Wyznawca) przytulali się do gracza bez trafienia.
+function v2cContactR(en) { return (en.r || (en.human ? 16 : 14)) + V2D.R + 8; }
 function v2cEnemyHit(en) {
   en.attack = (en.mech && en.mech.cool) || 1.1;
   en.slash = 0.14;
@@ -1198,6 +1304,16 @@ function v2cPadsUpdate(dt) {
   room.pads = room.pads.filter((p) => !p.done || p.t < 1.9);
 }
 // Strzał gracza w podkładkę: trafienie liczy się tylko w oknie
+// Unik przeciwnika: 2% (najsłabszy zwykły wróg) do 8% (najmocniejszy zwykły wróg). Bossy i ludzie bez zmian (ludzie mają własny unik).
+function v2cDodgeChance(en) {
+  if (!en || en.boss || en.human || en.phantom) return 0;
+  const ed = ENEMIES[en.id];
+  if (!ed || !ed.hp) return 0;
+  const pool = Object.values(ENEMIES).filter((e) => e && !e.boss && !e.phantom && e.hp).map((e) => e.hp);
+  const lo = Math.min(...pool), hi = Math.max(...pool);
+  const t = hi > lo ? (ed.hp - lo) / (hi - lo) : 0;
+  return 0.02 + 0.06 * Math.min(1, Math.max(0, t));
+}
 function v2cPadHit(x, y) {
   const room = V2C.rooms[raid.node];
   if (!room || !room.pads) return false;
@@ -1284,6 +1400,7 @@ function v2cEnemiesUpdate(dt) {
   if ((V2C.phantomQueue || 0) > 0 && raid && !raid.over) { V2C.phantomQueue--; v2dSpawnPhantom(true); }
   const room = V2C.rooms[raid.node];
   if (!room || raid.over) return;
+  v2cDrapTick(dt, room);
   room.enemies.forEach((en) => {
     if (!en.alive) return;
     if (en.placeNear) { const p = v2dGlosSpot(); en.x = p.x; en.y = p.y; en.placeNear = false; } // boss startuje w kadrze, obok gracza
@@ -1354,12 +1471,24 @@ function v2cEnemiesUpdate(dt) {
       } else {
         mx = ux * (m.speed || 36); my = uy * (m.speed || 36);
       }
+    } else if (beh === "drapowiec") {
+      // Drapowiec: stoi na dystansie, co 10 s wystrzeliwuje hak; podczas ładowania koła nie rusza się
+      en.hookCd = (en.hookCd ?? 3) - dt;
+      if (en.ringCharge > 0 || (V2D.pull && V2D.pull.src === en)) {
+        mx = 0; my = 0;
+      } else if (en.hookCd <= 0 && d >= 60 && d <= DRAP.hookRange) {
+        v2cDrapFire(en, ux, uy); mx = 0; my = 0;
+      } else if (d > 170) {
+        mx = ux * (m.speed || 30); my = uy * (m.speed || 30);
+      } else if (d < 120) {
+        mx = -ux * (m.speed || 30); my = -uy * (m.speed || 30); // cofa się, żeby hak mógł znów trafić z dystansu
+      }
     } else if (beh === "stalker") {
       // Tropiciel: krąży wokół gracza i wyskakuje z cienia (krótki rywek)
       if (en.dashT > 0) {
         en.dashT -= dt;
         mx = en.dsx * 260; my = en.dsy * 260;
-        if (d < 26 && en.attack <= 0) v2cEnemyHit(en);
+        if (d < v2cContactR(en) && en.attack <= 0) v2cEnemyHit(en);
       } else if (en.cool <= 0 && d > 40 && d < 150) {
         en.dashT = 0.28; en.dsx = ux; en.dsy = uy; en.cool = m.cd || 2.2;
       } else if (d > 70) {
@@ -1373,7 +1502,7 @@ function v2cEnemiesUpdate(dt) {
       if (en.pounceT > 0) {
         en.pounceT -= dt;
         mx = en.pdx * 240; my = en.pdy * 240;
-        if (d < 26 && en.attack <= 0) v2cEnemyHit(en);
+        if (d < v2cContactR(en) && en.attack <= 0) v2cEnemyHit(en);
       } else if (en.cool <= 0 && d > 80 && d < 170) {
         en.pounceT = 0.35; en.pdx = ux; en.pdy = uy; en.cool = 2.2;
       } else if (d > 170) {
@@ -1390,8 +1519,16 @@ function v2cEnemiesUpdate(dt) {
     } else {
       // Rush / runner: idzie do gracza i bije w zwarciu
       const sp = m.speed || 58;
-      mx = ux * sp; my = uy * sp;
-      if (d < 26 && en.attack <= 0) v2cEnemyHit(en);
+      if ((en.zigT || 0) > 0) {
+        // Wyznawca po uderzeniu: 0,7 s cofa się, potem 2,3 s zygzakuje wokół gracza (~120 px), po 3 s wraca do ataku
+        en.zigT -= dt;
+        const side = Math.sign(Math.sin(en.zigT * Math.PI * 2 / 0.9)) || 1;
+        const radial = en.zigT > 2.3 ? -1 : Math.max(-1, Math.min(1, (d - 120) / 40));
+        mx = (-uy * side * 0.9 + ux * radial) * sp; my = (ux * side * 0.9 + uy * radial) * sp;
+      } else {
+        mx = ux * sp; my = uy * sp;
+        if (d < v2cContactR(en) && en.attack <= 0) { v2cEnemyHit(en); if (en.id === "choir_wyznawca") en.zigT = 3; }
+      }
     }
     if (en.human) {
       // Ludzie: szybsi i robią uniki (boczne uskoki w walce)

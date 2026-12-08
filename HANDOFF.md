@@ -2,6 +2,52 @@ WERSJA: format 1.<duża>[.<mała>]. Duża zmiana podnosi drugą cyfrę o 1 i zer
 WERSJA: format 1.<duża>[.<mała>]. Duża zmiana podnosi drugą cyfrę o 1 i zeruje małą (np. 1.94.x → 1.95, bez końcowej cyfry). Mała zmiana podnosi trzecią cyfrę o 1 (1.94.0 → 1.94.1). Nazwa zipa = nazwa folderu.
 WERSJA: format 1.<duża>[.<mała>]. Duża zmiana podnosi drugą cyfrę o 1 i zeruje małą (np. 1.94.x → 1.95, bez końcowej cyfry). Mała zmiana podnosi trzecią cyfrę o 1 (1.94.0 → 1.94.1). Nazwa zipa = nazwa folderu.
 
+## Aktualizacja v.1.96.6 – Drapowiec: hak i koło
+- Hak (raz na 10 s, pierwszy po 3 s od awaryjnego startu): pocisk 420 px/s, zasięg 360 px, szerokość 36 px (1,5 postaci). Trafiony gracz jest przyciągany do wroga (380 px/s) aż do zasięgu zwarcia.
+- Po przyciągnięciu Drapowiec ładuje koło 2 s (czerwony okrąg rośnie). Po załadowaniu: 25 HP (lvl 0) każdemu gracz stojącemu w kole o promieniu 120 px; koło trwa 5 s, -60% prędkości (view2d: V2D.ringSlowT) i 4 HP/s w środku. Wartości skalowane v2dDmgMult().
+- Drapowiec stoi, celuje dystansem 60–360 px, cofa się poniżej 120 px, zbliża się powyżej 170 px. Stałe w DRAP (js/combat2d.js).
+- Test headless (lvl 1): 2 haki w 25 s, każdy 45 HP (25 + 4×5 s), przyciągnięcie do 34 px.
+- Uwaga: zakładam, że burst 25 HP trafia tylko gracza stojącego w kole w chwili załadowania (nie zawsze). Do potwierdzenia.
+- Nie sprawdzono w grze.
+
+## Aktualizacja v.1.96.5 – Wyznawca Chóru nie zadawał obrażeń
+- Przyczyna: separacja (v2cSeparate) trzyma wroga w odległości promień wroga + promień gracza (dla ludzi 16 + 12 = 28 px; dla zwykłych 14 + 12 = 26 px, bo en.r nie jest ustawione). Próg ciosu w zwarciu był stały 26 px, więc Wyznawca przytulał się do gracza na 28 px i nigdy nie trafiał.
+- Naprawa: v2cContactR(en) = promień separacji + 8 px; używany w miejscach z progiem 26 px (skok, rush i zygzak) w js/combat2d.js.
+- Test headless: Wyznawca obok gracza, 6 s symulacji: 2 trafienia, 12 HP; po ciosie zygzakuje do ~190 px i wraca.
+- Nie sprawdzono w grze. Ludzie (Wyznawcy i inni rush-ludzie) są teraz w zasięgu ciosu już od 36 px.
+
+## Aktualizacja v.1.96.4 – unik wrogów 2–8%, Wyznawca zygzakuje po ataku
+- Unik zwykłych wrogów: v2cDodgeChance(en) = 2% (najsłabszy zwykły wróg) do 8% (najmocniejszy), liniowo po bazowym HP z ENEMIES. Bossy 0%, ludzie bez zmian (własny unik 35%/30%). Sprawdzany przed rzutem celności (pociski, combat2d.js) i przed ciosem w zwarciu (v2cMelee). Unik pocisku: przelatuje dalej, napis UNIK.
+- Wyznawca Chóru: prędkość 86 → 73 (−15%). Po ataku (v2cEnemyHit) zigT = 3 s: 0,7 s cofa się, potem 2,3 s zygzakuje wokół gracza (~120 px, zmiana strony co 0,9 s), po 3 s wraca do ataku.
+- Test headless: Wyznawca 3,2%, Pusty Pełzacz 2,1%, boss 0%. Wyznawca odsuwa się do 94–145 px i wraca do ataku.
+- Do decyzji: „Pudło” (pocisk, który nie trafił w rzucie celności, leci dalej, bez napisu). Nie usunięte, czeka na potwierdzenie, czy chodziło o to zachowanie.
+- Nie sprawdzono w grze.
+
+## Aktualizacja v.1.96.3 – pudła nie zjadają pocisku; krzywa HP wrogów
+- Pociski „znikały”: po nieudanym rzucie celności pocisk był usuwany w miejscu wroga (v2cBulletsUpdate). Teraz pudło zapisuje wroga w b.missed i pocisk leci dalej, bez ponownego rzutu na tego samego wroga.
+- HP wrogów (v2dLevelHpMult): poz. 1 ×1,0, poz. 20 ×3,6, poz. 30 ×5,2 (liniowo 1–20, potem +0,16 za poziom).
+- Test headless: pudło przelatuje obok wroga; szeptoszczur HP 14 / 50 / 72 (poz. 1 / 20 / 30).
+- Nie sprawdzono w grze: czy nie ma innych powodów znikania pocisków (np. przeszkody, podkładki).
+
+## Aktualizacja v.1.96.2 – mocniejsze skalowanie HP wrogów
+- HP wrogów (zwykłych) ma osobną krzywą v2dLevelHpMult() = 1 + 0.18 × (poziom − 1): poz. 1 ×1,0, poz. 20 ×4,4, poz. 30 ×6,2. Obrażenia wrogów zostają na v2dLevelMult() (= v2dDmgMult).
+- Używane w spawnie 2D, startCombat (raid.js) i testSpawn. Bossy bez zmian.
+- Test headless, szeptoszczur: HP 14 (poz. 1), 61 (poz. 20), 86 (poz. 30). Pistolet P-9 zadaje 8–14.
+- Nie sprawdzono w grze: balans to Twoja decyzja, krzywą można zmienić w v2dLevelHpMult().
+
+## Aktualizacja v.1.96.1 – liczba obrażeń przy zabiciu
+- Napis „+XP” po śmierci był rysowany dokładnie tam, gdzie liczba zadanych obrażeń, i ją zasłaniał. Przesunięty wyżej (en.y − 42). Liczba obrażeń (en.y − 18) zostaje, także przy one-shot.
+
+## Aktualizacja v.1.96 – wrogowie skalują się do poziomu postaci
+- Broń się NIE zmienia (bez zmian z mapą, poziomem ani wrogiem).
+- Nowa funkcja v2dLevelMult() (combat2d.js) = v2dDmgMult() (ta sama krzywa co obrażenia: 1,0 na poz. 1, ~1,55 na poz. 20, +1% za poziom do 30). Używana do HP zwykłych wrogów w spawnie 2D (hp0) i w startCombat (raid.js, poza 2D; HP i obrażenia). Bossy bez zmian (mają własną krzywą v2dBossHpCurve).
+- Nowi wrogowie biorą poziom z save.level w chwili respawnu, więc zmiana w raidzie działa od następnego spawnu.
+- devTestPlace: komenda `devtestplace <1-30>` ustawia poziom postaci na czas testu (XP 0). Bez liczby zostaje poziom zapisu.
+- Panel TEST RAID: „Poziom postaci” (pole + Ustaw) zmienia save.level i XP 0 w trakcie raidu. Test spawn (testSpawn) też skaluje HP.
+- Wyjście z testu przywraca testBackup: XP, poziom, statystyki, quest i plecak nie zostają.
+- Test headless: szeptoszczur (test spawn) HP 14 na poz. 1, 21 na poz. 20, 23 na poz. 30. Zmiana poziomu w panelu działa i jest ograniczana do 1-30.
+- Nie sprawdzono: odczucie balansu (dobór krzywej to Twoja decyzja).
+
 ## Aktualizacja v.1.95.11 – Zmutowany Górnik Kopuły (2D)
 - HP +10% (combat2d.js, v2dTryLive: mnożnik dla infected_brute_miner).
 - Strefa ładowania ciężkiego uderzenia (windupT, promień mech.radius 78): gracz w kole zwalnia o 75% (v2dWindupSlow; view2d.js, ruch: min(slow, strefa)).

@@ -21,6 +21,8 @@
     <label><input type="checkbox" id="tp-god"> Nieśmiertelność</label><br>
     <label><input type="checkbox" id="tp-ammo"> Nieskończona amunicja</label><br>
     <label><input type="checkbox" id="tp-variant"> Wypaczona wersja</label>
+    <div style="margin:6px 0 4px;color:#94a3b8">Poziom postaci: <b id="tp-lvl-cur"></b> <span style="color:#64748b;font-size:10px">(nowi wrogowie skalują się od respawnu)</span></div>
+    <div style="display:flex;gap:4px;align-items:center"><input type="number" id="tp-lvl" min="1" max="30" value="1" style="width:60px;background:#111827;color:#e2e8f0;border:1px solid #334155"><button id="tp-lvl-set" style="cursor:pointer;background:#111827;color:#e2e8f0;border:1px solid #334155;border-radius:3px;padding:2px 8px">Ustaw</button></div>
     <div style="margin:6px 0 4px;color:#94a3b8">Bossowie</div><div id="tp-bosses"></div>
     <div style="margin:6px 0 4px;color:#94a3b8">Przeciwnicy</div><div id="tp-enemies"></div>
     <div style="margin:6px 0 4px;color:#94a3b8">Przedmioty (do plecaka)</div>
@@ -44,6 +46,14 @@
     b.style.cssText = "display:block;width:100%;margin:2px 0;padding:3px;font-size:11px;cursor:pointer;background:#111827;color:#e2e8f0;border:1px solid #334155;border-radius:3px;";
     b.onclick = () => testSpawn(id);
     return b;
+  };
+  const lvlCur = () => { const el = document.getElementById("tp-lvl-cur"); if (el) el.textContent = String(save.level || 1); };
+  lvlCur();
+  document.getElementById("tp-lvl-set").onclick = () => {
+    const L = Math.min(30, Math.max(1, Math.round(Number(document.getElementById("tp-lvl").value) || 1)));
+    save.level = L; save.xp = 0; // tylko w teście: cofane przy wyjściu (testBackup)
+    lvlCur();
+    log(`[TEST] Poziom postaci: ${L}. Nowo zrespieni wrogowie skalują się do tego poziomu.`, "tip");
   };
   bosses.sort(byName).forEach(([id, ed]) => document.getElementById("tp-bosses").appendChild(mkBtn(id, ed)));
   normal.sort(byName).forEach(([id, ed]) => document.getElementById("tp-enemies").appendChild(mkBtn(id, ed)));
@@ -95,7 +105,7 @@
       en = v2dMakeGlos();
       en.x = x; en.y = y; en.placeNear = false;
     } else {
-      const hp = ed.boss ? v2dBossHp(id) : Math.round(Math.max(12, Math.round(ed.hp * 0.5)) * 1.15);
+      const hp = ed.boss ? v2dBossHp(id) : Math.round(Math.max(12, Math.round(ed.hp * 0.5)) * 1.15 * v2dLevelHpMult()); // skalowanie do poziomu postaci jak w zwykłym spawnie
       const beh = V2C_BEHAVIOUR[id] || "rush";
       const mech = { ...(V2C_MECH[id] || {}) };
       let hpF = hp, dmg = v2dScaleDmg(Array.isArray(ed.dmg) ? [...ed.dmg] : ed.dmg);
