@@ -860,6 +860,7 @@ function enterNode(id) {
     const immuneBonus = Math.max(0, (st.immunity || 0) * 0.01);
     const dmg = Math.max(1, Math.round(node.hazard.dmg * (1 - ((st.resist[node.hazard.type] || 0) + immuneBonus))));
     if (!damage(dmg, node.hazard.label)) return;
+    grantSkillXp(save,"przetrwanie",12);
   }
 
   // Halucynacje z karabinu: w kolejnych 3 ruchach 25% szans na zjawę
@@ -1898,7 +1899,13 @@ function onMeleeHit(w, e) {
   }
 }
 
+function bonusAmmo19(w,roll=Math.random){
+  if(!w?.ammo||!ITEMS[w.ammo]||roll()>=.33)return null;
+  return {id:w.ammo,qty:3+Math.floor(roll()*6)};
+}
+
 function winCombat() {
+  const bonus19=bonusAmmo19(getActiveWeaponObject());
   const e = raid.enemy;
   raid.autoFighting = false;
   raid.autoFightPaused = false;
@@ -1944,6 +1951,7 @@ function winCombat() {
     raid.keyPlaced = true;
     log("Na ciele przeciwnika jest karta dostępu!", "hit");
   }
+  if(bonus19)extra.push(bonus19);
   addGround(raid.node, extra);
   R8.corpse=null;
   raid.enemy = null;
@@ -2024,7 +2032,7 @@ function useInst(inst,completed=false) {
 
   let healed = 0;
   if (it.heal && raid.hp < raidMaxHp()) {
-    healed = Math.min(it.heal, raidMaxHp() - raid.hp);
+    healed = Math.min(Math.ceil(it.heal*playerStats(save).healMult), raidMaxHp() - raid.hp);
     raid.hp += healed;
   }
 
@@ -2034,18 +2042,19 @@ function useInst(inst,completed=false) {
   }
   let fedMsg = null;
   if (it.hunger && save.hunger < 100) {
-    save.hunger = Math.min(100, save.hunger + it.hunger);
-    fedMsg = `Głód +${it.hunger}%`;
+    const gain=Math.min(100-save.hunger,Math.round(it.hunger*(1+.03*(save.skills?.metabolizm?.level||0))));save.hunger+=gain;
+    fedMsg = `Głód +${gain}%`;
   }
   if (it.thirst && save.thirst < 100) {
-    save.thirst = Math.min(100, save.thirst + it.thirst);
-    fedMsg = fedMsg ? `${fedMsg}, pragnienie +${it.thirst}%` : `Pragnienie +${it.thirst}%`;
+    const gain=Math.min(100-save.thirst,Math.round(it.thirst*(1+.03*(save.skills?.metabolizm?.level||0))));save.thirst+=gain;
+    fedMsg = fedMsg ? `${fedMsg}, pragnienie +${gain}%` : `Pragnienie +${gain}%`;
   }
   if (!healed && !curedMsg && !it.buff && !fedMsg) return log("Brak potrzeby użycia tego medykamentu.", "warn");
   if (fedMsg) log(`${it.name}: ${fedMsg}.`, "hit");
 
   if (typeof grantSkillXp === "function") {
-    grantSkillXp(save, "medycyna", 15);
+    if(healed||curedMsg)grantSkillXp(save, "medycyna", 15);
+    if(fedMsg)grantSkillXp(save,"metabolizm",12);
     writeSave(save);
   }
 
@@ -2206,7 +2215,8 @@ function finish(success) {
   const tutorialFail = !success && MAP.tutorial;
   let ups = 0;
   if (!tutorialFail) {
-    save.hp = success ? raid.hp : Math.ceil(save.maxHp * 0.5);
+    if(success&&!raid.testMode){grantSkillXp(save,"przetrwanie",18);grantSkillXp(save,"wytrzymalosc",30)}
+    save.hp = success ? Math.min(save.maxHp,raid.hp) : Math.ceil(save.maxHp * 0.5);
     ups = grantXp(save, raid.xp);
     save.raids++;
     save.totalKills = (save.totalKills || 0) + (raid.kills || 0);
@@ -3353,6 +3363,7 @@ if (typeof window !== "undefined") {
 
     // Przeszukaj pod X
     if (code === "KeyX") {
+      if(e.repeat)return;
       e.preventDefault();
       search();
       return;

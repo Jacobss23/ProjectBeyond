@@ -22,6 +22,14 @@ if (!save) {
 
 function init() {
   mountContainers();
+  if(!save.storyHelp19){
+    const offered=QUESTS.filter(q=>q.isMain&&getQuestAvailability(q,save)==="available");
+    if(offered.length){
+      save.questNew??={};
+      for(const q of offered)save.questNew[q.id]=true;
+      save.storyHelp19=true;writeSave(save);
+    }
+  }
   if (typeof clearDayNight === "function") clearDayNight();
   renderAll();
   setTimeout(maybeRunBaseTour, 600);
@@ -246,7 +254,7 @@ function goTo(screenId) {
   if (screenId === "hub-docs") renderDocs();
   if (screenId === "hub-log") renderLog();
   if (screenId !== "hub-main") hideBaseTourPopup();
-  setTimeout(renderAll, 450);
+  if (screenId !== "hub-raid") renderAll();
   if (screenId === "hub-main") setTimeout(maybeRunBaseTour, 500);
 }
 
@@ -323,11 +331,6 @@ function rmapOpenMap(mid) {
   }
   showMapDetail(mid);
 }
-setInterval(() => {
-  const scr = document.getElementById("hub-raid");
-  if (scr && scr.classList.contains("active")) renderHubJournal();
-}, 1000);
-
 function goToRaidScreen() {
   goTo("hub-raid");
 }
@@ -364,23 +367,33 @@ function fill(id, rows, emptyText = "Pusto.") {
 // === SEKCJA: RENDER GŁÓWNY ===
 function renderAll() {
   deckSync();
-  renderStatus();
-  renderRaidStats(); renderBigOffer(); // po odbudowie panelu statusu
-  if (typeof renderAnatomyPanel === "function") renderAnatomyPanel($("anatomy-panel"), save);
-  renderEquipmentSlots();
-  renderInvInfo();
-  if (typeof renderHubPortrait === "function") renderHubPortrait();
-  renderSellInfo();
-  renderTrader();
-
-  renderSkills();
-  renderHydro();
-  renderModule();
-  renderQuests();
-  renderRaidList();
-  if ($("stash-info")) $("stash-info").textContent = `${usedCells(save.stash)} / ${save.stash.w * save.stash.h}`;
-  if ($("load-info")) $("load-info").textContent = `${usedCells(save.loadout)} / ${save.loadout.w * save.loadout.h}`;
-  refreshGrids();
+  const screen = document.querySelector(".screen.active")?.id || "hub-main";
+  switch(screen){
+    case "hub-main":
+      renderStatus();
+      renderRaidStats();
+      renderBigOffer();
+      if (typeof renderAnatomyPanel === "function") renderAnatomyPanel($("anatomy-panel"), save);
+      if (typeof renderHubPortrait === "function") renderHubPortrait();
+      renderHydro();
+      renderModule();
+      break;
+    case "hub-inv":
+      renderEquipmentSlots();
+      renderInvInfo();
+      $("stash-info").textContent = `${usedCells(save.stash)} / ${save.stash.w * save.stash.h}`;
+      $("load-info").textContent = `${usedCells(save.loadout)} / ${save.loadout.w * save.loadout.h}`;
+      refreshGrids();
+      break;
+    case "hub-trader":
+      renderSellInfo();
+      renderTrader();
+      refreshGrids();
+      break;
+    case "hub-skills": renderSkills(); break;
+    case "hub-quests": renderQuests(); break;
+    case "hub-raid": renderRaidList(); renderHubJournal(); break;
+  }
 }
 
 function renderEquipmentSlots() {
@@ -486,6 +499,10 @@ function renderRaidStats() {
   const rb = $("btn-hub-raid"); if (rb) rb.textContent = save.hp < save.maxHp * 0.5 ? "Wyrusz na rajd (niskie HP!)" : "Wyrusz na rajd";
   const db = $("btn-hub-docs"); if (db) { const nd = unseenDocs().length; db.textContent = nd ? `❗ Dokumentacja (${nd} nowe)` : "Dokumentacja"; db.classList.toggle("quest-alert", nd > 0); }
   const qb = $("btn-hub-quests"); if (qb) { const n = QUESTS.filter((q) => save.quests[q.id] === "active" && questReady(q)).length; qb.textContent = n ? `❗ Misje Handlarzy (${n} do oddania)` : "Misje Handlarzy"; qb.classList.toggle("quest-alert", n > 0); }
+  if(qb){
+    const fresh=QUESTS.filter(q=>q.isMain&&save.questNew?.[q.id]&&getQuestAvailability(q,save)==="available").length;
+    if(fresh){qb.textContent+=" · Główne do przyjęcia ("+fresh+")";qb.classList.add("quest-alert")}
+  }
   el.innerHTML = `<b>Statystyki rajdów:</b> ${st.raids} rajdów · ${st.extractions} ewakuacji · ${st.kills} pokonanych wrogów`
     + (lr ? `<br><small>Ostatni rajd: ${lr.success ? "ewakuacja udana" : "nie przeżyłeś"}, wrogów: ${lr.kills}, XP: ${lr.xp}</small>` : "");
 }
@@ -828,17 +845,19 @@ function useMedicalInHideout(inst, view) {
 
   // 3. Pożywienie i picie: uzupełnia wskaźnik (0–100), tylko gdy jest poniżej 100
   if (it.hunger && save.hunger < 100) {
-    save.hunger = Math.min(100, save.hunger + it.hunger);
+    const gain=Math.min(100-save.hunger,Math.round(it.hunger*(1+.03*(save.skills?.metabolizm?.level||0))));save.hunger+=gain;
     used = true;
-    logText += `Głód +${it.hunger}%. `;
+    logText += `Głód +${gain}%. `;
   }
   if (it.thirst && save.thirst < 100) {
-    save.thirst = Math.min(100, save.thirst + it.thirst);
+    const gain=Math.min(100-save.thirst,Math.round(it.thirst*(1+.03*(save.skills?.metabolizm?.level||0))));save.thirst+=gain;
     used = true;
-    logText += `Pragnienie +${it.thirst}%. `;
+    logText += `Pragnienie +${gain}%. `;
   }
 
   if (used) {
+    if(it.heal||it.cures)grantSkillXp(save,"medycyna",15);
+    if(it.hunger||it.thirst)grantSkillXp(save,"metabolizm",12);
     consumeInst(view.cont, inst, 1);
     say(logText || `Użyto: ${it.name}.`, "hit");
     edgeGlow("heal");
@@ -1167,7 +1186,7 @@ function renderTraderPriceList(stock) {
     box.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;flex-wrap:wrap;">`
       + `<b id="trader-pl-title"></b>`
       + `<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">`
-      + `<select id="shop-kind" aria-label="Kategoria"><option value="all">Wszystko</option><option value="weapon">Broń</option><option value="ammo">Amunicja</option><option value="wear">Wyposażenie</option><option value="consumable">Użytkowe</option><option value="other">Pozostałe</option></select><input id="trader-search" type="search" placeholder="Szukaj..." style="width:130px;font-size:0.85rem;">`
+      + `<select id="shop-kind" aria-label="Kategoria"><option value="all">Wszystko</option><option value="weapon">Broń</option><option value="ammo">Amunicja</option><option value="wear">Wyposażenie</option><option value="consumable">Użytkowe</option><option value="other">Pozostałe</option></select><input id="trader-search" type="search" placeholder="Szukaj…  /" style="width:130px;font-size:0.85rem;">`
       + `<select id="trader-sort" style="font-size:0.85rem;"><option value="price-asc">Cena ↑</option><option value="price-desc">Cena ↓</option><option value="name">Nazwa A–Z</option></select>`
       + `<label style="font-size:0.85rem;cursor:pointer;"><input type="checkbox" id="trader-affordable-chk"> tylko na co mnie stać</label></div></div>`
       + `<div id="trader-pl-body"></div>`;
@@ -1229,11 +1248,11 @@ function fillTraderPriceRows() {
       if(valid) shop17.qty[id]=n;
       less.disabled=n<=1;
       more.disabled=n>=Number(field.max);
-      buy.disabled=true;
+      buy.disabled=true;buy.title="";
       if(!valid) buy.textContent="Wpisz 1–999";
       else if(n*price>save.credits) buy.textContent="Brak "+(n*price-save.credits)+" kr";
       else if(!fitsShop17(id,n)) buy.textContent="Brak miejsca";
-      else {buy.disabled=false;buy.textContent="Kup · "+n*price+" kr"}
+      else {buy.disabled=false;buy.textContent="Kup · "+n*price+" kr";buy.title="Po zakupie zostanie "+(save.credits-n*price)+" kr"}
     }
     field.oninput=update;
     less.onclick=()=>{field.value=Math.max(1,Math.floor(+field.value)-1);update()};
@@ -1569,6 +1588,7 @@ function selectTrader(id) {
   say(`Handlarz: ${trader().name}.`);
   renderTrader();
   renderSellInfo();
+  refreshGrids();
 }
 
 function buyFromTrader(inst, qty = 1) {
@@ -1660,7 +1680,14 @@ function renderSkills() {
     const desc = document.createElement("p");
     desc.className = "hint";
     desc.style.margin = "4px 0";
-    desc.textContent = sk.desc;
+    const hints={
+      sila:["Trafiaj w walce wręcz",3],wytrzymalosc:["Ewakuuj się",.6],witalnosc:["Przetrwaj obrażenia lub odpocznij",3],
+      przeszukiwanie:["Przeszukuj pojemniki",2.5],percepcja:["Odkrywaj zawartość nowych pojemników",3.5/15],
+      bronPalna:["Trafiaj z broni palnej",2],medycyna:["Lecz obrażenia",4],inzynieria:["Wytwarzaj i rozwijaj moduły",3],
+      metabolizm:["Jedz, pij lub zbieraj plony",3],przetrwanie:["Przetrwaj zagrożenia lub ewakuuj się",1.5]
+    };
+    const h=hints[sk.id];
+    desc.textContent=sk.desc+(h?" · Teraz +"+Number((cur.level*h[1]).toFixed(2))+(sk.id==="witalnosc"?" HP":"%")+" · XP — "+h[0]:"");
 
     const barOuter = document.createElement("div");
     barOuter.style.background = "rgba(0,0,0,0.5)";
@@ -1835,12 +1862,15 @@ function craftN(recipeId, n) {
   const trial=clone(save.stash);
   r.in.forEach(([id,q])=>removeById(trial,id,q*times));
   const result=$("deck-result");
-  if(addToContainer(trial,r.out[0],r.out[1]*times)){
+  let bonus=0;
+  const chance=.03*(save.skills?.inzynieria?.level||0);
+  for(let n=0;n<times;n++)if(Math.random()<chance)bonus++;
+  if(addToContainer(trial,r.out[0],r.out[1]*(times+bonus))){
     if(result)result.textContent="Brak miejsca w magazynie.";
     return;
   }
   closeContainer();Object.assign(save.stash,trial);
-  if(result)result.textContent="Wytworzono • "+r.name+" ×"+times;
+  if(result)result.textContent="Wytworzono • "+r.name+" ×"+times+(bonus?" · Inżynieria +"+bonus+" partii":"");
   grantSkillXp(save, "inzynieria", 15 * times);
   say(`Wytworzono: ${r.name} ×${times} (+${15 * times} XP Inżynieria).`, "hit");
   edgeGlow("tech");
@@ -2691,6 +2721,9 @@ function rest() {
 
 function startRaid(mapId) {
   const reason=mapLockReason(mapId);if(reason)return notifyUser(reason,true);
+  const eq=save.equipped||{};
+  if(!["ranged","ranged2","melee"].some(k=>eq[k]&&eq[k+"Up"]!=="x") &&
+     !confirm("Nie masz założonej sprawnej broni. Możesz użyć opcji „Zakup wyposażenie”. Wyruszyć mimo to?")) return;
   if (save.hp < save.maxHp * 0.5 && !confirm(`Masz tylko ${Math.round((save.hp / save.maxHp) * 100)}% HP. Na pewno wyruszyć na rajd?`)) return;
   if (save.loadout.items.some((o) => ITEMS[o.id]?.container)) {
     return say("Kontenerów nie zabierasz na rajd. Odłóż je do magazynu.", "warn");
@@ -2895,7 +2928,7 @@ function createQuestCard(q, tr, status) {
   if (q.task && q.task.map) addGoal(q.task.map, !!(save.taskDone || {})[q.id]);
   for(const r of q.req){
     const src=CONTRACT_SUPPLY[r.id];
-    if(src)addGoal(src[0],questItemHeld(q,r)>=r.qty&&(!contractNeedsRaid(q,r)||(carriedMap[r.id]||0)>=r.qty));
+    if(src&&contractNeedsRaid(q,r))addGoal(src[0],questItemHeld(q,r)>=r.qty&&(!contractNeedsRaid(q,r)||(carriedMap[r.id]||0)>=r.qty));
   }
   const reqMaps = Object.keys(mapGoals);
   if (reqMaps.length) {
@@ -2944,7 +2977,7 @@ function createQuestCard(q, tr, status) {
   let allReqsMet = true;
   const heldAll = q.req.every((r) => questItemHeld(q, r) >= r.qty);
   if (!heldAll) allReqsMet = false;
-  // Zlecenia fabularne i powyżej Tieru 0: trzeba WYNIEŚĆ przedmioty z rajdu (udana ewakuacja)
+  // Pochodzenie sprawdzamy tylko przy wskazanych celach.
 
   const carriedNow = (save.questCarry || {})[q.id] || {};
   const reqLines = q.req.map((r) => {
@@ -2961,7 +2994,7 @@ function createQuestCard(q, tr, status) {
     const have = questItemHeld(q,r);
     const isMet = have >= r.qty;
     if (!isMet) allReqsMet = false;
-    return `<span style="color:${isMet ? '#4ade80' : '#f87171'}">${isMet ? '[OK]' : '[BRAK]'} ${itemName}: ${have} / ${r.qty}</span>`;
+    return `<span style="color:${isMet ? '#4ade80' : '#f87171'}">${isMet ? '[OK]' : '[BRAK]'} Oddaj · ${itemName}: ${have} / ${r.qty}</span>`;
   });
   if (q.needModule) {
     const lvl = moduleLevel(save, q.needModule.id);
@@ -2997,9 +3030,9 @@ function createQuestCard(q, tr, status) {
   }
   for(const r of q.req){
     const src=CONTRACT_SUPPLY[r.id], qi=q.questItems?.find(i=>i.id===r.id);
-    if(!src&&!qi)continue;
+    if(!src&&!qi||!qi&&questItemHeld(q,r)>=r.qty&&!contractNeedsRaid(q,r))continue;
     const [mid,nid]=src||[qi.map,qi.node];
-    reqLines.push(ITEMS[r.id].name+" → "+MAPS[mid].name+" · "+MAPS[mid].nodes[nid].name);
+    reqLines.push((qi?"Cel · ":"Źródło · ")+ITEMS[r.id].name+" → "+MAPS[mid].name+" · "+MAPS[mid].nodes[nid].name);
   }
   for(const mid of reqMaps){
     const reason=mapLockReason(mid);
@@ -3399,13 +3432,15 @@ function crewBrief(q,pending=false){
     const n=q.killsWithHelmet.count-(pending?save.helmetKills||0:0);
     if(n>0)lines.push('Załóż '+ITEMS[q.killsWithHelmet.helmet].name+' i pokonaj wrogów • '+n);
   }
-  const list=[];
+  const carry=[],deliver=[];
   for(const r of q.req){
-    const have=Math.min(questItemHeld(q,r),contractNeedsRaid(q,r)?held[r.id]||0:Infinity);
+    const raidOnly=contractNeedsRaid(q,r);
+    const have=Math.min(questItemHeld(q,r),raidOnly?held[r.id]||0:Infinity);
     const n=r.qty-(pending?have:0);
-    if(n>0)list.push(ITEMS[r.id].name+' ×'+n);
+    if(n>0)(raidOnly?carry:deliver).push(ITEMS[r.id].name+' ×'+n);
   }
-  if(list.length)lines.push('Do wyniesienia z rajdu • '+list.join(', '));
+  if(carry.length)lines.push('Do wyniesienia z rajdu • '+carry.join(', '));
+  if(deliver.length)lines.push('Do oddania z dowolnego źródła • '+deliver.join(', '));
   if(q.mustExtract&&(!pending||!save.questExtract?.[q.id]))lines.push('Ewakuacja • '+MAPS[q.mustExtract].name);
   return lines;
 }
@@ -3419,7 +3454,9 @@ function mainDialogLines(q,part){
   const id=q.traderId,voice=CREW_VOICE[id],d=MAIN_DIALOGS[q.id];
   const t=text=>({speaker:id,text}),p=text=>({speaker:'player',text});
   if(!d)return [t(part==='offer'?q.desc:'Potwierdzam odbiór.')];
-  if(part==="done")return settleLines(q,[t(d.end),p(d.follow),t(d.answer)]);
+  const scene=scenes20[q.id];
+  const extra=scene?[p(scene[0]),t(scene[1])]:[];
+  if(part==="done")return settleLines(q,[t(d.end),p(d.follow),t(d.answer),...(scene?[p(scene[2]),t(scene[3])]:[])]);
   const goals=crewBrief(q);
   const items=goals.filter(x=>x.startsWith('Do wyniesienia'));
   const actions=goals.filter(x=>!items.includes(x));
@@ -3434,7 +3471,7 @@ function mainDialogLines(q,part){
     saga_trader4_1:past.mt_trader4_terminal==="lesson"?"Dziewczyna z Hab-4 mówi, że przeszliście ten skrót suchą nogą. Nieźle. Mnie do dziś skrzypi lewy but.":null,
     saga_trader5_1:past.mt_trader5_terminal==="lesson"?"Znowu przydała się sztuczka z odbiciem. Tym razem złapałem w szybie numer nadajnika.":null
   }[q.id];
-  const lines=[...crewIntro(id),...(reply?[t(reply)]:[]),t(d.start),{choice}];
+  const lines=[...crewIntro(id),...(reply?[t(reply)]:[]),t(d.start),...extra,{choice}];
   if(q.id==="q1_titan_filter")lines.push(t("Jeszcze jedno. Mógłbym puścić drugi obwód do kuchni. Masz miejsce na dwa przewody?"),{choice:[
     {label:"Wezmę przewody z rajdu.  ·  +2 przewody, +200 kr",text:"Dorzucę dwa przewody. Kuchnia też musi oddychać.",result:"wires",lines:[t("Dopisuję dwieście. Kucharz obiecał mi za to miesiąc zupy. Odważny człowiek.")]},
     {label:"Zostańmy przy filtrze.  ·  Bez zmian",text:"Borys, ledwo mieszczę filtr.",result:"standard",lines:[t("Jasne, nie upychaj go na siłę. Jak pęknie ramka, to po robocie.")]}
@@ -4464,6 +4501,7 @@ function renderGunsmith() {
   const jump=btn(workshop17?"← Wróć do sklepu":curTrader==="trader2"?"Warsztat · lufy i kolby":"Warsztat · celowniki i magazynki",()=>{
     workshop17=workshop17?null:curTrader;
     renderGunsmith();
+    if(!workshop17) refreshGrids();
     $("service-jump").focus();
     $("trader-credits").scrollIntoView({block:"start"});
   });
@@ -4538,3 +4576,7 @@ function moveStoredWeapon(id) {
   hit.c.items.splice(hit.c.items.indexOf(hit.o), 1);
   return true;
 }
+document.addEventListener("keydown",e=>{
+ if(e.key!=="/"||e.ctrlKey||e.metaKey||e.altKey||e.target.isContentEditable||/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)||!document.querySelector("#hub-trader.active:not(.workshop17)")||document.querySelector("dialog[open],.dlg-overlay"))return;
+ const field=$("trader-search");if(field){e.preventDefault();field.focus();field.select()}
+});

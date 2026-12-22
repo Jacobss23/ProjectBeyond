@@ -60,8 +60,10 @@ function refreshCrewNames(text) {
     }
     if (ov.perks && typeof PERKS !== "undefined") Object.assign(PERKS, ov.perks);
     if (ov.quests && typeof QUESTS !== "undefined") {
-      QUESTS.length = 0;
-      ov.quests.forEach((q) => QUESTS.push(q));
+      const story=QUESTS.filter(q=>q.isMain);
+      const mains=new Set(story.map(q=>q.id));
+      const custom=new Map(ov.quests.map(q=>[q.id,q]));
+      QUESTS.splice(0,QUESTS.length,...story.map(q=>({...q,...custom.get(q.id),isMain:true,traderId:q.traderId})),...ov.quests.filter(q=>!mains.has(q.id)));
       if (typeof applyQuestExtras === "function") applyQuestExtras();
     }
     if (ov.loot && typeof LOOT !== "undefined") {
@@ -127,8 +129,18 @@ function normalizeSave(s) {
   s.xp = s.xp || 0;
   s.raids = s.raids || 0;
   s.deaths = s.deaths || 0;
-  s.tutorialDone = !!s.tutorialDone;
+  s.tutorialDone = s.tutorialDone == null ? !!(s.raids>0||s.level>1||s.totalKills>0) : !!s.tutorialDone;
   s.quests = s.quests || {};
+  if(typeof QUESTS!=="undefined"){
+
+    const done=new Set(Array.isArray(s.completedQuests)?s.completedQuests:[]);
+    for(const q of QUESTS)if(q.isMain){
+      const state=s.quests[q.id];
+      if(done.has(q.id)||["completed","done","finished"].includes(state))s.quests[q.id]="completed";
+      else if(["active","accepted","in_progress"].includes(state))s.quests[q.id]="active";
+      else s.quests[q.id]="available";
+    }
+  }
   s.completedQuests = s.completedQuests || [];
   s.traderRep = s.traderRep || {};
   if (typeof TRADERS !== "undefined") {
@@ -180,7 +192,11 @@ function normalizeSave(s) {
   s.skills = s.skills || {};
   if (typeof SKILLS !== "undefined") {
     Object.keys(SKILLS).forEach((k) => {
-      s.skills[k] = s.skills[k] || { level: 0, xp: 0 };
+      const old=s.skills[k];
+      const skill=old&&typeof old==="object"?old:{level:Number(old)||0};
+      skill.level=Math.max(0,Math.min(s.maxSkillCap||15,Math.floor(Number(skill.level)||0)));
+      skill.xp=Math.max(0,Number(skill.xp)||0);
+      s.skills[k]=skill;
     });
   }
 
@@ -396,7 +412,7 @@ function playerStats(s) {
     resist: {
       frost: (s.planet === "TRAPPIST-1 e" ? 0.1 : 0) + lvlPrzetrwanie * 0.015 + immunity * 0.005,
       radiation: (s.planet === "Ross-128 b" ? 0.15 : 0) + lvlPrzetrwanie * 0.015 + immunity * 0.005,
-      toxic: Math.max(0, immunity * 0.01),
+      toxic: Math.max(0, immunity * 0.01) + lvlPrzetrwanie * .015,
     },
   };
 }
@@ -469,7 +485,7 @@ function grantSkillXp(s, skillId, amount) {
   const maxCap = s.maxSkillCap || 15;
   if (sk.level >= maxCap) return 0;
 
-  sk.xp += amount;
+  sk.xp = (Number(sk.xp)||0) + amount;
   let ups = 0;
   const def = typeof SKILLS !== "undefined" ? SKILLS[skillId] : null;
   const formula = (lvl) => skillXpReq(def, lvl);

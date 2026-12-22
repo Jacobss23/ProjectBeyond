@@ -125,7 +125,7 @@ function v2lNearest() {
 // X: zwraca true, gdy obsłużone w 2D (zastępuje dawne przeszukiwanie pokoju)
 function v2lInteract() {
   if (!is2DActive()) return false;
-  if (V2L.open || V2L.search) return true;
+  if(V2L.open||V2L.search){V2L.search=null;v2lClose();return true}
   const near = v2lNearest();
   if (!near) { log("Podejdź do mebla z poświatą, żeby go przeszukać.", "tip"); return true; }
   const e = v2lStore(raid.node)[near.key];
@@ -136,21 +136,35 @@ function v2lInteract() {
 
 function v2lCenter(o) { return { x: o.x + o.w / 2, y: o.y + o.h / 2 }; }
 
+function lootPanel19(e,searching){
+ if(!V2L.win){
+  const w=V2L.win=document.createElement("div");
+  w.className="v2l-win";
+  w.innerHTML='<header><b class="v2l-title"></b><button class="sm ghost" aria-label="Zamknij">×</button></header><progress max="1"></progress><div class="v2l-grid grid"></div><footer><span class="v2l-hint"></span><button class="sm">Zabierz wszystko · Shift+R</button></footer>';
+  w.querySelector("header button").onclick=()=>{V2L.search=null;v2lClose()};
+  w.querySelector("footer button").onclick=()=>{if(canMoveItems())v2lTakeAll()};
+  document.body.appendChild(w);
+ }
+ const w=V2L.win,el=w.querySelector(".v2l-grid");
+ w.hidden=false;
+ w.classList.toggle("scanning19",searching);
+ w.querySelector(".v2l-title").textContent=ITEMS[e.o.type]?.name||e.o.type;
+ w.querySelector("progress").value=searching?0:1;
+ w.querySelector("footer button").disabled=searching;
+ w.querySelector(".v2l-hint").textContent=searching?(e.locked?"Otwieranie sejfu…":"Przeszukiwanie…"):"X · Zamknij";
+ if(searching){
+   el.inert=true;
+   renderGrid({el,cont:e.cont,opts:{fitRows:true}});
+   for(const node of el.children)node.classList.add("covered19");
+ }else el.inert=false;
+}
 function v2lOpen(key) {
   const store = v2lStore(raid.node);
   const e = store && store[key];
   if (!e || !e.cont.items.length) return;
-  if (!e.looted) { e.looted = true; if (typeof grantSkillXp === "function") grantSkillXp(save, "przeszukiwanie", 15); }
+  if (!e.looted) { e.looted = true; if (typeof grantSkillXp === "function") { grantSkillXp(save, "przeszukiwanie", 15); grantSkillXp(save,"percepcja",10); } }
   V2L.open = { key, node: raid.node, o: e.o };
-  if (!V2L.win) {
-    const w = document.createElement("div");
-    w.className = "v2l-win";
-    w.innerHTML = '<div class="v2l-title"></div><div class="v2l-grid"></div><div class="v2l-hint">SHIFT+R – zabierz wszystko · odejdź, aby zamknąć</div>';
-    document.body.appendChild(w);
-    V2L.win = w;
-  }
-  V2L.win.querySelector(".v2l-title").textContent = ITEMS[e.o.type] ? ITEMS[e.o.type].name : e.o.type;
-  V2L.win.hidden = false;
+  lootPanel19(e,false);
   V2L.view = mountGrid(V2L.win.querySelector(".v2l-grid"), e.cont, {
     fitRows: true,
     canMoveIn: () => false,
@@ -193,15 +207,19 @@ function v2lTakeAll() {
 }
 
 // Co klatkę: koniec przeszukiwania, zamykanie przy odejściu
+function lootDistance20(o){
+ return Math.hypot(Math.max(0,o.x-V2D.x,V2D.x-o.x-o.w),Math.max(0,o.y-V2D.y,V2D.y-o.y-o.h));
+}
 function v2lUpdate(dt) {
   if (V2L.search) {
     const s = V2L.search, c = v2lCenter(s.o);
-    if (!is2DActive() || raid.node !== s.node || !r8Clear(V2D.x,V2D.y,c.x,c.y,0,s.o) || Math.hypot(V2D.x - c.x, V2D.y - c.y) > V2L_DIST) V2L.search = null;
+    if (!is2DActive() || raid.node !== s.node || !r8Clear(V2D.x,V2D.y,c.x,c.y,0,s.o) || lootDistance20(s.o)>V2L_DIST) V2L.search = null;
     else r8Reveal(s,dt);
   }
+  if(!V2L.search&&!V2L.open&&V2L.win&&!V2L.win.hidden)v2lClose();
   if (V2L.open) {
     const c = v2lCenter(V2L.open.o);
-    if (!is2DActive() || raid.node !== V2L.open.node || Math.hypot(V2D.x - c.x, V2D.y - c.y) > V2L_DIST) v2lClose();
+    if (!is2DActive() || raid.node !== V2L.open.node || lootDistance20(V2L.open.o)>V2L_DIST) v2lClose();
   }
 }
 
@@ -248,59 +266,13 @@ function v2lDrawGlow(c) {
     g.addColorStop(1, `rgba(${col},0)`);
     c.fillStyle = g;
     c.beginPath(); c.arc(px, py, r, 0, Math.PI * 2); c.fill();
-    // Questowy przedmiot: co 5 s krótki błysk-gwiazdka (widoczny też poza kadrem, przy krawędzi)
-    if (quest) {
-      const ph = (t + o.x * 0.013) % 5;
-      if (ph < 0.7) {
-        const k = ph / 0.7, sz = (inView ? 14 : 10) * (1 - Math.abs(k - 0.5) * 1.2);
-        const sa = Math.max(0, 1 - Math.abs(k - 0.5) * 2);
-        c.save();
-        c.globalAlpha = Math.min(1, sa * (inView ? 1 : 0.7));
-        c.strokeStyle = `rgb(${col})`; c.lineWidth = 2; c.lineCap = "round";
-        c.shadowColor = `rgb(${col})`; c.shadowBlur = 10;
-        c.beginPath();
-        for (let i = 0; i < 4; i++) {
-          const ang = i * Math.PI / 2;
-          c.moveTo(px, py); c.lineTo(px + Math.cos(ang) * sz, py + Math.sin(ang) * sz);
-        }
-        c.stroke();
-        c.restore();
-      }
-    }
   });
-  // v.1.99.73: podpowiedzi dla nowego gracza – przy meblu w zasięgu etykieta z klawiszem X,
-  // po przeszukaniu mebel jest wyraźnie oznaczony jako pusty, a pierwszy łup dostaje jednorazową wskazówkę
   const near = v2lNearest();
-  r8Targets().forEach((o) => {
-    const e = store[v2lKey(o)];
-    if (!e) return;
-    const ct = v2lCenter(o);
-    const empty = !e.cont.items.length;
-    const isNear = near && near.key === v2lKey(o);
-    if (empty && !e.looted) return;
-    c.save();
-    c.globalCompositeOperation = "source-over";
-    c.textAlign = "center"; c.textBaseline = "bottom";
-    if (empty) {
-      c.font = "bold 10px monospace"; c.fillStyle = "rgba(148,163,184,0.85)";
-      c.fillText("pusty", ct.x, o.y - 4);
-    } else if (isNear) {
-      const n = e.cont.items.reduce((s, inst) => s + (inst.qty || 1), 0);
-      const pulse = 0.75 + 0.25 * Math.sin(t * 6);
-      const label = `[X] przeszukaj · ${n} szt.`;
-      c.font = "bold 12px monospace";
-      const tw = c.measureText(label).width + 12;
-      c.globalAlpha = pulse;
-      c.fillStyle = "rgba(8,12,24,0.85)";
-      c.fillRect(ct.x - tw / 2, o.y - 24, tw, 18);
-      c.strokeStyle = "#facc15"; c.lineWidth = 1;
-      c.strokeRect(ct.x - tw / 2, o.y - 24, tw, 18);
-      c.fillStyle = "#fde68a";
-      c.textBaseline = "middle";
-      c.fillText(label, ct.x, o.y - 15);
-    }
-    c.restore();
-  });
+  if(near){
+    const o=near.o;
+    c.save();c.globalAlpha=.6+.2*Math.sin(t*5);c.strokeStyle="#fff";c.lineWidth=1;
+    c.strokeRect(o.x-5,o.y-5,o.w+10,o.h+10);c.restore();
+  }
   // v.1.99.75: subtelne łuki przy postaci – po jednym dla każdej skrzynki z łupem w pokoju, poza zasięgiem X (o 20% mniejsze)
   if (!near) {
     const pulse = 0.5 + 0.5 * Math.sin(t * 3);
@@ -319,7 +291,7 @@ function v2lDrawGlow(c) {
   }
   if (!localStorage.getItem("v2lHintSeen") && (V2D.obs || []).some((o) => store[v2lKey(o)] && store[v2lKey(o)].cont.items.length)) {
     localStorage.setItem("v2lHintSeen", "1");
-    if (typeof log === "function") log("Żółta poświata = łup w meblu. Podejdź blisko i naciśnij X, żeby przeszukać.", "tip");
+    if (typeof log === "function") log("Poświata wskazuje łup. Kolory obwódek sprawdzisz pod B. Podejdź blisko i naciśnij X, żeby przeszukać.", "tip");
   }
   c.restore();
 }

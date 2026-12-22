@@ -66,7 +66,7 @@
               <button id="qfilter-ready" class="sm ghost" onclick="filterQuestStatus('ready')" style="color:#4ade80;">Gotowe do oddania</button>
               <button id="qfilter-active" class="sm" onclick="filterQuestStatus('active')">Wszystkie</button><button id="qfilter-main" class="sm ghost" onclick="filterQuestStatus('main')">Główne</button><button id="qfilter-side" class="sm ghost" onclick="filterQuestStatus('side')">Poboczne</button><button id="qfilter-running" class="sm ghost" onclick="filterQuestStatus('running')">W trakcie</button>
             </div>
-            <div id="qfilter-loc" class="gdrop"></div>
+            <button class="sm ghost" onclick="questLocFilter='all';filterQuestStatus('active')">Wyczyść filtry</button><div id="qfilter-loc" class="gdrop"></div>
             <span id="qchk-slot"></span>
           </div>
         </div>
@@ -83,6 +83,7 @@
 
       <!-- === EKRAN: WYBÓR RAJDU === -->
       <div id="hub-raid" class="screen hidden">
+        <button onclick="showKits19()">Zakup wyposażenie</button>
 <button class="sm" onclick="deckOpen('Atlas')">Atlas i szybka nawigacja</button>
         <h2>Wybierz Lokację Rajdu</h2>
         <div class="raid-split">
@@ -122,6 +123,7 @@
 
       <!-- === EKRAN: EKWIPUNEK === -->
       <div id="hub-inv" class="screen hidden">
+        <button onclick="showKits19()">Zakup wyposażenie</button>
 <button class="sm" onclick="deckOpen('Zestawy')">Zestawy i zakupy</button><button class="sm" onclick="inspectWeapon()">Katalog broni</button>
         <div style="display:flex; justify-content:space-between; align-items:center;">
           <h2>Ekwipunek i Magazyn Schronu</h2>
@@ -270,8 +272,9 @@
     <script src="data/dialogues_main.js"></script>
     <script src="js/daynight.js"></script>
     <dialog id="deck11" aria-label="Terminal i moduły schronu"></dialog><script src="js/deck.js"></script><script src="js/inspect.js"></script><script src="js/contracts16.js"></script><script src="js/hideout.js"></script>
+  <dialog id="kits19"></dialog><script src="js/kits19.js"></script>
   <script src="js/navback.js"></script>
   <script src="js/cachebtn.js"></script>
-  <div id="build-version" aria-hidden="true">v.1.106.18</div>
+  <div id="build-version" aria-hidden="true">v.1.106.20</div>
 </body>
 </html>

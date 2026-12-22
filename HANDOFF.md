@@ -1,3 +1,23 @@
+## v.1.106.20 – rozmowy, dostawy i sterowanie
+
+- 50 głównych zadań otrzymało 200 dodatkowych kwestii w scenes20. Rozmowa przy rozpoczęciu i przy rozliczeniu zachowuje dotychczasowe wybory.
+- Przedmioty zwykłe można oddać z własnych zapasów lub kupić. Wyjątki to woda w „Drugiej zmianie”, dodatkowe przewody Borysa oraz przedmioty fabularne. Ewakuacja z konkretnej mapy pozostaje osobnym celem.
+- CONTRACT_SUPPLY dodaje brakujące materiały przy aktywnym zadaniu w oznaczonym pokoju. Morfina trafia do Szpitala Kwarantanny. Test Node dla 172 zadań i 287 wymagań poza przedmiotami fabularnymi wykazał do czterech wizyt na wymaganie przy odzyskaniu każdej dostawy. Nie jest to limit długości misji.
+- H lub Lecz przy plecaku wybiera środek na silne krwawienie, zwykłe krwawienie lub brak HP. Shift+H pomaga rannemu. Z przerywa leczenie w 2D. B przełącza legendę i sterowanie.
+- Nazwa pokoju nad statystykami. Poświata pozostaje. Obwódki białe dla zwykłych, zielone dla medycznych, czerwone dla uzbrojenia i ochrony, złote dla skrytek, sejfów, zrzutów i cennych łupów, różowo-niebieskie dla fabularnych.
+- Drobne zmiany w rajdzie obejmują zamykanie i anulowanie przeszukiwania przez X, żółty licznik przy 1–5 nabojach i liczenie odległości od krawędzi mebla. W schronie dodano reset filtrów misji, skrót / w sklepie i podgląd salda po najechaniu na zakup.
+- Sprawdzono składnię i testy z symulowanym DOM. Układ HUD wymaga oceny na docelowym ekranie.
+
+## v.1.106.19 – schron, kampania i wyprawy
+
+- Menu, kreator i schron przełączają ekrany od razu z krótkim przenikaniem. Odświeżanie schronu dotyczy aktywnej sekcji. Dziennik wypraw odświeża się po wejściu i zmianach danych. Radio zachowuje sygnały i tekst bez syntezy mowy.
+- Portret Lucii ma węższe policzki i żuchwę. Zdjęcia pozostają poza paczką.
+- Starsze dane z panelu nie usuwają kampanii. Normalizacja zachowuje ukończone i aktywne misje, przywraca oferty według kolejności odblokowanych handlarzy. Nowy rozdział Jany „Druga zmiana” po jej poprzednich zadaniach. Odpowiedzi gracza po prawej stronie połączenia.
+- Ostrzeżenie o braku sprawnej założonej broni. Zakup wyposażenia w ekwipunku i na ekranie wyprawy. Trzy poziomy według dostępnych modeli z amunicją, zapas 18/36/60 sztuk. Zestaw zachowuje ochronę, uzupełnia dostępne wyposażenie i zapasy. Wycena na kopii zapisu, bez pobierania środków za własne przedmioty.
+- Jeden panel przeszukiwania z odsłanianiem w siatce i szybkim ponownym dostępem. Dodatkowy rzut 33% na 3–8 nabojów aktywnej broni palnej przy zabiciu.
+- Poprawiono źródła XP w 2D i opisy wszystkich 10 umiejętności. Działają m.in. leczenie w rajdzie, żywienie, premie produkcji, odporność i szybkość ruchu.
+- Testy Node z symulowanym DOM obejmują migrację, dialogi, zestawy, odświeżanie, handel, przeszukiwanie, granice losowania amunicji i walkę. Brak pomiarów wydajności na sprzęcie gracza.
+
 ## v.1.106.18 – Lucia Wolfstein
 
 - Nowy statyczny portret SVG od podstaw w assets/crew/trader4.svg. Zachowano zielony strój i jabłko w prawej dłoni. Zdjęcia referencyjne nie wchodzą do paczki.

@@ -132,6 +132,7 @@ function playDialogue(id, onEnd) {
   function showLine() {
     textEl.scrollTop=0;
     const line = lines[idx];
+    ov.classList.toggle("reply19",!!line.choice || line.speaker==="player");
     if (line.choice) return showChoice(line);
     choicesEl.style.display = "none";
     ov.querySelector(".dlg-hint").style.display = "";

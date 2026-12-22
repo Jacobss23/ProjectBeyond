@@ -91,7 +91,7 @@ function r10Crate(c,x,y,full){
  c.fillStyle='#101e19';c.fillRect(-21,-14,42,30);
  c.fillStyle='#4c6847';c.fillRect(-19,-12,38,24);
  c.fillStyle='#a5af80';for(const a of [-15,12])c.fillRect(a,-13,3,26);
- c.fillStyle=full?'#83ffb4':'#233425';c.fillRect(-6,-2,12,4);c.fillRect(-2,-6,4,12);c.restore();
+ c.fillStyle=full?'#83ffb4':'#233425';c.fillRect(-6,-2,12,4);c.restore();
 }
 function r10World(c){
  const p=raid.events10?.patient;
@@ -171,6 +171,9 @@ function r10Hud(c,W,H){
  function box(color,x,y,w,h){c.fillStyle=color;c.fillRect(x,y,w,h);}
  function label(color,text,x,y,max=250){c.fillStyle=color;c.fillText(text,x,y,max);}
  c.save();c.translate(W/2-145,H-40);
+ box('#04101bdf',0,-23,290,22);c.textAlign='center';c.font='bold 13px sans-serif';
+ label('#e3eff7',MAP.nodes[raid.node]?.name||raid.node,145,-8,278);
+ c.textAlign='left';c.font='bold 11px monospace';
  box('#04101bd9',0,0,290,33);
  for(const [i,name,value,k,color] of [[0,'HP',raid.hp,raid.hp/raidMaxHp(),'#67e2bc'],[1,'KON',energy,energy/100,'#9cc9fa']]){
    const u=10+64*i;label(k<.3?'#ff8277':color,name+' '+value,u,16,56);
@@ -183,9 +186,9 @@ function r10Hud(c,W,H){
    if(l>15){box(ink,154,17,4,5);box(ink,150,9,7,2);}
  }else if(w.name==='Pięści'){for(let i=0;i<4;i++)box(ink,146+i*4,11+i%2,3,10);}
  else{box(ink,142,16,9,3);box(ink,152,13,14,6);box(ink,166,13,4,3);}
- label(ink,w.name,177,20,78);label(ammo===0?'#ff7169':'#fff',ammo,260,20,27);c.restore();
+ label(ink,w.name,177,20,78);label(ammo===0?'#ff7169':typeof ammo==='number'&&ammo<=5?'#ffcb59':'#fff',ammo,260,20,27);c.restore();
  c.textAlign='center';
- if(r10Near(raid.events10?.patient))label('#ffe5ab','[H] Podaj bandaż',Math.min(W-64,Math.max(64,x)),Math.max(22,y-45));
+ if(r10Near(raid.events10?.patient))label('#ffe5ab','[Shift+H] Podaj bandaż',Math.min(W-64,Math.max(64,x)),Math.max(22,y-45));
  const hit=R10.hit;
  if(hit&&t-hit.t<.8){
    c.save();c.translate(x,y);c.rotate(hit.a);c.globalAlpha=1-(t-hit.t)/.8;
@@ -195,7 +198,7 @@ function r10Hud(c,W,H){
  const xp=R10.xp;
  if(xp&&t-xp.t<1.6){
    const k=(t-xp.t)/1.6;c.save();c.globalAlpha=Math.min(1,(1-k)*3);
-   label('#ffe29a','+'+xp.n+' XP',W/2,H-50-22*k);c.restore();
+   label('#ffe29a','+'+xp.n+' XP',W/2,H-72-22*k);c.restore();
  }
  const wave=R10.wave;
  if(wave?.node===raid.node&&t-wave.t<3){

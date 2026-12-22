@@ -1,10 +1,34 @@
 // 1.106.8 — wnętrza, widoczność i interakcje rajdu 2D
 const R8={t:0,aim:false,zoom:1,lamp:false,smoke:[],blood:[],fx:0.8,ambient:0.45,heat:0,run:0,breath:0,shock:0,rush:0};
 for(const k of ['fx','ambient']) try {const v=localStorage.getItem('raid8_'+k);if(v!==null && +v>=0 && +v<=1)R8[k]=+v;}catch{}
+function chooseMed20(bag,missing,effects,mult){
+ const bleeding=["mocne_krwawienie","krwawienie"].filter(k=>effects.some(e=>e.effId===k));
+ const candidates=bag.items.filter(i=>ITEMS[i.id]?.type==="consumable");
+ for(const k of bleeding){
+  const stops=candidates.filter(i=>ITEMS[i.id].cures?.includes(k));
+  if(stops.length)return stops.sort((a,b)=>ITEMS[a.id].value-ITEMS[b.id].value)[0];
+ }
+ if(bleeding.length&&!save.globalBuffs?.bleedStop){
+  const stim=candidates.find(i=>ITEMS[i.id].buff==="bleedStop");if(stim)return stim;
+ }
+ if(missing<=0)return null;
+ const hp=i=>Math.ceil(ITEMS[i.id].heal*mult);
+ return candidates.filter(i=>hp(i)>0).sort((a,b)=>Math.min(missing,hp(b))-Math.min(missing,hp(a))||hp(a)-hp(b))[0];
+}
+function quickHeal20(){
+ if(raid.over||raid.repairing||raidPaused||raid.terminal||qteActive||csRunning||raid.stealthMode||R8.med)return;
+ if(V2L.open||V2L.search){V2L.search=null;v2lClose()}
+ const effects=getActiveBodyEffects(save), missing=raidMaxHp()-raid.hp;
+ const inst=chooseMed20(raid.bag,missing,effects,playerStats(save).healMult);
+ if(!inst)return r8Notice(missing<=0&&!effects.some(e=>/krwawienie/.test(e.effId))?"Pełne zdrowie":"Brak odpowiedniego środka w plecaku");
+ if(!is2DActive())return useInst(inst);
+ R8.med={inst,left:1.65};
+}
 function r8Notice(text){R8.note=text;R8.until=R8.t+3;log(text,"tip");}
 window.addEventListener('keydown',e=>{
- if(e.repeat||!['KeyC','KeyF','KeyZ','KeyH'].includes(e.code)||e.ctrlKey||e.metaKey||e.altKey||/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)||typeof raid==='undefined'||!is2DActive()||raidPaused||raid.terminal||qteActive)return;
- if(e.code==='KeyH')r10Help();
+ if(e.repeat||!['KeyC','KeyF','KeyZ','KeyH','KeyB'].includes(e.code)||e.ctrlKey||e.metaKey||e.altKey||/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)||typeof raid==='undefined'||(!is2DActive()&&e.code!=="KeyH")||csRunning||raidPaused||raid.terminal||qteActive)return;
+ if(e.code==='KeyB')R8.keys20=!R8.keys20;
+ if(e.code==='KeyH'){if(e.shiftKey&&is2DActive())r10Help();else quickHeal20()}
  if(e.code==='KeyC')R8.aim=true;
  if(e.code==='KeyZ')R8.med=null;
  if(e.code==='KeyF'){R8.lamp=!R8.lamp;r8Notice('Latarka '+(R8.lamp?'włączona':'wyłączona')+'  ·  F');gunSound(890,.055,.05,V2D.x,3600);}
@@ -365,6 +389,8 @@ function r8Bonus(store,cands){
 function r8Search(e,near){
  if(R8.med)R8.med=null;
  if(e.locked&&!countItem(raid.bag,'lockpick_set')){r8Notice('Sejf • potrzebujesz zestawu wytrychów');return;}
+ if(e.looted)return v2lOpen(near.key);
+ lootPanel19(e,true);
  const skill=Math.min(15,save.skills?.przeszukiwanie?.level||0);
  const step=(.51-skill*.019),delay=(e.locked?1.8:0)+step;
  V2L.search={key:near.key,o:near.o,node:raid.node,elapsed:0,delay,step,duration:delay+step*e.cont.items.length,seen:0};
@@ -374,8 +400,11 @@ function r8Reveal(s,dt){
  const e=v2lStore(s.node)?.[s.key];
  if(!e){V2L.search=null;return;}
  s.elapsed+=dt;
+ V2L.win.querySelector("progress").value=s.elapsed/s.duration;
  if(s.elapsed>=s.delay+s.seen*s.step&&s.seen<e.cont.items.length){
  const item=ITEMS[e.cont.items[s.seen++].id];
+ V2L.win.querySelector(".v2l-grid").children[s.seen-1]?.classList.remove("covered19");
+ V2L.win.querySelector(".v2l-hint").textContent=s.seen+"/"+e.cont.items.length+" · "+item.name;
  const rare=item?.value>=800;
  gunSound(rare?1760:320,rare?.36:.12,.065,V2D.x,rare?0:2800);
  }
@@ -398,17 +427,18 @@ function r8Floor(c){
  c.fillStyle='#19242c';for(const a of [-6,2])c.fillRect(x-17,y+a,10,4);
  }
  if(!e.cont.items.length)continue;
- const medical=/medycz|łóżko|operacyj|kropl|szpital|klinika|aptek/i.test(o.type+MAP.nodes[raid.node].name)||e.cont.items.some(i=>ITEMS[i.id]?.heal);
- const military=/broń|amunicji|zbroj|wojsk|koszar/i.test(o.type+MAP.nodes[raid.node].name)||e.cont.items.some(i=>['weapon','ammo','armor'].includes(ITEMS[i.id]?.type));
- e.badge=medical?'+':military?'»':'X';
- if(!o.corpse&&!o.drop){
- c.strokeStyle=e.locked?'#ff8b38':e.hidden?'#ef6262':'#ffd765aa';
- c.lineWidth=1.3;c.strokeRect(o.x+1,o.y+1,o.w-2,o.h-2);
+ const items=e.cont.items;
+ const goal=items.some(i=>ITEMS[i.id]?.quest);
+ const medical=items.some(i=>{const it=ITEMS[i.id];return it?.heal||it?.cures||it?.buff==='bleedStop'});
+ const arms=items.some(i=>['weapon','ammo','armor','helmet'].includes(ITEMS[i.id]?.type));
+ const gold=e.locked||e.hidden||o.drop||items.some(i=>ITEMS[i.id]?.rarity==='rare'||ITEMS[i.id]?.value>=800);
+ let color=gold?'#ffd35b':medical?'#58ef9c':arms?'#ff6469':'#eff8ff';
+ if(goal){
+  color=c.createLinearGradient(o.x,o.y,o.x+o.w,o.y+o.h);
+  color.addColorStop(0,'#ff70ce');color.addColorStop(.45,'#ff70ce');color.addColorStop(.55,'#56bbff');color.addColorStop(1,'#56bbff');
  }
- if(!o.drop){
- c.fillStyle='#061322';c.fillRect(x-10,y-9,20,18);c.textAlign='center';c.font='bold 13px monospace';
- c.fillStyle=e.locked?'#ffb04a':medical?'#49edbd':'#ffe19b';c.fillText(e.locked?'SEJF':medical?'+':military?'»':'X',x,y+5);
- }
+ c.strokeStyle=color;c.lineWidth=goal?2.8:1.75;
+ c.strokeRect(o.x-1,o.y-1,o.w+2,o.h+2);
  }
  const g=raid.ground?.[raid.node];
  if(g?.items)g.items.slice(0,8).forEach((item,i)=>{
@@ -437,19 +467,9 @@ function r8Hud(c,W,H){
  if(R8.until>R8.t)band(R8.note,36);
  if(R8.med){
  const k=1-R8.med.left/1.65;
- band('✚  Leczenie   ·   Z — przerwij',H-88,k);
+ band(ITEMS[R8.med.inst.id].name+' · Z anuluje',H-94,k);
  c.save();c.translate(V2D.x-V2D.camX,V2D.y-V2D.camY-25);c.rotate(Math.sin(12*k)*.24);
  c.fillStyle='#e2e8f0';c.fillRect(-10,-5,20,10);c.fillStyle='#dc2626';c.fillRect(-1,-4,2,8);c.fillRect(-4,-1,8,2);c.restore();
- }
- const s=V2L.search;
- if(s){
- const e=v2lStore(s.node)?.[s.key];
- if(e){
- const rows=e.cont.items.map((i,j)=>j<s.seen?ITEMS[i.id]?.name:'?');
- const start=Math.max(0,s.seen-3);
- rows.slice(start,start+4).forEach((name,j)=>band(name,H-168+j*29));
- if(e.locked)band('SEJF  ·  Wytrychy',H-198,s.elapsed/s.duration);
- }
  }
  c.restore();
 }

@@ -3496,3 +3496,11 @@ body.mode-2d:not(.peek-right-off) #game-container.raid-wide .raid-right {
   .mode-2d #stage2d .qj-panel.open { inset: auto 2% 46px auto; }
   #game-container.raid-wide .raid-right > * { flex: 0 0 auto; }
 }
+.v2l-win{left:auto;right:2vw;transform:translateY(-50%);border-color:#477678;background:#081621f7;padding:14px;min-width:min(310px,94vw);max-width:95vw}
+.v2l-win header,.v2l-win footer{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.v2l-win .v2l-title{margin:0;font-size:16px}
+.v2l-win progress{width:100%;height:6px;accent-color:#70e1c4;margin:8px 0}
+.v2l-win footer{margin-top:10px}
+.v2l-win .v2l-hint{font-size:14px;color:#c2d8de;overflow-wrap:anywhere}
+.v2l-win.scanning19 .v2l-grid{pointer-events:none}
+.v2l-win .v2l-grid .covered19{visibility:hidden}

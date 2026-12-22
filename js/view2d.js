@@ -1560,12 +1560,6 @@ function v2dDraw() {
   setScreen();
 
   const cx = W / 2;
-  // Nazwa aktualnego pomieszczenia u dołu pokoju (bez etykiet drzwi)
-  c.font = "600 13px 'Share Tech Mono', monospace";
-  c.fillStyle = "#e0f2fe";
-  c.textAlign = "center";
-  c.textBaseline = "alphabetic";
-  c.fillText(node.name || raid.node, cx, H - WL - 12);
   setWorld();
   // Pył z kroków (pod postacią)
   (V2D.dust || []).forEach((d) => {
@@ -1648,7 +1642,7 @@ function v2dDraw() {
 
 // Prędkość gracza w 2D: +15% w dużych pokojach, -15% za każdą złamaną nogę, -3% za każdy siniak (sumują się)
 function v2dSpeedMult() {
-  let m = 1;
+  let m = 1+.006*(save.skills?.wytrzymalosc?.level||0);
   const node = MAP.nodes[raid.node];
   if (node && node.big) m *= 1.15;
   const b = save.body || {};

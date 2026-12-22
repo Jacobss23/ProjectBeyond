@@ -405,6 +405,7 @@ function meleeContact(f){
   f.hit.add(en);
   const md=f.spec.jabDmg?v2dMeleeMod(f.spec.jabDmg):v2cRollDmg(f.w,f.spec,false);
   const protectedHit=en.invuln||en.shield>0;
+  if(!raid.testMode&&!en.phantom)grantSkillXp(save,"sila",8);
   v2cApplyHit(en,md,V2C.lastCrit);
   if(protectedHit)continue;
   if(v2cIsRanged(en)){en.meleeSlowT=1.5;en.lockOn=null;en.shotsLeft=0;en.cool=Math.max(en.cool||0,.48)}
@@ -631,6 +632,7 @@ function v2cBulletStep(b,dt,W,H,WL) {
       }
       if(first){
         b.x=x0+entry*dx;b.y=y0+entry*dy;
+        if(!raid.testMode&&!first.phantom)grantSkillXp(save,"bronPalna",3);
         v2cApplyHit(first,b.dmg,b.crit);
         return false;
       }
@@ -2450,12 +2452,38 @@ window.addEventListener("contextmenu", (e) => {
 // Podpowiedź sterowania w prawym dolnym rogu (mała, szara)
 function v2cControlHint(c, W, H) {
   if (typeof raid === "undefined" || !raid || raid.over || getViewMode() !== "2d") return;
-  const ranged = save && save.equipped && save.equipped.ranged;
   c.save();
-  c.font = "9px sans-serif"; c.textAlign = "right"; c.fillStyle = "rgba(148,163,184,0.5)";
-  c.fillText(ranged ? "LPM/Spacja Strz." : "LPM Atk.", W - 8, H - 18);
-  c.fillText("PPM Atk.", W - 8, H - 8);
+  c.font="600 12px sans-serif";c.textAlign="right";
+  c.fillStyle="#09121cd4";c.fillRect(W-115,H-29,109,23);
+  c.fillStyle="#b4cbd7";c.fillText("B · Sterowanie",W-14,H-13);
+  if(R8.keys20){
+    const rows=[
+      ["WASD    Ruch     ·     E    Drzwi"],
+      ["LPM    Atak     ·     PPM    Wręcz"],
+      ["C    Celowanie     ·     F    Latarka"],
+      ["X    Przeszukaj / zamknij"],
+      ["Shift+R    Zabierz wszystko"],
+      ["H    Leczenie     ·     Z    Przerwij"],
+      ["Shift+H    Pomóż rannemu"],
+      ["J    Dziennik     ·     T    Terminal"],
+      ["G    Dźwignia     ·     M    Wydobycie"],
+      ["Zwykłe","#eff8ff"],["Leczenie","#58ef9c"],["Broń, amunicja, ochrona","#ff6469"],["Sejf, skrytka, zrzut lub rzadki łup","#ffd35b"],["Cel fabularny","#ff70ce"]
+    ];
+    const step=Math.min(21,(H-55)/rows.length),width=Math.min(W-16,280);
+    c.translate((W-width)/2,(H-rows.length*step)/2);
+    c.fillStyle="#05101af2";c.fillRect(0,-5,width,rows.length*step+12);
+    c.textAlign="left";c.font="600 "+Math.min(13,step*.82)+"px sans-serif";
+    rows.forEach(([text,col],i)=>{
+      const y=(i+.8)*step;
+      if(col){
+        c.strokeStyle=col;c.lineWidth=2;c.strokeRect(14,y-9,11,9);
+        if(i===rows.length-1){c.strokeStyle="#56bbff";c.strokeRect(20,y-9,6,9)}
+      }
+      c.fillStyle="#deedf1";c.fillText(text,col?36:14,y,width-42);
+    });
+  }
   c.restore();
+
 }
 
 // Orbit: 2 pociski krążą wokół gracza przez 3 s; wróg dotknięty dostaje obrażenia i odrzut

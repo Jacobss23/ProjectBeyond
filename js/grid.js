@@ -209,7 +209,7 @@ function mountGrid(el, cont, opts = {}) {
   const view = { el, cont, opts };
   gridViews.set(el, view);
   el.classList.add("grid");
-  renderGrid(view);
+  if (!view.el.closest?.("#hub-inv:not(.active), #hub-trader:not(.active)")) renderGrid(view);
   return view;
 }
 
@@ -326,6 +326,7 @@ function renderGrid(view) {
 function refreshGrids() {
   gridViews.forEach((view) => {
     if (view.el && view.el.isConnected) {
+      if (view.el.closest?.("#hub-inv:not(.active), #hub-trader:not(.active), #hub-trader.workshop17")) return;
       renderGrid(view);
     }
   });

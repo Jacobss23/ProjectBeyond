@@ -1871,20 +1871,34 @@ const CONTRACT_SUPPLY={
   armor_damaged:["titan_dome","concourse",1],
   wrench:["titan_dome","vent_tunnel",1]
 };
-function contractNeedsRaid(q,r){return q.isMain || q.tier!==0 || !!ITEMS[r.id]?.quest;}
+// Zaopatrzenie tylko dla aktywnych zleceń. Wskazówka jest opcjonalna.
+for(const [map,node,ids] of [
+ ["titan_dome","hospital","morphine medkit bandage hemostatic adrenal_patch shield_gel stim_adrenal decontam_kit"],
+ ["titan_dome","quarantine_lab","infected_tissue pathogen_clot nanite_serum"],
+ ["titan_dome","concourse","cloth scrap ration water titan_ration pistol ammo9 ammo12 combat_knife crowbar"],
+ ["titan_dome","vent_tunnel","titan_filter wires circuit data_chip fuel_cell titan_fusion_core"],
+ ["vega","lab","neural_chip quantum_core platinum_wire"],
+ ["tau_e_colony","wpn","ammo556 ammo762 ammo_magnum helmet_tactical armor_vest gas_mask axe_fire rifle_assault shotgun vest_kevlar"],
+ ["titan_mines","maint_depot","mining_glove ore_titanium meteor_iron helium3 xenonite_crystal"],
+ ["titan_archive","stacks","relic_old_earth titan_diamond pocket_watch ancient_tablet holo_portrait artifact_orb golden_chalice sapphire_tesla gold_ingot"]
+])for(const id of ids.split(" "))CONTRACT_SUPPLY[id]=[map,node,1];
+function contractNeedsRaid(q,r){
+ return !!ITEMS[r.id]?.quest || q.id==="jana19" || (q.id==="q1_titan_filter"&&r.id==="wires");
+}
 function contractSupply(s,map,node){
  const rows=[];
  for(const [id,[m,n,qty]] of Object.entries(CONTRACT_SUPPLY)){
    if(m!==map||n!==node)continue;
-   let need=0;
+   let need=0, batch=qty;
    for(const q of QUESTS){
      if(s.quests?.[q.id]!=="active")continue;
      const r=q.req.find(i=>i.id===id);if(!r)continue;
      const have=[s.stash,s.loadout,s.pocket].reduce((a,c)=>a+(c?countItem(c,id):0),0);
      const credit=contractNeedsRaid(q,r)?Math.min(have,s.questCarry?.[q.id]?.[id]||0):have;
      need=Math.max(need,r.qty-credit);
+     if(credit<r.qty)batch=Math.max(batch,Math.ceil(r.qty/4));
    }
-   if(need>0)rows.push({id,qty:Math.min(need,qty)});
+   if(need>0)rows.push({id,qty:Math.min(need,batch)});
  }
  return rows;
 }
@@ -1898,3 +1912,11 @@ function applyFilterChoice(s){
  QUESTS[i]={...q,req:[...q.req,{id:"wires",qty:2}],reward:{...q.reward,credits:q.reward.credits+200},
  desc:q.desc+" Dodatkowa umowa z Borysem obejmuje też dwie sztuki przewodów z rajdu."};
 }
+
+// Dodatkowy rozdział dla graczy po ostatniej misji Jany.
+if(!QUESTS.some(q=>q.id==="jana19"))QUESTS.push({
+ id:"jana19",traderId:"trader1",isMain:true,ext:1,title:"Druga zmiana",
+ mapPref:"titan_dome",mustExtract:"titan_dome",req:[{id:"water",qty:1}],
+ desc:"Wynieś wodę z rajdu i ewakuuj się z Kopuły Tytana. Jana sprawdzi, czy druga zmiana dostaje wodę z tego samego obiegu.",
+ reward:{credits:460,xp:85,rep:25,item:"medkit",itemQty:1}
+});

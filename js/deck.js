@@ -221,11 +221,8 @@ function deckBroadcast(i,text){
     o.connect(v);v.connect(out);o.start(t);o.stop(t+.22);
   }
  }
- if(i!==2&&window.speechSynthesis&&window.SpeechSynthesisUtterance){
-   const u=new SpeechSynthesisUtterance(text);u.lang='pl-PL';u.rate=.95;u.volume=.72;window.speechSynthesis.speak(u);
- }
 }
-function deckSilence(){if(deckAudio){deckAudio.close();deckAudio=null;}window.speechSynthesis?.cancel()}
+function deckSilence(){if(deckAudio){deckAudio.close();deckAudio=null;}}
 function deckOpen(tab='Pokład',i=-1){
  const d=deckState(),box=$('deck11');openModule=null;deckSync();
  const node=(tag,parent,text,cls)=>{const a=document.createElement(tag);if(text!=null)a.textContent=text;if(cls)a.className=cls;parent.appendChild(a);return a};
@@ -340,7 +337,7 @@ function deckOpen(tab='Pokład',i=-1){
    const aftermath={trader1:'Ambulatorium otwarto ponownie. Serum trafiło do załogi spod lodu.',trader2:'Karras oddał pierwszą serię części. Chorzy z transportu czekają na zastępczą chłodnię.',trader3:'W kwaterach wróciło światło. Ostatniej transmisji nie udało się przechwycić.',trader5:'Val odebrał głos z pustej śluzy. W kwaterach nadal nie ma prądu.',trader4:'Cywilny konwój dotarł bez strat. Zewnętrzny patrol zawieszono.',trader6:'Posterunek utrzymany. Cywile nadal czekają w hangarze.'};
    const feeds=[[news[save.raids%3],...Object.values(d.choices).map(id=>aftermath[id])].join(' '),deckMarket().length?'Przemytnicy otworzyli kanał handlowy. Sprawdź rynek.':'Pasmo handlowe milczy. Czekamy na kolejny przelot.', '•••   /   07  05  14  05  23  01   /   A = 01'];
    feeds.forEach((text,j)=>button(a,['88.4 • Wieści','104.2 • Handel','7.0 • Szept'][j],()=>{line.textContent=text;deckBroadcast(j,text)}));
-   button(a,'Wycisz',deckSilence);const line=desc(a,'Wybierz częstotliwość. Lektor korzysta z głosu systemowego.');
+   button(a,'Wycisz',deckSilence);const line=desc(a,'Wybierz częstotliwość. Treść transmisji pojawi się poniżej.');
    const input=node('input',a);input.placeholder='Odszyfruj hasło';button(a,'Nadaj',()=>{line.textContent=input.value.trim().toUpperCase()==='GENEWA'?'Odebrano. Trzeci pojemnik nie był pusty. Sprawdź kronikę ekspansji.':'Brak potwierdzenia.'});
  }else if(tab==='Śledztwo'){
    const docs=(save.documents||[]).filter(id=>DOCUMENTS[id]),a=section('Stół analityczny');

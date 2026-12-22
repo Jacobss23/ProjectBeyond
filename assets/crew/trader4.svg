@@ -28,17 +28,17 @@
 <path d="M0 173L74 0H49L0 117M240 36L159 228H240" fill="#142b36" opacity=".65"/>
 <path d="M0 185L78 0M236 0L150 207" stroke="#a3d8ca" opacity=".45"/>
 <path d="M123 18C87 -2 39 34 39 109S30 184 9 196Q33 207 55 193L43 211L184 191Q209 200 228 192Q204 192 205 114C206 61 184 6 123 18" fill="#5c4337"/>
-<path fill="url(#skin)" d="M85 148L83 193L56 211L115 277L178 213L157 188L156 144Z"/>
-<path fill="#71382e" opacity=".25" d="M84 153L156 152L157 180Q126 210 88 199L84 196"/>
+<path fill="url(#skin)" d="M91 148L88 191L56 211L115 277L178 213L151 186L150 144Z"/>
+<path fill="#71382e" opacity=".25" d="M91 153L150 152L151 180Q126 210 88 199L84 196"/>
 <path fill="url(#coat)" d="M-4 280L4 239Q6 217 50 207L77 181Q91 220 119 246L162 180L205 205Q237 216 244 280"/>
 <path fill="#142e2b" d="M61 191L83 242L72 248L101 280H124L146 280L191 236L174 231L202 194L164 175L119 246L77 180Z"/>
 <path fill="url(#coat)" d="M119 246L163 175L192 187L162 236L176 240L130 280H112ZM112 258L71 168L47 197L79 241L69 246L104 280H110Z"/>
 <path d="M114 280L121 246L163 172M71 176L110 258" stroke="#afa88b" stroke-width="2" stroke-dasharray="1 1.5" fill="none"/>
-<g transform="rotate(-6 120 108)">
-<path d="M60 86C59 37 94 23 126 26C165 29 185 50 180 106C178 131 177 157 160 174C149 185 137 192 119 192C102 192 87 182 77 169C63 151 60 113 60 86" fill="url(#skin)"/>
+<g transform="rotate(-5 120 108) translate(12 -2) scale(.9 1.01)">
+<path d="M60 86C59 37 94 23 126 26C165 29 185 50 180 106C177 129 171 151 157 169C145 183 133 192 119 192C104 192 91 181 80 165C68 146 60 113 60 86" fill="url(#skin)"/>
 <ellipse cx="85" cy="126" rx="25" ry="22" fill="url(#red)"/><ellipse cx="154" cy="124" rx="25" ry="23" fill="url(#red)"/>
-<use xlink:href="#eye" transform="translate(90 100) rotate(3) scale(1 .92)"/>
-<use xlink:href="#eye" transform="translate(149 100) scale(-1 .92) rotate(2)"/>
+<use xlink:href="#eye" transform="translate(90 102) rotate(3) scale(1 .92)"/>
+<use xlink:href="#eye" transform="translate(149 102) scale(-1 .92) rotate(2)"/>
 <ellipse cx="126" cy="114" rx="8" ry="23" fill="url(#shade)" opacity=".47"/>
 <ellipse cx="119" cy="134" rx="18" ry="7" fill="url(#shade)"/>
 <ellipse cx="118" cy="128" rx="17" ry="12" fill="url(#red)"/>
@@ -46,8 +46,8 @@
 <path d="M106 127Q104 135 114 135Q106 133 106 127M131 125Q136 133 124 135Q134 135 131 125" fill="#ad6b58"/>
 <path d="M109 133q2 -3 6 .5q-4 -1 -6 -.5m13 0q3 -4 7 -1q-4 0 -7 1" fill="#6c3832"/>
 <ellipse cx="119" cy="166" rx="17" ry="5" fill="url(#shade)" opacity=".46"/>
-<path d="M97 155C108 152 111 146 118 150C125 146 130 153 141 153C132 168 107 168 97 155" fill="url(#lip)"/>
-<path d="M97 155Q105 153 118 154Q131 154 141 153Q131 156 118 155Q106 154 97 155" fill="#682c32"/>
+<path d="M97 155C108 152 111 147 118 150C125 146 130 153 141 154C132 168 107 168 97 155" fill="url(#lip)"/>
+<path d="M97 155Q105 153 118 154Q131 154 141 154Q131 156 118 155Q106 154 97 155" fill="#682c32"/>
 <path d="M111 160q6 2 12 0" stroke="#f59b93" fill="none"/>
 <path d="M79 118h.2m8 6h.1m11 -4h.3m26 -28h.1m-2 26h.3m17 6h.2m3 1h.1m16 -2h.1m-2 38h.2m-7 0h.1" stroke="#965848" stroke-linecap="round" stroke-width="1.25" opacity=".65"/>
 <path fill="url(#hair)" d="M130 36C94 32 77 75 65 96C52 125 82 188 59 220Q63 210 60 196Q48 207 21 199C59 193 30 117 45 67C58 22 107 -3 132 18C160 3 196 40 195 92C193 153 202 186 222 190Q202 196 184 175Q186 203 161 221C178 194 160 184 174 137C190 83 165 44 130 36"/>

@@ -5,6 +5,18 @@ const $ = (id) => document.getElementById(id);
 let isAnimating = false;
 
 function showScreen(screenId) {
+  if (/^(hub-|cc-step-|main-menu$|saves-screen$|info-screen$|settings-screen$)/.test(screenId)) {
+    const next = $(screenId);
+    if (!next) return;
+    const prev = document.querySelector(".screen.active");
+    if (prev === next) return;
+    prev?.classList.remove("active", "fade-out");
+    next.classList.add("active");
+    next.style.animation = "none";
+    if (typeof next.animate === "function" && !window.matchMedia("(prefers-reduced-motion: reduce)").matches)
+      next.animate([{opacity:.78},{opacity:1}], {duration:115,easing:"ease-out"});
+    return;
+  }
   if (isAnimating) return;
   isAnimating = true;
 

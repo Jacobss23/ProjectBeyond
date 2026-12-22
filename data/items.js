@@ -55,7 +55,7 @@ const ITEMS = {
   medkit: { name: "Apteczka", type: "consumable", size: [2, 1], value: 120, heal: 45, cures: ["krwawienie", "zlamanie"], tone: "heal", use: "Uniwersalna pomoc: leczy, zatrzymuje krwawienie i usztywnia złamania." },
   morphine: { name: "Strzykawka morfiny", type: "consumable", size: [1, 1], value: 85, cures: ["strach"], buff: "znieczulenie", buffDuration: 6, tone: "pain", use: "Znosi strach i tłumi ból: -30% obrażeń przez 6 tur." },
   stim_adrenal: { name: "Stymulator bojowy Adrenal-X", type: "consumable", size: [1, 1], value: 160, cures: ["strach"], buff: "adrenalina", buffDuration: 8, rarity: "rare", tone: "combat", use: "Bojowy zastrzyk: +25% obrażeń przez 8 tur i zdjęcie strachu." },
-  stim_bleedstop: { name: "Stymulant BleedStop", type: "consumable", size: [1, 1], value: 450, buff: "bleedStop", buffDuration: 15, rarity: "rare", tone: "bleedstop", use: "Zatrzymuje wszelkie krwawienie przez 15 tur." },
+  stim_bleedstop: { name: "Stymulant BleedStop", type: "consumable", size: [1, 1], value: 450, cures: ["krwawienie","mocne_krwawienie"], buff: "bleedStop", buffDuration: 15, rarity: "rare", tone: "bleedstop", use: "Zatrzymuje wszelkie krwawienie przez 15 tur." },
   saturn_cola: { name: "SaturnCola", type: "consumable", size: [1, 2], value: 110, buff: "saturnCola", buffDuration: 12, tone: "cola", use: "Napój bojowy: +10% celności i +15% szansy na cios krytyczny przez 12 tur." },
   decontam_kit: { name: "Pakiet dekontaminacyjny", type: "consumable", size: [1, 2], value: 130, cures: ["podraznienie", "szept"], tone: "virus", use: "Usuwa wirusa Szept z ciała oraz podrażnienia." },
   // Amunicja
