@@ -1,0 +1,277 @@
+<!doctype html>
+<html lang="pl">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Project Whisper - Schron</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Chakra+Petch:ital,wght@0,400;0,600;0,700;1,400&family=Karla:ital,wght@0,300..800;1,300..800&family=Orbitron:wght@500;700;900&family=Share+Tech+Mono&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="css/style.css" />
+  <link rel="stylesheet" href="css/deck.css"></head>
+
+  <body>
+    <div id="transition-overlay"></div>
+
+    <div id="game-container" class="wide xl">
+      <!-- === BANER WDROŻENIOWY / TUTORIAL SCHRONU === -->
+      <div id="hideout-tutorial-banner" class="hideout-tutorial-box" style="display:none;"></div>
+
+      <!-- === EKRAN: SCHRON GŁÓWNY === -->
+      <div id="hub-main" class="screen active">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+          <div style="display:flex; align-items:center; gap:8px;">
+            <span class="term-pulse-dot"></span>
+            <h2 id="hub-title" style="margin:0;">Schron Pokładowy</h2>
+          </div>
+          <span class="term-badge">BAZA OPERACYJNA // BEZPIECZNA</span>
+        </div>
+
+        <div class="hub-top hub-top-row">
+          <div class="art portrait">[Portret postaci]</div>
+          <div id="hub-status" class="panel"></div>
+          <div id="anatomy-panel" class="panel" style="padding:8px 10px;"></div>
+        </div>
+
+        <div class="hub-grid">
+          <button id="btn-hub-raid" onclick="goToRaidScreen()" title="Wyprawa na mapę: wybierz lokację i wejdź do rajdu.">Wyrusz na Rajd</button>
+          <div class="hub-row-inv" style="display: flex; gap: 8px; align-items: stretch; min-width: 0;">
+            <button id="btn-hub-inv" onclick="goTo('hub-inv')" title="Ekwipunek, magazyn i plecak do rajdu." style="flex: 4 1 0; min-width: 0;">Ekwipunek & Magazyn</button>
+            <button id="btn-hub-docs" onclick="goTo('hub-docs')" style="flex: 1 1 0; min-width: 0; font-size: 0.8em; padding-left: 4px; padding-right: 4px;">Dokumentacja</button>
+          </div>
+          <button id="btn-hub-trader" onclick="goTo('hub-trader')" title="Kupuj i sprzedawaj u handlarzy.">Handlarze</button>
+          <div class="hub-row-quests" style="display: flex; gap: 8px; align-items: stretch; min-width: 0;">
+            <button id="btn-hub-quests" onclick="goTo('hub-quests')" title="Zlecenia od handlarzy i ich nagrody." style="flex: 4 1 0; min-width: 0;">Misje Handlarzy</button>
+            <button id="btn-hub-log" onclick="goTo('hub-log')" title="Historia ostatnich rajdów." style="flex: 1 1 0; min-width: 0; font-size: 0.8em; padding-left: 4px; padding-right: 4px;">Dziennik ekspedycji</button>
+          </div>
+          <button id="deckBtn" onclick="deckOpen()" aria-haspopup="dialog">Terminal i moduły</button>
+          <button id="btn-hub-skills" onclick="goTo('hub-skills')" title="Poziomy umiejętności i ich bonusy.">Umiejętności</button>
+          <button id="btn-hub-rest" onclick="rest()" title="Regeneracja zdrowia i sił przed rajdem.">Odpocznij</button>
+          <div class="hub-row-menu" style="display: flex; gap: 8px; align-items: stretch; min-width: 0;">
+            <button onclick="window.location.href = 'index.html'" class="back-btn" style="flex: 4 1 0; min-width: 0; margin: 0;">Menu Główne</button>
+            <button class="sm ghost" onclick="restartBaseTour()" title="Odtwórz przewodnik po schronie" style="flex: 1 1 0; min-width: 0; font-size: 0.8em; padding-left: 4px; padding-right: 4px; margin: 0;">Poradnik</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- === EKRAN: MISJE HANDLARZY (TIER 0 / 1) === -->
+      <div id="hub-quests" class="screen hidden">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; flex-wrap:wrap; gap:8px;">
+          <h2 style="margin:0;">Zlecenia i Misje Handlarzy</h2>
+          <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+            <div id="quest-tier-filter" class="btn-row" style="flex-wrap:wrap;">
+              <button id="qfilter-ready" class="sm ghost" onclick="filterQuestStatus('ready')" style="color:#4ade80;">Gotowe do oddania</button>
+              <button id="qfilter-active" class="sm" onclick="filterQuestStatus('active')">W trakcie</button>
+            </div>
+            <div id="qfilter-loc" class="gdrop"></div>
+            <span id="qchk-slot"></span>
+          </div>
+        </div>
+        <button class="sm ghost" onclick="openTraderTree('hub-quests')" style="margin-bottom:8px;">Drzewo handlarzy</button>
+        <p class="hint">Wypełniaj zlecenia dla handlarzy kolonii, aby zdobywać kredyty, rzadkie wyposażenie i cenne punkty doświadczenia.</p>
+        <div id="quests-list" style="display:flex; flex-direction:column; gap:10px; margin-top:12px;"></div>
+        <button onclick="goTo('hub-main')" class="back-btn">Wróć</button>
+      </div>
+
+      <!-- === EKRAN: DRZEWO HANDLARZY === -->
+      <div id="hub-trader-tree" class="screen hidden">
+        <div id="trader-tree-wrap" class="rmap-view"></div>
+      </div>
+
+      <!-- === EKRAN: WYBÓR RAJDU === -->
+      <div id="hub-raid" class="screen hidden">
+<button class="sm" onclick="deckOpen('Atlas')">Atlas i szybka nawigacja</button>
+        <h2>Wybierz Lokację Rajdu</h2>
+        <div class="raid-split">
+          <div id="raid-list"></div>
+          <aside id="hub-qj" class="hub-qj" aria-label="Dziennik zadań">
+            <div class="qj-frame">
+              <div class="qj-head"><span class="qj-dot"></span><span class="qj-title">DZIENNIK ZADAŃ</span></div>
+              <div class="qj-body" id="hub-qj-body"></div>
+              <div class="qj-foot">AKTYWNE ZADANIA · WSZYSTKIE MAPY</div>
+            </div>
+          </aside>
+        </div>
+        <button onclick="raidMapBack()" class="back-btn">Wróć</button>
+      </div>
+
+      <!-- === EKRAN: DZIENNIK EKSPEDYCJI === -->
+      <div id="hub-log" class="screen hidden">
+        <h2>Dziennik ekspedycji</h2>
+        <div class="panel scroll" id="log-list" style="max-height: 70vh; overflow-y: auto;"></div>
+        <div style="margin-top:8px;"><button class="sm ghost" onclick="goTo('hub-main')">Wróć do schronu</button></div>
+      </div>
+
+      <!-- === EKRAN: DOKUMENTACJA === -->
+      <div id="hub-docs" class="screen hidden">
+<button class="sm" onclick="deckOpen('Śledztwo')">Tablica śledcza</button>
+        <h2>Dokumentacja</h2>
+        <div class="panel" id="docs-guide" style="margin-bottom:10px; line-height:1.45;">
+          <h3 style="margin:0 0 6px 0;">Jak to działa (poradnik)</h3>
+          <p><b>Schron</b> to baza między rajdami. Działy: <b>Wyrusz na Rajd</b> (wybór mapy), <b>Ekwipunek & Magazyn</b> (przedmioty, plecak do rajdu, wyposażenie), <b>Handlarze</b> (kupno i sprzedaż), <b>Misje Handlarzy</b> (zlecenia i nagrody), <b>Moduły Bazy</b> (ulepszanie statku), <b>Umiejętności</b> (poziomy i bonusy), <b>Odpocznij</b> (regeneracja).</p>
+          <p><b>Ekwipunek:</b> przeciągaj przedmioty myszą; <b>R</b> obraca przedmiot; <b>dwuklik</b> przenosi do drugiego pola; <b>prawy klik</b> otwiera menu.</p>
+          <p><b>W rajdzie:</b> WASD porusza, mysz celuje, lewy przycisk strzela (w trybie Mysz), prawy wykonuje atak wręcz. Wyjście z rajdu (ewakuacja) zachowuje łup.</p>
+          <p><b>Wiki</b> (przycisk <b>W</b> w rogu): wrogowie, przedmioty, mapy, zadania. <b>Poradnik</b> (w hubie) odtwarza przewodnik po schronie.</p>
+        </div>
+        <div id="docs-list" class="panel"></div>
+        <div class="btn-row"><button onclick="goTo('hub-main')" class="back-btn">Wróć</button></div>
+      </div>
+
+      <!-- === EKRAN: EKWIPUNEK === -->
+      <div id="hub-inv" class="screen hidden">
+<button class="sm" onclick="deckOpen('Zestawy')">Zestawy i zakupy</button>
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <h2>Ekwipunek i Magazyn Schronu</h2>
+          <span style="font-size:0.8rem; color:#38bdf8;">[R: Obrót | 2xKlik: Przenieś | Prawy klik: Menu]</span>
+        </div>
+        <!-- Dedykowane Sloty Wyposażenia (Pancerz, Broń Palna 1/2, Broń Biała) -->
+        <div id="equipment-slots-panel" class="panel" style="margin-bottom:12px; text-align:left;">
+          <h3 style="margin-top:0; color:#38bdf8;">[AKTYWNE SLOTY WYPOSAŻENIA POSTACI]</h3>
+          <button class="sm" onclick="openAppearanceModal()" style="margin-bottom:8px;">Zmień wygląd</button>
+          <div id="eq-slots-container" style="display:grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap:10px;"></div>
+        </div>
+
+        <div class="inv-layout">
+          <div class="panel scroll">
+            <div class="panel-head"><h3>Magazyn Główny <small id="stash-info"></small></h3><button class="sm" onclick="sortStash()">Sortuj</button> <button class="sm primary-btn" onclick="quickGear()" title="Zakłada losowy sprzęt do pustych slotów i dokłada do zestawu 3 leki, rację i amunicję do wybranej broni">Szybkie wyposażenie</button></div>
+            <div id="stash-grid"></div>
+          </div>
+          <div class="inv-side">
+            <div class="panel">
+              <h3>Zestaw na Rajd (Plecak) <small id="load-info"></small></h3>
+              <div id="load-grid"></div>
+              <h4 style="margin:10px 0 4px;">Personalny Sejf</h4>
+              <div id="pocket-grid"></div>
+              <div class="btn-row" style="margin-top: 8px">
+                <button class="sm" onclick="repeatLoadout()">Powtórz ostatni</button>
+                <button class="sm ghost" onclick="clearLoadout()">Odłóż wszystko</button>
+              </div>
+            </div>
+            <div id="inv-info" class="panel item-info"></div>
+          </div>
+        </div>
+        <div id="container-panel" class="panel" style="display:none; margin-top:12px;">
+          <div class="panel-head"><h3 id="container-title"></h3><button class="sm ghost" onclick="closeContainer()">Zamknij</button></div>
+          <p id="container-accepts" style="font-size:0.8rem; color:#94a3b8; margin:4px 0 8px;"></p>
+          <div id="container-grid"></div>
+        </div>
+        <button onclick="goTo('hub-main')" class="back-btn">Wróć</button>
+      </div>
+
+      <!-- === EKRAN: HANDLARZE (SKLEP + ZLECENIA W HANDLU) === -->
+      <div id="hub-trader" class="screen hidden">
+<button class="sm" onclick="deckOpen('Poczta')">Poczta i decyzje</button>
+        <h2>Handlarze Kolonialni</h2>
+        <div id="trader-tabs" class="btn-row" style="margin-bottom:8px; flex-wrap:wrap;"></div>
+        <div id="trader-desc" class="hint" style="margin-bottom:6px;"></div>
+        <button class="sm ghost" onclick="openTraderTree('hub-trader')" style="margin-bottom:8px;">Drzewo handlarzy</button>
+        <div id="trader-credits" style="font-weight:bold; color:#38bdf8; margin-bottom:10px;"></div>
+        <div class="inv-layout">
+          <div class="panel scroll">
+            <h3>Oferta Sklepu (Kup) <small style="color:#94a3b8;">[Siatka przedmiotów]</small></h3>
+            <div id="trader-grid"></div>
+            <div id="sell-info" class="item-info" style="margin-top:10px;"></div>
+          </div>
+          <div class="panel scroll">
+            <h3>Sprzedaj (z magazynu)</h3>
+            <div id="sell-grid"></div>
+          </div>
+        </div>
+
+
+        <button onclick="goTo('hub-main')" class="back-btn" style="margin-top:12px;">Wróć</button>
+      </div>
+
+      <!-- === EKRAN: UMIEJĘTNOŚCI (0-15/18) === -->
+      <div id="hub-skills" class="screen hidden">
+        <h2>Umiejętności Ocalałego</h2>
+        <p class="hint">Umiejętności rozwijają się samoczynnie podczas walki, przeszukiwania, napraw i leczenia.</p>
+        <div id="skills-list" class="hub-grid" style="grid-template-columns: 1fr 1fr; gap: 10px;"></div>
+        <button onclick="goTo('hub-main')" class="back-btn">Wróć</button>
+      </div>
+
+      <!-- === MODAL USUNIĘCIA PROFILU === -->
+      <div id="delete-modal" class="screen hidden" style="position:fixed; inset:0; background:rgba(0,0,0,0.85); display:none; align-items:center; justify-content:center; z-index:9999;">
+        <div class="panel" style="max-width:440px; text-align:center; border:2px solid #ef4444; box-shadow:0 0 25px rgba(239,68,68,0.5);">
+          <h3 style="color:#ef4444; margin-top:0;">[USUNIĘCIE PROFILU POSTACI]</h3>
+          <p style="color:#cbd5e1; margin:14px 0; font-size:0.95rem; line-height:1.5;">
+            Czy na pewno chcesz usunąć profil tej postaci? Cały postęp, zdobyty poziom, wyposażenie oraz magazyn zostaną bezpowrotnie skasowane.
+          </p>
+          <div class="btn-row" style="justify-content:center; gap:12px; margin-top:16px;">
+            <button onclick="confirmDeleteCurrentProfile()" style="background:#ef4444; color:#fff; font-weight:bold; padding:8px 16px;">TAK, USUŃ PROFIL</button>
+            <button onclick="hideDeleteModal()" class="ghost" style="padding:8px 16px;">Anuluj</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- === MODAL USUNIĘCIA PRZEDMIOTU Z MAGAZYNU === -->
+      <div id="item-delete-modal" class="screen hidden" style="position:fixed; inset:0; background:rgba(0,0,0,0.85); display:none; align-items:center; justify-content:center; z-index:9999; padding:16px;">
+        <div class="panel" style="max-width:440px; width:100%; text-align:center; border:2px solid #ef4444; box-shadow:0 0 25px rgba(239,68,68,0.5);">
+          <h3 style="color:#ef4444; margin-top:0; font-family:'Orbitron', sans-serif;">[POTWIERDZENIE USUNIĘCIA]</h3>
+          <p id="item-delete-modal-text" style="color:#cbd5e1; margin:14px 0; font-size:0.95rem; line-height:1.5;">
+            Czy na pewno chcesz bezpowrotnie usunąć ten przedmiot?
+          </p>
+          <div class="btn-row" style="justify-content:center; gap:12px; margin-top:16px;">
+            <button id="btn-confirm-delete-item" style="background:#ef4444; color:#fff; font-weight:bold; padding:8px 18px; border:1px solid #f87171; cursor:pointer;">USUŃ PRZEDMIOT</button>
+            <button onclick="hideItemDeleteModal()" class="ghost" style="padding:8px 18px;">Anuluj</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- === MODAL CECH I PERKÓW POSTACI === -->
+      <div id="traits-modal" class="screen hidden" style="position:fixed; inset:0; background:rgba(0,0,0,0.85); display:none; align-items:center; justify-content:center; z-index:9999; padding:16px;">
+        <div class="panel" style="max-width:540px; width:100%; max-height:85vh; display:flex; flex-direction:column; border:2px solid #38bdf8; box-shadow:0 0 25px rgba(56,189,248,0.35); text-align:left;">
+          <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid rgba(56,189,248,0.3); padding-bottom:8px; margin-bottom:12px;">
+            <h3 style="color:#38bdf8; margin:0; font-family:'Orbitron', sans-serif;">[CECHY I MODYFIKATORY GENOMU]</h3>
+            <button onclick="hideTraitsModal()" class="sm ghost" style="padding:2px 8px; font-weight:bold; color:#cbd5e1;">✕</button>
+          </div>
+          <div id="traits-modal-list" style="overflow-y:auto; flex:1; display:flex; flex-direction:column; gap:10px; padding-right:4px;">
+            <!-- Lista cech generowana w JS -->
+          </div>
+          <div style="margin-top:14px; text-align:right; border-top:1px solid rgba(56,189,248,0.2); padding-top:10px;">
+            <button onclick="hideTraitsModal()" class="primary-btn" style="min-width:100px;">Zamknij</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- === ŻYWY TERMINAL SCHRONU (Zawsze widoczny na dole) === -->
+      <div class="term-status-header" style="margin-top: 14px;">
+        <span class="term-badge">TERMINAL POKŁADOWY // TELEMETRIA</span>
+        <span class="term-prompt">&gt; NASŁUCH AKTYWNY</span><span class="term-cursor">_</span>
+      </div>
+      <div id="log" class="log small"></div>
+      <div class="term-input-row" style="display:flex; align-items:center; gap:6px; margin-top:6px;">
+        <span class="term-prompt">&gt;</span>
+        <input id="term-input" type="text" autocomplete="off" spellcheck="false" placeholder="wpisz komendę i zatwierdź Enterem" style="flex:1; background:transparent; border:none; border-bottom:1px solid #334155; color:inherit; font-family:monospace; padding:4px 2px; outline:none;" />
+      </div>
+    </div>
+
+    <!-- Skrypty bazy i silnika -->
+    <script src="data/lore.js"></script>
+    <script src="data/skills.js"></script>
+    <script src="data/body.js"></script>
+    <script src="data/items.js"></script>
+    <script src="data/ship.js"></script>
+    <script src="data/traders.js"></script>
+    <script src="data/enemies.js"></script>
+    <script src="data/maps.js"></script>
+    <script src="data/perks.js"></script>
+    <script src="js/wiki.js"></script>
+    <script src="js/icons.js"></script>
+    <script src="js/appearance.js"></script>
+    <script src="js/cutscene.js"></script>
+    <script src="js/grid.js"></script>
+    <script src="js/save.js"></script>
+    <script src="js/ui.js"></script>
+    <script src="js/dialogue.js"></script>
+    <script src="data/dialogues_main.js"></script>
+    <script src="js/daynight.js"></script>
+    <dialog id="deck11" aria-label="Terminal i moduły schronu"></dialog><script src="js/deck.js"></script><script src="js/hideout.js"></script>
+  <script src="js/navback.js"></script>
+  <script src="js/cachebtn.js"></script>
+  <div id="build-version" aria-hidden="true">v.1.106.12</div>
+</body>
+</html>
