@@ -1,3 +1,20 @@
+## v.1.106.22 – stanowiska misji
+
+- 43 ze 172 domyślnych zleceń mają stanowiska. Odczyt bloków 10, przewody 11 (łączenie lub odcinanie), zamki 10, sekwencje 7, kalibracja 5. Z pięciu pobocznych dostaw usunięto minigrę, zachowując pozostałe wymagania i nagrody. Własne nadpisania z panelu admina mogą zmienić te proporcje.
+- js/stations22.js. W 2D panel jest w podłodze właściwego pokoju. Znacznik kierunku, T lub akcja przy panelu, dystans do 65 jednostek i wolna linia do urządzenia. Przygotowanie 950 ms lub 150 ms przy ograniczeniu ruchu. Kolejne zadanie w tym samym pokoju korzysta z tego samego stanowiska. W widoku uproszczonym T uruchamia te same zadania bez chodzenia i animacji. Bramki map nadal korzystają z odrębnej nakładki.
+- Esc rozłącza bez kary. Ekran wyniku pokazuje informację fabularną. Po sukcesie pozostaje raid.flags, a po udanej ewakuacji save.taskDone. Dotychczasowe identyfikatory i zaliczenia bez zmian. Ujednolicono część wskazówek z pokojami, w tym Stację Kolejki i Kwatery Dowódców.
+- Testy Node z symulowanym DOM i Canvas. Sprawdzono lokalizacje i logikę 43 minigier, przerwanie, przeszkodę, zapis po ewakuacji i regresje. Do oceny w przeglądarce pozostają animacja, czytelność i tempo zamka.
+
+## v.1.106.21 – warsztat, Mars i bossowie
+
+- Schron → Ulepszanie broni. Wybór egzemplarza, profil SVG, ryzyko, naprawa, karta i montaż u Karrasa lub Sławińskiego. Te same blokady reputacji i postępu co w sklepie. Ulepszenie broni białej uwzględniane w 2D także przy użyciu PPM.
+- Zakup wyposażenia tylko w pasku ekwipunku. Trzy zestawy z opcjami zachowania broni, większej ilości amunicji i leków oraz pominięcia prowiantu. Saldo po zakupie. Obliczenia na kopii zapisu.
+- Progresja map generowana z MAPS bez areny testowej. Warunki z mapLockReason, tranzyt do Archiwum kieruje do Szybów. Trudność do 4. Znacznik udanej ewakuacji z mapsDone.
+- Mars prowadzi po połączeniach pokoi do brakujących części i materiałów modułu, następnie do naprawy i ewakuacji.
+- Walka 2D. Matka szarżuje i sygnalizuje nawrót, Strażnik nadaje rytmiczne salwy, Głos przeplata spiralę z falami. Cel blokuje się przed strzałem. Po ataku okno +25% obrażeń. K-7 odsłania się po rozbiciu osłony, regeneruje 2 lub 4 punkty zależnie od HP. Zachowane dotychczasowe fazy. Tryb uproszczony bez zmian bossów.
+- Dokumenty nosna i odstepy zachowują identyfikatory i miejsca. Wspólna historia taśmy z Neptuna, awarii w Helix i pochodzenia zaleceń Dyrygenta.
+- Testy logiki Node z atrapami DOM i Canvas. Do sprawdzenia wizualnego w przeglądarce przy różnych skalach i do oceny balansu podczas gry.
+
 ## v.1.106.20 – rozmowy, dostawy i sterowanie
 
 - 50 głównych zadań otrzymało 200 dodatkowych kwestii w scenes20. Rozmowa przy rozpoczęciu i przy rozliczeniu zachowuje dotychczasowe wybory.

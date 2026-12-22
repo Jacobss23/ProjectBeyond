@@ -148,6 +148,7 @@ function initRaid() {
   if (snap && !transitCarry) {
     // Wznowienie po F5: wracamy dokładnie w miejsce, w którym był rajd
     raid = snap.raid;
+    if(raid.terminal?.station22)raid.terminal=null;
     Object.assign(tipsShown, snap.tipsShown || {});
     if (typeof applyDayNight === "function") applyDayNight(raid.isNight);
     mountRaidBag();
@@ -261,7 +262,8 @@ function mountRaidBag() {
 function tip(key) {
   if (!MAP.tutorial || !MAP.tips || !MAP.tips[key] || tipsShown[key]) return;
   tipsShown[key] = true;
-  log(MAP.tips[key], "tip");
+  const simple={hud:"W trybie uproszczonym wybieraj akcje w panelu ruchu. Obserwuj zdrowie i zapasy.",move:"WASD wybiera przejście. X przeszukuje pokój, Shift+R zbiera z ziemi.",combat:"E lub spacja wykonuje atak. Q uruchamia automatyczną walkę, F pozwala spróbować ucieczki.",heal:"Wybierz lek w plecaku i kliknij Użyj."};
+  log(getViewMode()==="simple"&&simple[key]||MAP.tips[key], "tip");
 }
 
 // === SEKCJA: LOOT I SIATKA ===
@@ -2431,7 +2433,28 @@ function renderObjectives() {
     ["Napraw silnik przy statku", fixed],
     ["Wystartuj statkiem", false],
   ];
-  box.innerHTML = "<h3>Cele Tutorialu</h3>";
+  const isMars2D=getViewMode()==="2d";
+  const targets=[[R.manual,"ship"],["part_injector","wreck"],["part_coil","depot"],["part_gasket","ravine"]];
+  const missing=targets.filter(([id])=>!has(id));
+  const partsHere=missing.find(([,room])=>room===raid.node);
+  const supplies=reqs.some(([id,n])=>countItem(raid.bag,id)<n);
+  const dest=partsHere?.[1]||((raid.node==="depot"&&supplies)?"depot":missing[0]?.[1]||(supplies?"depot":"ship"));
+  const paths=[[raid.node]],seen=new Set();
+  for(const path of paths){
+    const room=path[path.length-1];
+    if(seen.has(room))continue;
+    seen.add(room);
+    if(room===dest){
+      const hint=path.length>1?(isMars2D?"Idź przez niebieskie drzwi • ":"Trasa • ")+path.map(k=>MAP.nodes[k].name).join(" → "):
+        partsHere?(isMars2D?"Podejdź do pojemnika • ":"")+"X przeszukuje • zabierz przedmiot „"+ITEMS[partsHere[0]].name+"”":
+        supplies?"Zabierz też materiały do modułu. Bez nich statek nie wystartuje.":
+        fixed?"Wybierz Start (ewakuacja), żeby zachować łup.":raid.repairing?"Teraz • "+R.steps[raid.repairing.progress]:"Przeczytaj instrukcję w plecaku i wybierz Napraw silnik.";
+      box.innerHTML='<h3>Mars · '+hint+'</h3>';
+      if(getViewMode()==="2d")box.insertAdjacentHTML("beforeend","<div>WASD · ruch　 LPM · strzał　 PPM · walka wręcz　 H · leczenie　 X · szukaj</div>");
+      break;
+    }
+    for(const to of MAP.nodes[room].exits)if(MAP.nodes[to]&&!seen.has(to))paths.push([...path,to]);
+  }
   // Tabela: 3 kolumny, każdy cel w osobnej komórce (wiersze dorastają, gdy celów jest więcej)
   const table = document.createElement("table");
   table.className = "obj-table";
@@ -2692,7 +2715,7 @@ function renderActions(node = MAP.nodes[raid.node]) {
     if (groundOf(raid.node).items.length > 0) place({ label: "[Shift+R] Zabierz wszystko", fn: takeAll, cls: "ghost" }, [8, 9, 7, 1]);
   }
   const task = activeTaskQuest();
-  if (task) place({ label: `[T] Wykonaj zadanie: ${task.task.label}`, fn: openTask, cls: "primary-btn" }, [3, 7, 8, 9]);
+  if (task && !roomLocked(node) && (getViewMode()!=="2d"||nearStation22())) place({ label: `[T] Panel: ${task.task.label}`, fn: openTask, cls: "primary-btn" }, [3, 7, 8, 9]);
   if (MAP.evac && raid.node === MAP.evac.lever.node && !raid.evacOpen) {
     place({ label: "[G] Uruchom dźwignię ewakuacji", fn: pullEvacLever, cls: "primary-btn" }, [7, 8, 9, 1]);
   }
@@ -2793,7 +2816,7 @@ function showSafeRadar() {
 }
 
 // === SEKCJA: ZADANIA W RAJDZIE (MINIGRY) ===
-// Typy zadań (q.task.type): terminal | hack | wires | memory.
+// Typy zadań (q.task.type): terminal | hack | wires | memory | tune.
 // Zadanie aktywuje się na lokacji q.task.node w mapie q.task.map. Minigra otwiera się
 // w osobnym oknie (nakładce), nie w panelu akcji. Esc lub ✕ zamyka okno bez kary.
 const TASK_SYMBOLS = ["▲", "●", "■", "◆", "★", "✚"];
@@ -2947,11 +2970,13 @@ function stopTaskTimers(s) {
 function openTask() {
   const q = activeTaskQuest();
   if (!q || raid.enemy || raid.stealthMode || qteActive || raid.repairing) return;
-  const state = makeTaskState(q);
-  raid.terminal = { quest: q, type: q.task.type, state };
-  log(`[ZADANIE] ${q.task.label} – rozpoczęto.`, "tip");
-  startTaskTimers(state, q.task.type);
-  showMinigame();
+  if(roomLocked(MAP.nodes[raid.node]))return log("Najpierw otwórz pomieszczenie kartą.","warn");
+  if(raid.searching||raidPaused||csRunning||raid.choice||raid.autoFighting)return;
+  if(getViewMode()==="2d"){
+    if(V2L.search||V2L.open||R8.med)return log("Najpierw zakończ bieżącą czynność.","tip");
+    if(!nearStation22())return log("Podejdź do oznaczonego panelu T. Musisz mieć do niego bezpośredni dostęp.","tip");
+  }
+  beginStation22(q);
 }
 
 function closeMinigame() {
@@ -3210,7 +3235,7 @@ function renderTaskObjectives(box) {
   box.innerHTML = "<h3>Cele Zleceń</h3>";
   list.forEach((q) => {
     const done = !!(raid.flags[q.id] || (save.taskDone || {})[q.id]);
-    const d = mgEl("div", done ? "done" : "", `${done ? "[x]" : "[ ]"} ${q.task.label}: ${MAP.nodes[q.task.node]?.name || q.task.node} (${q.title})`);
+    const d = mgEl("div", done ? "done" : "", `${done ? "[x] Ewakuuj się ·": getViewMode()==="2d"?"[T] Podejdź do panelu ·":"[T]"} ${q.task.label}: ${MAP.nodes[q.task.node]?.name || q.task.node} (${q.title})`);
     box.appendChild(d);
   });
 }
@@ -3345,10 +3370,11 @@ if (typeof window !== "undefined") {
 
     // Terminal (minigra odczytu logów)
     if (raid.terminal) {
-      if (code === "Escape") closeMinigame();
+      if (code === "Escape") {if(raid.terminal.station22){e.stopImmediatePropagation();exitStation22(!!raid.terminal.finished);}else closeMinigame();}
       return;
     }
     if (code === "KeyT") {
+      if(e.repeat)return;
       e.preventDefault();
       openTask();
       return;

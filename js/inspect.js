@@ -158,7 +158,7 @@ function armSlots(mods){
 function armShop(slot){return ["sight","mag"].includes(slot)?"trader6":"trader2"}
 function armInstall(w,shop,code){
  const part=ARM_PARTS[code];
- if(!part||shop!==curTrader||armShop(part.slot)!==shop||!ITEMS[w.id]?.ammo||
+ if(!part||(shop!==curTrader&&!document.querySelector("#hub-forge.active")||traderGateReason(shop))||armShop(part.slot)!==shop||!ITEMS[w.id]?.ammo||
  !gunsmithWeapons().some(v=>v.owner===w.owner&&v.key===w.key&&v.id===w.id)||
  w.owner[w.key]?.[part.slot]===code||!(save.credits>=part.cost))return false;
  w.owner[w.key]={...w.owner[w.key],[part.slot]:code};
@@ -174,7 +174,7 @@ function armService(w,shop){
  function render(code,done=false){
   const mods=w.owner[w.key]||{},p=ARM_PARTS[code],old=ARM_PARTS[mods[p.slot]];
   const installed=old===p,poor=save.credits<p.cost;
-  d.innerHTML=`<header><div><small>${shop==="trader2"?"KARRAS  /  MECHANIKA":"SIERŻANT DYŻURNY  /  OSPRZĘT"} · ${save.credits} kr</small><h2>${w.name}</h2>${w.label}</div><button aria-label="Zamknij">✕</button></header>
+  d.innerHTML=`<header><div><small>${shop==="trader2"?"KARRAS  /  MECHANIKA":"SŁAWIŃSKI  /  OSPRZĘT"} · ${save.credits} kr</small><h2>${w.name}</h2>${w.label}</div><button aria-label="Zamknij">✕</button></header>
    <div class="armStage"><section class="${done?'armWeld':''}">${armProfile(w.id,{...mods,[p.slot]:code},done?p.slot:"")}<output aria-live="polite">${done?"Zamontowano":installed?"Zamontowane":"Podgląd"} · ${p.name}</output></section>${armSlots(mods)}</div>
    <div class="armOptions">${options.map(([k,a])=>`<button aria-pressed="${k===code}" data-code="${k}"><small>${ARM_SLOTS[a.slot]}</small><strong>${a.name}</strong>${mods[a.slot]===k?"✓ Zamontowano":a.cost+" kr"}</button>`).join("")}</div>
    <footer><div>${p.desc}<br><small>${old&&!installed?"Zastąpi "+old.name+" bez zwrotu kosztów.":"Usługa dla tego egzemplarza · raid 2D"}</small></div>

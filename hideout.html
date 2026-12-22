@@ -42,6 +42,7 @@
             <button id="btn-hub-inv" onclick="goTo('hub-inv')" title="Ekwipunek, magazyn i plecak do rajdu." style="flex: 4 1 0; min-width: 0;">Ekwipunek & Magazyn</button>
             <button id="btn-hub-docs" onclick="goTo('hub-docs')" style="flex: 1 1 0; min-width: 0; font-size: 0.8em; padding-left: 4px; padding-right: 4px;">Dokumentacja</button>
           </div>
+          <button onclick="goTo('hub-forge')">Ulepszanie broni</button>
           <button id="btn-hub-trader" onclick="goTo('hub-trader')" title="Kupuj i sprzedawaj u handlarzy.">Handlarze</button>
           <div class="hub-row-quests" style="display: flex; gap: 8px; align-items: stretch; min-width: 0;">
             <button id="btn-hub-quests" onclick="goTo('hub-quests')" title="Zlecenia od handlarzy i ich nagrody." style="flex: 4 1 0; min-width: 0;">Misje Handlarzy</button>
@@ -83,7 +84,6 @@
 
       <!-- === EKRAN: WYBÓR RAJDU === -->
       <div id="hub-raid" class="screen hidden">
-        <button onclick="showKits19()">Zakup wyposażenie</button>
 <button class="sm" onclick="deckOpen('Atlas')">Atlas i szybka nawigacja</button>
         <h2>Wybierz Lokację Rajdu</h2>
         <div class="raid-split">
@@ -122,13 +122,9 @@
       </div>
 
       <!-- === EKRAN: EKWIPUNEK === -->
+      <div id="hub-forge" class="screen hidden"><section id="forge21" class="panel"></section></div>
       <div id="hub-inv" class="screen hidden">
-        <button onclick="showKits19()">Zakup wyposażenie</button>
-<button class="sm" onclick="deckOpen('Zestawy')">Zestawy i zakupy</button><button class="sm" onclick="inspectWeapon()">Katalog broni</button>
-        <div style="display:flex; justify-content:space-between; align-items:center;">
-          <h2>Ekwipunek i Magazyn Schronu</h2>
-          <span style="font-size:0.8rem; color:#38bdf8;">[R: Obrót | 2xKlik: Przenieś | Prawy klik: Menu]</span>
-        </div>
+        <header class="tools21"><div><h2>Ekwipunek i magazyn</h2><small>R · obrót　 2× klik · przenieś　 PPM · menu</small></div><button class="sm primary-btn" onclick="showKits19()">Zakup wyposażenie</button><button class="sm" onclick="deckOpen('Zestawy')">Zestawy</button><button class="sm" onclick="inspectWeapon()">Katalog broni</button></header>
         <!-- Dedykowane Sloty Wyposażenia (Pancerz, Broń Palna 1/2, Broń Biała) -->
         <div id="equipment-slots-panel" class="panel" style="margin-bottom:12px; text-align:left;">
           <h3 style="margin-top:0; color:#38bdf8;">[AKTYWNE SLOTY WYPOSAŻENIA POSTACI]</h3>
@@ -275,6 +271,6 @@
   <dialog id="kits19"></dialog><script src="js/kits19.js"></script>
   <script src="js/navback.js"></script>
   <script src="js/cachebtn.js"></script>
-  <div id="build-version" aria-hidden="true">v.1.106.20</div>
+  <div id="build-version" aria-hidden="true">v.1.106.22</div>
 </body>
 </html>

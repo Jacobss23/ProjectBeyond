@@ -1389,7 +1389,7 @@ function renderQuestEditor() {
 
   const t = q.task || null;
   const taskType = t ? t.type : "none";
-  const taskNames = { none: "— brak (zwykłe zlecenie)", terminal: "Terminal", hack: "Włamanie do zamka", wires: "Przewody", memory: "Pamięć (sekwencja)" };
+  const taskNames = { none: "— brak (zwykłe zlecenie)", terminal: "Terminal", hack: "Włamanie do zamka", wires: "Przewody", memory: "Pamięć (sekwencja)", tune: "Kalibracja" };
   const mapOpts = Object.keys(db.maps)
     .map((k) => opt(k, db.maps[k].name, t?.map))
     .join("");

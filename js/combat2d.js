@@ -337,10 +337,11 @@ function v2cApplyHit(en, dmg, crit) {
   }
   if (en.invuln) { fxNum(en.x, en.y - 18, "0", "#94a3b8"); return; }
   if (en.shield > 0 && (en.shieldIFrame || 0) > 0) { fxNum(en.x, en.y - 18, "0", "#9ca3af"); return; } // kolejny punkt tarczy: nietykalny 0,35 s po zbiciu poprzedniego
-  if (en.shield > 0) { gunImpact(en,false,true); en.shield -= 1; if (en.shield > 0) en.shieldIFrame = 0.35; en.flash = 0.12; fxRing(en.x, en.y, en.shieldIFrame ? "#9ca3af" : "#67e8f9", 20); fxNum(en.x, en.y - 18, "TARCZA", "#67e8f9"); if (en.phantom) for (let i = 0; i < 6; i++) V2C.wisps.push(v2cWisp(en.x, en.y, "#9ca3af")); return; }
+  if (en.shield > 0) { gunImpact(en,false,true); en.shield -= 1; if(en.miniBoss&&!en.shield){en.regenT=6;en.open21=1.6;} if (en.shield > 0) en.shieldIFrame = 0.35; en.flash = 0.12; fxRing(en.x, en.y, en.shieldIFrame ? "#9ca3af" : "#67e8f9", 20); fxNum(en.x, en.y - 18, "TARCZA", "#67e8f9"); if (en.phantom) for (let i = 0; i < 6; i++) V2C.wisps.push(v2cWisp(en.x, en.y, "#9ca3af")); return; }
   if (!Number.isFinite(dmg)) dmg = 1;
   if ((V2D.spaczT || 0) > 0) dmg = dmg * 0.75; // Spaczenie: -25% zadawanych obrażeń
   if (!en.aware && en.spotted) { dmg = Math.round(dmg * 1.5); fxNum(en.x, en.y - 22, "ZASKOCZENIE", "#fde68a"); } // Intuicja: cios w nieświadomego wroga x1.5
+  if(en.boss&&en.open21>0)dmg=Math.round(dmg*1.25);
   en.hp = (Number.isFinite(en.hp) ? en.hp : 0) - dmg;
   en.flash = 0.12;
   gunImpact(en,crit);
@@ -959,11 +960,14 @@ function v2cBossFire(en, kind, ux, uy) {
     for (let k = 0; k < 30; k++) en.queue.push({ t: k * 0.075, fire: () => shoot(base + k * 0.42, 400) });
     fxRing(en.x, en.y, "#fb7185", 40);
   } else if (kind === "volley") { // trzy salwy celowane w gracza
-    for (let k = 0; k < 3; k++) en.queue.push({ t: k * 0.4, fire: () => { const a = Math.atan2(V2D.y - en.y, V2D.x - en.x); for (let i = -3; i <= 3; i++) shoot(a + i * 0.16, 450); } });
+    for (let k = 0; k < 3; k++) en.queue.push({ t: k * 0.4, fire: () => { const a=base+(k===1?.09:0);for(let i=-3;i<=3;i++)shoot(a+i*.18,420); } });
     fxRing(en.x, en.y, "#fb7185", 40);
   } else if (kind === "charge") { // szarża, a po chwili drugi dash w stronę gracza
     en.dash = 0.5; en.dsx = ux; en.dsy = uy;
-    en.queue.push({ t: 0.9, fire: () => { const dx = V2D.x - en.x, dy = V2D.y - en.y, dd = Math.hypot(dx, dy) || 1; en.dash = 0.5; en.dsx = dx / dd; en.dsy = dy / dd; } });
+    if(en.hp<=en.maxHp*.6)en.queue.push({t:.6,fire:()=>{
+      const dx=V2D.x-en.x,dy=V2D.y-en.y,len=Math.hypot(dx,dy)||1;
+      en.tele={kind:"return",aimX:dx/len,aimY:dy/len,t:.62,total:.62};
+    }});
     fxRing(en.x, en.y, "#fb7185", 40);
   }
 }
@@ -1057,18 +1061,32 @@ function v2cBossUpdate(en, d, ux, uy, dt) {
     if (d < 34 && en.attack <= 0) v2cEnemyHit(en);
     return { mx: en.dsx * 480, my: en.dsy * 480 };
   }
-  if (en.tele) {
-    en.tele.aimX = ux; en.tele.aimY = uy;
-    en.tele.t -= dt;
-    if (en.tele.t <= 0) { const k = en.tele.kind; en.tele = null; v2cBossFire(en, k, ux, uy); }
-    return { mx: 0, my: 0 };
+  if(en.tele){
+    const t=en.tele;
+    if(t.t>.48){t.aimX=ux;t.aimY=uy}
+    t.t-=dt;
+    if(t.t<=0){
+      en.tele=null;
+      if(t.kind==="return"){en.dash=.5;en.dsx=t.aimX;en.dsy=t.aimY}
+      else v2cBossFire(en,t.kind,t.aimX,t.aimY);
+      en.recover21=true;
+    }
+    return {mx:0,my:0};
   }
-  if (en.bossCd <= 0) {
-    const kinds = enraged ? ["ring", "fan", "charge", "ring2", "spiral", "volley", "ring3"] : ["ring", "fan", "charge", "spiral", "volley"];
-    const kind = kinds[Math.floor(Math.random() * kinds.length)];
-    en.tele = { kind, t: kind.startsWith("ring") ? 1.0 : 0.7, aimX: ux, aimY: uy };
-    en.bossCd = (enraged ? 1.8 : 2.4) + Math.random() * 0.6;
-    return { mx: 0, my: 0 };
+  if(en.queue?.length||en.waveT>0)return {mx:0,my:0};
+  if(en.recover21){
+    en.recover21=false;en.open21=enraged?.7:1;
+    en.bossCd=en.open21+(enraged?.55:.85);
+  }
+  if(en.open21>0){en.open21-=dt;return {mx:0,my:0}}
+  if(en.bossCd<=0){
+    const pattern=en.warden?["fan","ring","volley",enraged?"ring2":"ring"]:
+      en.id==="choir_glos"?["spiral","fan",enraged?"ring3":"ring","volley"]:
+      ["charge","fan","charge",enraged?"ring2":"ring"];
+    en.beat21=(en.beat21??-1)+1;
+    const kind=pattern[en.beat21%pattern.length],total=kind.startsWith("ring")?1.1:.88;
+    en.tele={kind,t:total,total,aimX:ux,aimY:uy};
+    return {mx:0,my:0};
   }
   const want = 150, sp = enraged ? 70 : 55;
   if (d > want) return { mx: ux * sp, my: uy * sp };
@@ -1079,7 +1097,7 @@ function v2cBossUpdate(en, d, ux, uy, dt) {
 // Telegraf ataku bossa (rysowany pod bossem)
 function v2cBossTeleDraw(c, en) {
   const tl = en.tele; if (!tl) return;
-  const total = tl.kind.startsWith("ring") ? 1.0 : 0.7;
+  const total=tl.total||.7;
   const p = 1 - Math.max(0, tl.t) / total;
   c.save();
   if (tl.kind.startsWith("ring")) {
@@ -1087,9 +1105,13 @@ function v2cBossTeleDraw(c, en) {
     c.beginPath(); c.arc(en.x, en.y, 30 + p * 90, 0, Math.PI * 2); c.stroke();
     c.fillStyle = "rgba(251,113,133,0.1)"; c.fill();
   } else {
-    const ang = Math.atan2(tl.aimY, tl.aimX), len = tl.kind === "charge" ? 300 : 240;
-    if (tl.kind === "dash") { c.globalAlpha = 0.25 + 0.4 * p; c.strokeStyle = "#f97316"; c.lineWidth = 14; c.beginPath(); c.moveTo(en.x, en.y); c.lineTo(en.x + Math.cos(ang) * 340, en.y + Math.sin(ang) * 340); c.stroke(); c.globalAlpha = 1; }
-    else if (tl.kind === "charge") { c.globalAlpha = 0.2 + 0.3 * p; c.strokeStyle = "#fb7185"; c.lineWidth = 18; c.beginPath(); c.moveTo(en.x, en.y); c.lineTo(en.x + Math.cos(ang) * len, en.y + Math.sin(ang) * len); c.stroke(); }
+    const ang = Math.atan2(tl.aimY, tl.aimX), len = 240;
+    if(tl.kind==="spiral"){
+      c.strokeStyle="#f0abfc";c.lineWidth=3;c.beginPath();c.arc(en.x,en.y,52,ang,ang+5.6);c.stroke();
+      c.beginPath();c.moveTo(en.x,en.y);c.lineTo(en.x+Math.cos(ang)*len,en.y+Math.sin(ang)*len);c.stroke();
+    }
+    else if (tl.kind === "dash") { c.globalAlpha = 0.25 + 0.4 * p; c.strokeStyle = "#f97316"; c.lineWidth = 14; c.beginPath(); c.moveTo(en.x, en.y); c.lineTo(en.x + Math.cos(ang) * 340, en.y + Math.sin(ang) * 340); c.stroke(); c.globalAlpha = 1; }
+    else if (["charge","return"].includes(tl.kind)) { c.globalAlpha = 0.2 + 0.3 * p; c.strokeStyle = "#fb7185"; c.lineWidth = 18; c.beginPath(); c.moveTo(en.x, en.y); c.lineTo(en.x + Math.cos(ang) * len, en.y + Math.sin(ang) * len); c.stroke(); }
     else {
       c.strokeStyle = `rgba(251,113,133,${(0.3 + 0.5 * p).toFixed(3)})`; c.lineWidth = 2; c.setLineDash([6, 6]);
       for (let i = -3; i <= 3; i++) { const a = ang + i * 0.18; c.beginPath(); c.moveTo(en.x, en.y); c.lineTo(en.x + Math.cos(a) * len, en.y + Math.sin(a) * len); c.stroke(); }
@@ -1511,7 +1533,7 @@ function v2cBossPhaseCheck(en) {
   if (en.phaseIdx === undefined) en.phaseIdx = 0;
   if (en.phaseIdx >= PH.length || !(en.hp <= en.maxHp * PH[en.phaseIdx])) return;
   en.phaseIdx++;
-  en.invuln = true; en.tele = null; en.dash = 0;
+  en.invuln = true; en.tele = null; en.dash = 0; en.queue=[];en.waveT=0;en.open21=0;
   if (en.id === "archive_mother") { // Matka: szał sprintów, nieśmiertelna przez czas fazy; faza 2 dłuższa i szybsza
     en.phaseGame = { need: 1, ok: 0, left: en.phaseIdx === 1 ? 8 : 12, mode: "frenzy" };
     en.phaseIntro = 1.5;
@@ -1522,7 +1544,7 @@ function v2cBossPhaseCheck(en) {
   en.phaseGame = en.id === "choir_glos" ? { need: 6, ok: 0, left: 45, mode: "phantoms", spawnT: 0 } : { need: 5, ok: 0, left: 13, mode: en.phaseIdx === 1 ? "order" : "memory" };
   en.phaseIntro = 3; // najpierw idzie na środek i pulsuje 3 s, dopiero potem podkładki
   { const r = V2C.rooms[raid.node]; if (r) r.pads = []; }
-  log(`[FAZA ${en.phaseIdx + 1}] Boss przechodzi w nową fazę! Zalicz rytm (5/6), zanim zadasz mu obrażenia.`, "danger");
+  log(`[FAZA ${en.phaseIdx + 1}] ${en.id==="choir_glos"?"Zniszcz sześć zjaw, aby odsłonić Głos.":"Zapamiętaj kolejność i aktywuj pięć pól."}`, "danger");
   fxRing(en.x, en.y, "#e11d48", 80);
 }
 // Startuje sekwencję 4 podkładek (2D, Strażnik Sygnału)
@@ -1576,10 +1598,11 @@ function v2cEnemiesUpdate(dt) {
   // Tarcza mini-bossa wraca co 6 s (2 lub 4 trafienia)
   room.enemies.forEach((en) => {
     if (!en.alive || !en.regenShield) return;
+    en.open21=Math.max(0,(en.open21||0)-dt);
     en.regenT = (en.regenT ?? 6) - dt;
     if (en.regenT <= 0) {
       en.regenT = 6;
-      en.shield = Math.random() < 0.5 ? 2 : 4;
+      en.shield = en.hp>en.maxHp/2?2:4;
       en.shieldMax = Math.max(en.shieldMax || 0, en.shield);
       fxRing(en.x, en.y, "#67e8f9", 30);
       log("[TARCZA] Eksperyment K-7 odbudowuje tarczę.", "tip");
@@ -2134,29 +2157,8 @@ function v2dDrawLive(c) {
     c.fillStyle = (en.flash || 0) > 0 ? "#ffffff" : col;
     const br = en.r || 10;
     if (en.boss && !en.miniBoss && en.hp <= en.maxHp * 0.6) { c.globalAlpha = k * (0.3 + 0.25 * Math.sin(performance.now() / 120)); c.fillStyle = "#fb7185"; c.beginPath(); c.arc(en.x, en.y + bob, br + 8, 0, Math.PI * 2); c.fill(); c.globalAlpha = k; }
-    if (en.warden) { v2cDrawWarden(c, en, bob, k); }
-    else if (en.boss && en.id === "archive_mother") { // Matka: czarny pancerz, pomarańczowe segmenty i żarzące się jądro
-      c.save(); c.globalAlpha = (c.globalAlpha || 1) * (en.fadeA === undefined ? 1 : en.fadeA); // zanikanie przy teleporcie
-      for (let i = 0; i < 5; i++) { const sx = en.x - (i - 2) * 3, sy = en.y + bob; c.fillStyle = i % 2 ? "#1c1917" : "#292524"; c.beginPath(); c.ellipse(sx, sy, br * (1.1 - Math.abs(i - 2) * 0.12), br * 0.8, 0, 0, Math.PI * 2); c.fill(); }
-      c.fillStyle = "#1c1917"; c.beginPath(); c.arc(en.x, en.y + bob, br * 0.85, 0, Math.PI * 2); c.fill();
-      c.strokeStyle = "#f97316"; c.lineWidth = 2;
-      for (let i = 0; i < 6; i++) { const a = t * 0.8 + i * Math.PI / 3; c.beginPath(); c.moveTo(en.x + Math.cos(a) * br * 0.55, en.y + bob + Math.sin(a) * br * 0.55); c.lineTo(en.x + Math.cos(a) * br * 1.05, en.y + bob + Math.sin(a) * br * 1.05); c.stroke(); }
-      c.fillStyle = `rgba(249,115,22,${0.6 + 0.3 * Math.sin(t * 3)})`; c.shadowColor = "#f97316"; c.shadowBlur = 14;
-      c.beginPath(); c.arc(en.x, en.y + bob, br * 0.36, 0, Math.PI * 2); c.fill();
-      c.restore();
-    }
-    else if (en.boss) { // boss: segmentowany kolec (Matka), bez oczu
-      const sides = en.warden ? 6 : 8, rot = t * 0.4 + (en.warden ? 0 : 0.4);
-      c.beginPath();
-      for (let i = 0; i < sides; i++) {
-        const a = rot + (i / sides) * Math.PI * 2, rr = en.warden ? br : (i % 2 ? br * 0.72 : br * 1.12);
-        const px = en.x + Math.cos(a) * rr, py = en.y + bob + Math.sin(a) * rr;
-        if (i) c.lineTo(px, py); else c.moveTo(px, py);
-      }
-      c.closePath(); c.fill();
-      c.lineWidth = 3; c.strokeStyle = "#0b192c"; c.stroke();
-      c.fillStyle = "rgba(255,255,255,0.3)"; c.beginPath(); c.arc(en.x, en.y + bob, br * 0.42, 0, Math.PI * 2); c.fill();
-    } else {
+    if(en.boss) bossModel21(c,en,bob,k);
+    else {
       r10Model(c,en,t,bob,br,col);
     }
     if (en.fz && en.fz.dx !== undefined) { // teleport Matki: pokaż, dokąd się przeniesie
@@ -2355,7 +2357,7 @@ function v2dBindCanvas(cv) {
   // Przyciski działają w całym obszarze gry (także nad nakładkami HUD), o ile kliknięcie jest nad kanwą
   window.addEventListener("mousedown", (ev) => {
     if (typeof raidPaused !== "undefined" && raidPaused) return; // pauza: bez strzałów i ataków
-    if (!is2DActive() || !cv) return;
+    if (!is2DActive() || !cv || raid.terminal) return;
     if (getAimMode() !== "mouse" && ev.button !== 2) return; // PPM (zwarcie) działa też przy auto-celowaniu
     const rr = cv.getBoundingClientRect();
     if (ev.clientX < rr.left || ev.clientX > rr.right || ev.clientY < rr.top || ev.clientY > rr.bottom) return;
@@ -2465,7 +2467,7 @@ function v2cControlHint(c, W, H) {
       ["Shift+R    Zabierz wszystko"],
       ["H    Leczenie     ·     Z    Przerwij"],
       ["Shift+H    Pomóż rannemu"],
-      ["J    Dziennik     ·     T    Terminal"],
+      ["J    Dziennik     ·     T    Przy panelu"],
       ["G    Dźwignia     ·     M    Wydobycie"],
       ["Zwykłe","#eff8ff"],["Leczenie","#58ef9c"],["Broń, amunicja, ochrona","#ff6469"],["Sejf, skrytka, zrzut lub rzadki łup","#ffd35b"],["Cel fabularny","#ff70ce"]
     ];
@@ -2615,6 +2617,7 @@ function upDmgMul(up) { return up === "x" ? 0.9 : up === 1 ? 1.1 : up === 2 ? 1.
 function upOfWeapon(w) {
   const e = save && save.equipped; if (!e || !w) return null;
   if(w===ITEMS[e[armActiveSlot()]])return e[armActiveSlot()+"Up"]??null;
+  if (w === ITEMS[e.melee]) return e.meleeUp ?? null;
   if (w === ITEMS[e.ranged]) return e.rangedUp ?? null;
   if (w === ITEMS[e.ranged2]) return e.ranged2Up ?? null;
   return null;
@@ -2718,4 +2721,60 @@ function gunSight(c) {
     for(let i=0;i<4;i++){c.fillRect(4,-1,6+gunFX.mark*20,2);c.rotate(Math.PI/2);}
   }
   c.restore();
+}
+
+function bossModel21(c,e,bob,k){
+ const t=performance.now()/1000,pi=Math.PI,glow=e.open21>0?"#71ffbf":e.invuln?"#fff":e.warden?"#67e8f9":e.id==="choir_glos"?"#efb3ff":"#ff9348";
+ if(e.warden)v2cDrawWarden(c,e,bob,k);
+ c.save();c.translate(e.x,e.y+bob);c.globalAlpha=k*(e.fadeA??1);c.lineJoin="round";
+ function plate(color,points,edge="#09121d"){
+   c.beginPath();points.forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y));c.closePath();c.fillStyle=color;c.fill();c.strokeStyle=edge;c.lineWidth=1.6;c.stroke();
+ }
+ function arc(r,a,b,color,width){c.beginPath();c.arc(0,0,r,a,b);c.strokeStyle=color;c.lineWidth=width;c.stroke()}
+ if(e.warden){
+   c.save();c.rotate(t*.65);
+   for(let i=0;i<4;i++){c.rotate(pi/2);arc(33,0,1.08,"#122938",6);arc(33,0,1.08,glow,2);c.fillStyle=glow;c.fillRect(29,-2,8,4)}
+   c.restore();
+ }else if(e.id==="choir_glos"){
+   for(let i=-3;i<=3;i++){
+     const x=i*7,y=28-2*Math.abs(i)+4*Math.sin(t*3+i);
+     plate(i%2?"#552866":"#341949",[[0,-19],[x-8,6],[x*1.45,y],[x+5,9]],"#935192");
+   }
+   arc(24,pi,2*pi,glow,2);
+   for(let i=-3;i<=3;i++){c.save();c.rotate(i*.39);c.fillStyle=glow;c.fillRect(-1,-33,-2,6+Math.sin(t*5+i)*2);c.restore()}
+   plate("#171224",[[-16,3],[-13,-16],[0,-24],[13,-16],[16,3],[0,17]]);
+   plate("#f2dfcf",[[-10,-9],[0,-5],[10,-9],[7,2],[0,12],[-7,2]]);
+   c.fillStyle="#3d203e";c.fillRect(-8,-4,16,3);c.fillRect(-2,1,4,7);
+ }else{
+   c.save();c.rotate(Math.atan2(V2D.y-e.y,V2D.x-e.x)+pi/2);
+   for(const side of [-1,1]){
+     c.save();c.scale(side,1);
+     if(e.miniBoss){
+       plate("#526170",[[8,-18],[24,-15],[30,4],[22,19],[9,12]]);
+       c.fillStyle="#edb852";for(let i=0;i<3;i++)c.fillRect(17,-9+i*5,9,2);
+       arc(31,-.85,.85,"#78ddff",e.shield?3:.6);
+     }else{
+       for(let i=0;i<3;i++){
+         c.save();c.rotate(i*.81-.8+.08*Math.sin(t*5+i));
+         plate("#492933",[[5,-9],[29,-6],[37,8],[25,1],[9,8]],"#b65c39");c.restore()
+       }
+       plate("#30232b",[[0,-22],[16,-15],[21,4],[5,26],[0,18]],"#be673f");
+       plate("#ffe0ae",[[4,-12],[14,-20],[6,-32],[8,-21]]);
+     }
+     c.restore();
+   }
+   plate(e.miniBoss?"#293f51":"#211826",[[-12,-14],[0,-21],[12,-14],[9,12],[0,19],[-9,12]]);
+   c.fillStyle=glow;
+   if(e.miniBoss)c.fillRect(-9,-12,18,5);
+   else for(let i=-2;i<=2;i++){const w=7-Math.abs(i)*2;c.fillRect(-w,i*6,w*2,3)}
+   c.restore();
+ }
+ const tele=e.tele;
+ if(tele||e.open21>0||e.miniBoss){
+   const ratio=tele?1-tele.t/(tele.total||1):e.open21>0?e.open21/(e.miniBoss?1.6:1):1-(e.regenT??6)/6;
+   arc(39,-pi/2,-pi/2+2*pi*Math.max(.001,ratio),tele?"#ff9864":e.open21>0?glow:"#7dd3fc",2.5);
+   const label=tele?({charge:"SZARŻA",return:"NAWRÓT",dash:"SPRINT",fan:"WACHLARZ",spiral:"SPIRALA",volley:"3 SALWY"}[tele.kind]||"FALA ×"+(tele.kind[4]||1)):e.open21>0?"+25% OBRAŻEŃ":"TARCZA "+Math.ceil(e.regenT??6)+" s";
+   c.textAlign="center";c.font="bold 11px sans-serif";c.fillStyle="#08101ee8";c.fillRect(-52,-60,104,16);c.fillStyle="#fff";c.fillText(label,0,-48);
+ }
+ c.restore();
 }

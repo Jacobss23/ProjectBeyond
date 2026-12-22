@@ -721,6 +721,7 @@ function v2dSpawn() {
   const allFurn = v2dFurniture(raid.node, MAP.nodes[raid.node]);
   V2D.obs = allFurn.filter((o) => !o.decal);
   r8Enter();
+  placeStation22();
   V2D.decals = allFurn.filter((o) => o.decal);
   if (typeof v2lEnsureRoom === "function") v2lEnsureRoom(raid.node, V2D.obs);
   if (typeof V2C !== "undefined") V2C.bullets = [];
@@ -1477,6 +1478,7 @@ function v2dDrawScene(c) {
   (V2D.decals||[]).forEach(drawVisible);
   V2D.obs.forEach(drawVisible);
   r8Floor(c);
+  drawStation22(c);
   if (typeof v2lDrawHiddenGlows === "function") v2lDrawHiddenGlows(c);
   if (typeof v2cDrawDrap === "function") v2cDrawDrap(c);
   if (typeof v2cDrawNpcs === "function") v2cDrawNpcs(c);
@@ -1580,7 +1582,9 @@ function v2dDraw() {
   c.beginPath(); c.arc(V2D.x, py, pr + 6, 0, Math.PI * 2);
   c.fillStyle = "rgba(125,211,252,0.15)"; c.fill();
   if (typeof drawPlayerFigure === "function") {
-    drawPlayerFigure(c, V2D.x, py, pr, V2D.face, { appearance: save && save.appearance, equipped: save && save.equipped, ITEMS, walk: V2D.walk || 0, speedK: sk, clock: V2D.clock || 0 });
+    const prep=prep22();
+    drawPlayerFigure(c,V2D.x,py,pr*(1-.13*prep),V2D.face,{appearance:save?.appearance,equipped:prep?{}:save?.equipped,ITEMS,walk:V2D.walk||0,speedK:prep?0:sk,clock:V2D.clock||0});
+    if(prep)drawProbe22(c,prep);
   } else {
     const pg = c.createRadialGradient(V2D.x - 4, py - 4, 2, V2D.x, py, pr);
     pg.addColorStop(0, "#e0f2fe"); pg.addColorStop(1, "#0284c7");
@@ -1636,6 +1640,7 @@ function v2dDraw() {
   if (typeof v2lDrawHud === "function") v2lDrawHud(c);
   if (typeof v2cBossEdgeMarker === "function") v2cBossEdgeMarker(c, W, H);
   r8Hud(c,W,H);
+  stationHint22(c,W,H);
   setWorld();gunSight(c);setScreen();
   if (typeof v2cControlHint === "function") v2cControlHint(c, W, H); // boss poza kadrem: znacznik na krawędzi (nad przyciemnieniem)
 }
@@ -1721,12 +1726,12 @@ function v2dLoop(ts) {
     // Lista akcji śledzi, czy jesteśmy przy meblu do przeszukania
     if (getViewMode() === "2d" && raid && !raid.over && typeof v2lNearest === "function") {
       const nv = v2lNearest();
-      const k = nv ? nv.key : "";
+      const k = (nv ? nv.key : "")+(nearStation22()?"-panel":"");
       if (k !== V2D.nearKey) { V2D.nearKey = k; if (typeof renderActions === "function") renderActions(); }
     }
     // Postać patrzy w stronę kursora (w każdym trybie celowania), jeśli kursor jest nad planszą
     // Gdy kursor stoi przez 4 s, postać obraca się zgodnie z WASD (kierunek ustawiany w v2dUpdate)
-    if (V2C.mouse && !cursorIdle()) {
+    if (!raid?.terminal && V2C.mouse && !cursorIdle()) {
       const mx = V2C.mouse.x + (V2D.camX || 0) - V2D.x, my = V2C.mouse.y + (V2D.camY || 0) - V2D.y, md = Math.hypot(mx, my);
       if (md > 4) V2D.face = { x: mx / md, y: my / md };
     }

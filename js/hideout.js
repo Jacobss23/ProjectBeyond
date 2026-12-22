@@ -378,6 +378,7 @@ function renderAll() {
       renderHydro();
       renderModule();
       break;
+    case "hub-forge": forge21(); break;
     case "hub-inv":
       renderEquipmentSlots();
       renderInvInfo();
@@ -2552,7 +2553,7 @@ function showMapDetail(id) {
   const t = m.tier != null ? m.tier : 1;
   const full = Math.floor(t);
   const half = t % 1 >= 0.5 ? 1 : 0;
-  diff.textContent = "Trudność: " + "★".repeat(full) + (half ? "◐" : "") + "☆".repeat(Math.max(0, 5 - full - half)) + " (" + t + "/5)";
+  diff.textContent = "Trudność: " + "★".repeat(full) + (half ? "◐" : "") + "☆".repeat(Math.max(0, 4 - full - half)) + " (" + t + "/4)";
   det.append(h, locationArtBox(id), p, diff,btn("Atlas • porównaj lokacje",()=>deckOpen("Atlas")));
 
   const safeLvl = moduleLevel(save, "Safe system");
@@ -2723,7 +2724,7 @@ function startRaid(mapId) {
   const reason=mapLockReason(mapId);if(reason)return notifyUser(reason,true);
   const eq=save.equipped||{};
   if(!["ranged","ranged2","melee"].some(k=>eq[k]&&eq[k+"Up"]!=="x") &&
-     !confirm("Nie masz założonej sprawnej broni. Możesz użyć opcji „Zakup wyposażenie”. Wyruszyć mimo to?")) return;
+     !confirm("Nie masz założonej sprawnej broni. Zestaw kupisz w ekwipunku. Wyruszyć mimo to?")) return;
   if (save.hp < save.maxHp * 0.5 && !confirm(`Masz tylko ${Math.round((save.hp / save.maxHp) * 100)}% HP. Na pewno wyruszyć na rajd?`)) return;
   if (save.loadout.items.some((o) => ITEMS[o.id]?.container)) {
     return say("Kontenerów nie zabierasz na rajd. Odłóż je do magazynu.", "warn");
@@ -3886,101 +3887,18 @@ function renderClinic(parent) {
 
 
 // === SEKCJA: PROGRESJA MAP (schemat drzew) ===
-// Układ węzłów ustalony ręcznie; połączenia wynikają z MAP_REQUIREMENTS (zawsze zgodne z blokadami).
-const PROG_LAYOUT = {
-  tutorial: { x: 60, y: 135, label: "Samouczek (Mars)" },
-  titan_dome: { x: 150, y: 70, label: "Kopuła Tytana" },
-  titan_mines: { x: 280, y: 130, label: "Kopalnia Prometeusz" },
-  titan_archive: { x: 410, y: 70, label: "Archiwum" },
-  vega: { x: 540, y: 70, label: "Wega-7" },
-  tau_e_colony: { x: 150, y: 220, label: "Osada Ecru" },
-  tau_e_factory: { x: 280, y: 220, label: "Fabryka Helix" },
-  tau_f_bastion: { x: 410, y: 160, label: "Bastion Tau f" },
-  vega_iv_glacier: { x: 410, y: 280, label: "Wega IV" },
-  // Lokacje zablokowane zaufaniem handlarzy (bez połączeń z mapami)
-  ziemia_clinic: { x: 80, y: 345, label: "Ziemia - Szpital" },
-  neptun_relay: { x: 205, y: 345, label: "Neptun - Przekaźnik" },
-  jowisz_depths: { x: 330, y: 345, label: "Jowisz - Europa" },
-  uran_armory: { x: 455, y: 345, label: "Tau f - Stacja Obrony" },
-};
-
-function progStatus(id) {
-  if (id === "tutorial") return save.tutorialDone ? "done" : "open";
-  return mapLockReason(id, true) ? "locked" : "open";
+function showProgression(wrap){
+ const routes=Object.entries(MAPS).filter(([id])=>id!=="test_arena").map(([id,m])=>{
+  const origin=m.viaTransit;
+  const reason=mapLockReason(id,true)||(origin&&mapLockReason(origin));
+  return {id,m,origin,reason};
+ }).sort((a,b)=>Number(!!a.reason)-Number(!!b.reason)||(a.m.tier||0)-(b.m.tier||0));
+ const count=routes.filter(r=>!r.reason).length;
+ rmapSetView(wrap,{title:`Progresja map · dostępne ${count}/${routes.length}`,back:{label:"Wróć",fn:()=>showGalaxies(wrap)},
+ body:`<div class="grid21 routes21">${routes.map(({id,m,origin,reason})=>`<button data-map="${origin||id}" class="${reason?'locked21':''}"><small>${reason?'Blokada':origin?'Tranzyt':'Dostępna'} · ${m.tutorial?'Trening':'Trudność '+(m.tier??1)+'/4'}${save.mapsDone?.[id]||m.tutorial&&save.tutorialDone?' · ✓':''}</small><strong>${m.name}</strong>${origin?'Przez '+MAPS[origin].name+'. ':''}${reason||(!origin?'Bezpośredni lot':'')}</button>`).join("")}</div>`,
+ detail:"✓ Udana ewakuacja lub zaliczony trening. Wybierz kartę, by sprawdzić miejsce startu."});
+ wrap.querySelectorAll("[data-map]").forEach(el=>el.addEventListener("click",()=>{$("rmap-detail").scrollIntoView({block:"nearest"})}));
 }
-
-// "Ukończony" dotyczy tylko samouczka. Pozostałe mapy są tylko dostępne albo zablokowane.
-const PROG_ST_LABEL = { done: "ukończony", open: "dostępna", locked: "zablokowana" };
-
-function showProgression(wrap) {
-  const edges = [["tutorial", "titan_dome"], ["tutorial", "tau_e_colony"]].concat(
-    Object.entries(MAP_REQUIREMENTS).map(([child, parent]) => [parent, child])
-  );
-  const lines = edges
-    .map(([a, b]) => {
-      const A = PROG_LAYOUT[a];
-      const B = PROG_LAYOUT[b];
-      const on = progStatus(a) !== "locked" && progStatus(b) !== "locked";
-      return `<line class="prog-edge${on ? " on" : ""}" x1="${A.x}" y1="${A.y}" x2="${B.x}" y2="${B.y}"/>`;
-    })
-    .join("");
-  const nodes = Object.keys(PROG_LAYOUT)
-    .map((id) => {
-      const L = PROG_LAYOUT[id];
-      const st = progStatus(id);
-      return `<g class="prog-node st-${st}" data-prog="${id}" tabindex="0">
-        <rect x="${L.x - 56}" y="${L.y - 20}" width="112" height="40" rx="4"/>
-        <text x="${L.x}" y="${L.y - 2}" text-anchor="middle" class="prog-name">${L.label}</text>
-        <text x="${L.x}" y="${L.y + 12}" text-anchor="middle" class="prog-st">${PROG_ST_LABEL[st]}</text>
-      </g>`;
-    })
-    .join("");
-  const body = `
-    <svg class="rmap-svg prog-svg" viewBox="0 0 640 380" role="img" aria-label="Drzewa progresji map">
-      ${lines}${nodes}
-    </svg>
-    <div class="hint" style="text-align:center;">Zielone połączenie = wymagana kolejność (np. Archiwum wejdzie się tylko przez Kopalnię). Dolny rząd: lokacje odblokowywane zaufaniem handlarzy. Kliknij węzeł, by zobaczyć, czego brakuje.</div>`;
-  rmapSetView(wrap, {
-    title: "Progresja Map",
-    back: { label: "Wróć", fn: () => showGalaxies(wrap) },
-    body,
-    detail: "<p>Kliknij węzeł na schemacie.</p>",
-  });
-  wrap.querySelectorAll("[data-prog]").forEach((el) =>
-    el.addEventListener("click", () => progDetail(el.dataset.prog))
-  );
-}
-
-function progDetail(id) {
-  const det = document.getElementById("rmap-detail");
-  if (!det) return;
-  const st = progStatus(id);
-  const L = PROG_LAYOUT[id];
-  const reason = id === "tutorial" ? null : mapLockReason(id, true);
-  const req = MAP_REQUIREMENTS[id];
-  det.innerHTML = "";
-  const h = document.createElement("h3");
-  h.textContent = L.label;
-  const p = document.createElement("p");
-  p.textContent = `Stan: ${PROG_ST_LABEL[st]}.` + (req ? ` Ścieżka prowadzi z: ${(MAPS[req] || {}).name || req}.` : "");
-  det.append(h, p);
-  if (reason && st === "locked") {
-    const r = document.createElement("p");
-    r.className = "hint";
-    r.textContent = reason;
-    det.appendChild(r);
-  }
-  if (MAPS[id] && MAPS[id].viaTransit) {
-    const t = document.createElement("p");
-    t.className = "hint";
-    t.textContent = "Wejście tylko przez transit w: " + ((MAPS[MAPS[id].viaTransit] || {}).name || MAPS[id].viaTransit) + ".";
-    det.appendChild(t);
-  }
-  if (st === "open" && MAPS[id]) {
-    det.appendChild(btn("Otwórz mapę", () => showMapDetail(id), "primary-btn"));
-  }
-}
-
 
 // === SEKCJA: TERMINAL POKŁADOWY (wpisywanie komend) ===
 // Terminal przyjmuje dowolny tekst, ale reaguje tylko na jedną komendę.
@@ -4266,7 +4184,7 @@ const UP_COST = 750, REPAIR_COST = 1000;
 function gunsmithWeapons() {
   const out = [];
   const e = save.equipped || {};
-  [["ranged", "Broń palna 1 (założona)"], ["ranged2", "Broń palna 2 (założona)"]].forEach(([slot, label]) => {
+  [["melee","Broń biała (założona)"], ["ranged", "Broń palna 1 (założona)"], ["ranged2", "Broń palna 2 (założona)"]].forEach(([slot, label]) => {
     if (!e[slot]) return;
     const id = typeof e[slot] === "string" ? e[slot] : e[slot].id;
     if (!ITEMS[id]) return;
@@ -4535,7 +4453,7 @@ function renderGunsmith() {
   const weapons = gunsmithWeapons().filter(w=>curTrader==="trader2"||ITEMS[w.id].ammo);
   const cards = countItem(save.stash, "upgrade_card") + (save.loadout ? countItem(save.loadout, "upgrade_card") : 0);
   box.innerHTML = `<h3>Ulepszanie broni <small>750 kr · naprawa ø 1000 kr · karta ulepszenia: ${cards} szt.</small></h3>`;
-  if(curTrader==="trader6")box.innerHTML="<h3>Sierżant dyżurny · optyka i magazynki</h3>";
+  if(curTrader==="trader6")box.innerHTML="<h3>Sławiński · optyka i magazynki</h3>";
   else box.insertAdjacentHTML("beforeend","<p>Warsztat Karrasa · lufy, urządzenia wylotowe i kolby</p>");
   if (!weapons.length) { box.insertAdjacentHTML("beforeend", '<div class="gs-empty">Brak broni do ulepszenia.</div>'); return; }
   const list = document.createElement("div");
@@ -4580,3 +4498,29 @@ document.addEventListener("keydown",e=>{
  if(e.key!=="/"||e.ctrlKey||e.metaKey||e.altKey||e.target.isContentEditable||/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)||!document.querySelector("#hub-trader.active:not(.workshop17)")||document.querySelector("dialog[open],.dlg-overlay"))return;
  const field=$("trader-search");if(field){e.preventDefault();field.focus();field.select()}
 });
+
+let forgeIndex21=0;
+function forge21(){
+ const box=$("forge21"),all=gunsmithWeapons();
+ forgeIndex21=Math.min(forgeIndex21,Math.max(0,all.length-1));
+ box.innerHTML=`<header class="tools21"><h2>Ulepszanie broni</h2><strong>${save.credits} kr</strong></header>`;
+ if(!all.length){box.append("Brak broni w ekwipunku i magazynie.");return}
+ const w=all[forgeIndex21],lvl=w.get()||0,mods=w.owner[w.key]||{},broken=lvl==="x";
+ const cards=countItem(save.stash,"upgrade_card")+countItem(save.loadout,"upgrade_card");
+ box.insertAdjacentHTML("beforeend",`<label>Wybierz egzemplarz<select>${all.map((v,i)=>`<option value="${i}" ${i===forgeIndex21?"selected":""}>${i+1}. ${v.name} · ${v.label} · ${v.get()==="x"?"uszkodzona":"poz. "+(v.get()||0)}</option>`).join("")}</select></label>
+ <div class="profile21">${armProfile(w.id,mods).replaceAll("wiSteel","forgeSteel").replaceAll("wiEdge","forgeEdge")}</div><p>${Object.values(mods).map(id=>ARM_PARTS[id]?.name).join(" · ")||"Konfiguracja fabryczna"}</p>
+ <div class="grid21"><article><h3>Karras · poziom broni</h3></article><article><h3>Montaż części</h3></article></div>`);
+ box.querySelector("select").onchange=e=>{forgeIndex21=+e.target.value;forge21();box.querySelector("select").focus()};
+ const [a,b]=box.querySelectorAll("article"),lock=traderGateReason("trader2");
+ a.append(lock|| (lvl===3?"Osiągnięto poziom 3.":broken?"Naprawa przywraca poziom 1.":`Poziom ${lvl} → ${lvl+1} · ${Math.round(UP_CHANCE[lvl]*100)}% szans. Porażka niszczy broń. Naprawa kosztuje ${REPAIR_COST} kr.`));
+ if(!lock&&lvl!==3){
+  const price=broken?REPAIR_COST:UP_COST;
+  a.append(btn((broken?"Napraw":"Ulepsz")+" · "+price+" kr",()=>gunsmithAct(w,broken?"repair":"buy"),"primary-btn",save.credits<price),btn("Karta · 100% ("+cards+")",()=>gunsmithAct(w,"card"),"sm",!cards));
+ }
+ b.append(btn("Statystyki",()=>inspectWeapon(w.id,w.get(),mods),"sm"));
+ if(ITEMS[w.id].ammo)for(const [id,title] of [["trader2","Karras · lufa, wylot i kolba"],["trader6","Sławiński · celownik i magazynek"]]){
+  const reason=traderGateReason(id);
+  b.append(btn(title,()=>armService(w,id),"sm",!!reason));
+  if(reason)b.append(reason);
+ }else b.append("Osprzęt jest dostępny dla broni palnej.");
+}

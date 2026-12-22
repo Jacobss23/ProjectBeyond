@@ -289,20 +289,26 @@ const DOCUMENTS = {
   "title": "Sprawdzić odstępy",
   "subtitle": "Ecru • kalka raportu Heleny Brzozy",
   "body": [
-    "Ksawery, pod etykietą z numerem partii była druga. Ktoś napisał na niej ołówkiem „Sprawdzić odstępy”. Papier pachniał tytoniem. Pamiętasz, jak na dyżurce kazali nam palić przy wyciągu?",
-    "Puściłam ludziom samą ciszę wyciętą spomiędzy sygnałów. Przy pierwszej przerwie przestawali pracować. Przy drugiej wszyscy nabierali powietrza. Jeden chłopak zdążył zanucić dwie nuty, zanim wyłączyłam głośnik.",
-    "Do rana rozdzieliłam zmiany. Maszyny mogą hałasować, ile chcą. Proszę tylko, żeby przy taśmie nikt nie śpiewał.",
-    "H. Brzoza • dopisek na odwrocie kalki: Chłopak przyszedł dziś po wypłatę. Wcale nie pamiętał melodii. Ja pamiętam."
-  ]
+    "Ksawery, prosiłeś o nazwiska tych, którzy słyszeli Szept w Helix. Dołączam listę obecności z porannej zmiany. Dopisz mnie na końcu. Byłam w sterowni i przez szybę widziałam całą halę.",
+    "O szóstej syrena dała trzy krótkie tony. Ludzie przy prasie odłożyli narzędzia. Pomyślałam, że znów pomylili sygnał rozpoczęcia pracy z alarmem. Wtedy zobaczyłam, jak wszyscy naraz nabierają powietrza. Nawet chłopak na pomoście, który od urodzenia nie słyszy na lewe ucho i zawsze staje tym bokiem do głośnika.",
+    "Zaśpiewali dwie nuty. Zamilkli na cztery sekundy. Potem od początku. Prasa dalej szła. Musiałam wybić szybkę nad wyłącznikiem, bo człowiek od awaryjnego stał z ręką na przycisku i czekał na swoją kolej.",
+    "Taśmę z Neptuna przynieśli o wpół do siódmej. Na papierze z rejestratora przerwy między tonami miały dokładnie tę samą długość co przerwy w śpiewie. Wyłączyłam radiowęzeł. Ludzie na hali śpiewali dalej.",
+    "Zeszłam do nich z dwoma kantorami. Zaczęliśmy naszą pieśń. Przy refrenie cała trójka wzięła wdech i w tę krótką ciszę znowu weszły tamte dwie nuty. Dopiero gdy podzieliłam nas na dwie grupy, udało się ich wyprowadzić. Jedna grupa trzymała dźwięk, kiedy druga oddychała.",
+    "Dziś w Ecru będę musiała to powtórzyć z dziećmi. Powiedz mi, co mam zrobić z refrenem. Sam go napisałeś. Mała Iga śpiewa go, kiedy boi się zasnąć, a ja od rana boję się chwili, w której skończy.",
+    "Helena • Na odwrocie, innym ołówkiem. Portiernia połączyła mnie z Neptunem. Odebrał mężczyzna. Pytał, skąd znam imię kobiety, której dyżur skończył się o drugiej."
+]
 },
   nosna: {
   "title": "Po trzecim sygnale",
   "subtitle": "Przekaźnik Neptuna • taśma dyżurna 04",
   "body": [
-    "02.11   Trzy krótkie sygnały z Wegi-7. Potem cisza. Zgodnie z instrukcją zostawiłam kanał otwarty do końca wachty.",
-    "02.40   Technik przyszedł po papier z rejestratora. Kazał mi zaznaczyć ołówkiem każde miejsce, w którym słyszę wdech. Zaznaczyłam trzy. Pokazał mi swoją taśmę. Kreski stały dokładnie tam, gdzie moje. Jego odbiornik był od wczoraj na stole, bez anteny.",
-    "03.06   Zrobiłam kopię dla Ecru. Na pudełku napisałam „Sprawdzić odstępy”. Oryginał oddałam. Jeśli ktoś pyta, skończyłam wachtę o drugiej."
-  ]
+    "02.11 • Wega-7 nadała trzy krótkie tony. Tak zaczyna się prośba o otwarcie kanału ratunkowego. Po trzecim sygnale powinnam usłyszeć numer statku i liczbę osób na pokładzie. Słyszałam tylko, jak ktoś łapie oddech.",
+    "02.14 • Trzy razy poprosiłam o powtórzenie. Za trzecim razem dyżurny z sąsiedniego stanowiska zdjął mi słuchawki. Powiedział, że od dwóch minut trzymam nadawanie i oddycham prosto w mikrofon. Byłam pewna, że cały czas do nich mówię.",
+    "02.26 • Odsłuchaliśmy zapis z rejestratora. Na taśmie są moje dwie pierwsze odpowiedzi. W miejscu trzeciej słychać jeszcze sześć oddechów. Mój i jego na zmianę. Przy ostatnich dwóch już razem.",
+    "02.40 • Technik odciął antenę. Puścił nam same tony. Nic. Potem wyciął je i zostawił przerwy między nimi. Wstał od stołu, żeby zatrzymać odtwarzanie. Obaj z dyżurnym zanucili ostatnie dwie nuty. Na nagraniu ich nie ma.",
+    "02.53 • Przez ten sam przekaźnik idą sygnały zmianowe dla Ecru. W wykazie odbiorców znalazłam Helix. Ich syrena ma od rana grać nową sekwencję. Próbowałam odwołać wysyłkę. Automat potwierdził odbiór cztery godziny temu.",
+    "03.06 • Wysłałam Helenie Brzozie kopię taśmy przez kuriera technicznego. Na pudełku napisałam „Sprawdzić odstępy”. Heleno, jeśli to czytasz, odłącz głośniki przed pierwszą zmianą. Zadzwoń do mnie z portierni. Chcę usłyszeć, jak mówisz moje imię."
+]
 },
   projekt_most: {
   "title": "DOKUMENTACJA PROJEKT: MOST",

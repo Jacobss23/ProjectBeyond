@@ -11,6 +11,7 @@
       "hub-raid": { fn: () => { if (typeof raidMapBack === "function") raidMapBack(); else go("hub-main"); } },
       "hub-log": { to: "hub-main" },
       "hub-docs": { to: "hub-main" },
+      "hub-forge": { to: "hub-main" },
       "hub-inv": { to: "hub-main" },
       "hub-trader": { to: "hub-main" },
       "hub-skills": { to: "hub-main" },

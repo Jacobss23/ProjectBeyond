@@ -49,3 +49,24 @@ body .reply19 .dlg-bubble::before,body .reply19 .dlg-bubble::after{left:auto;rig
 #kits19 article{background:#132735;border:1px solid #2e495d;border-radius:8px;display:flex;flex-direction:column;gap:8px;padding:14px;line-height:1.55}
 #kits19 button{margin-top:auto;white-space:normal}
 #kits19 small{font-size:.88rem;color:#a6d9cd}
+.tools21{display:flex;align-items:center;gap:8px;flex-wrap:wrap;text-align:left;padding-block:6px;border-bottom:1px solid #254159}
+.tools21>:first-child{margin-right:auto}
+.tools21 h2{margin:0;font-size:clamp(1rem,1.6vw,1.45rem)}
+.tools21 small,#forge21 strong{color:#86cce5}
+.tools21 button.sm{width:auto;margin:0;padding:9px 13px;white-space:normal;max-width:100%}
+.grid21{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,235px),1fr));gap:10px;position:relative}
+.routes21 button,#forge21 article{display:flex;flex-direction:column;align-items:stretch;gap:7px;margin:0;padding:14px;text-align:left;border:1px solid #315572;background:#0d1d2f;border-radius:8px;white-space:normal;overflow-wrap:anywhere;min-width:0;font:inherit;line-height:1.35;text-transform:none;color:#b5cce0}
+.routes21 strong{color:#eef8ff}.routes21 small{color:#68e0bc}.routes21 .locked21 small{color:#ffc281}.routes21 button:hover,.routes21 button:focus-visible{border-color:#6cd4ff;background:#142d44}
+#forge21{width:min(920px,100%);box-sizing:border-box;margin:auto;text-align:left}
+#forge21 select,#kits19 select{display:block;width:100%;padding:10px;background:#102338;color:#dbeafe;border:1px solid #365874;font:inherit;margin:6px 0 12px;box-sizing:border-box}
+#forge21 button{white-space:normal;margin:0}#forge21 h3{margin:0}
+.profile21{background:radial-gradient(ellipse,#16354a,#081321);text-align:center}.profile21 svg{width:100%;height:clamp(100px,23vh,240px)}
+#kits19{max-height:90vh;overflow:auto}
+#hub-inv.active,#hub-forge.active{gap:10px}
+#hub-inv .scr-topbar,#hub-forge .scr-topbar{margin:0}
+#kits19 .tools21{margin-bottom:12px;gap:8px 16px}
+#kits19 input[type=checkbox]{width:1em;height:1em;accent-color:#38bdf8}
+#kits19 article{min-width:0;overflow-wrap:anywhere}
+#kits19 .tools21 label{cursor:pointer}
+#hub-inv .tools21>div{min-width:0}
+@media(max-width:720px){#hub-inv .tools21>div{width:100%}#hub-inv .tools21 button.sm{flex:1 1 130px}}

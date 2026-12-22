@@ -1920,3 +1920,45 @@ if(!QUESTS.some(q=>q.id==="jana19"))QUESTS.push({
  desc:"Wynieś wodę z rajdu i ewakuuj się z Kopuły Tytana. Jana sprawdzi, czy druga zmiana dostaje wodę z tego samego obiegu.",
  reward:{credits:460,xp:85,rep:25,item:"medkit",itemQty:1}
 });
+
+// Stanowiska misji. Zmiany po wyliczeniu pozostałych celów zachowują ich lokalizacje i nagrody.
+for(const q of QUESTS){
+ if(!q.task)continue;
+ if(["q2_t5_archive","q2_t1_4","q2_t2_4","q2_t5_4","q2_t7_4"].includes(q.id)){delete q.task;continue}
+ q.desc=q.desc.replace("Przecinij","Przetnij").replace("klucz dostępu w logu","podpis na panelu")
+ .replace("w laboratorium na Tau Ceti - Fabryka Helix","w Pokoju Kontroli Fabryki Helix")
+ .replace("w silosie na Tau Ceti e","w Magazynie Łupów na Tau Ceti e")
+ .replace("do zamka szybu helowego na Tytanie","do zamka sortowni w Hali Kruszarek na Tytanie")
+ .replace("pamięć wieży w fabryce","pamięć wieży przy Piecu Plazmowym")
+ .replace("sektora Hydroponika w kopule","sterownika hydroponiki w Zdziczałym Ogrodzie Biosfery")
+ .replace("terminala lądowiska w kopule","terminala na Stacji Kolejki Szynowej w kopule")
+ .replace("Przetnij przewody w Magazynie Łupów","Podłącz przewody zasilania pancerza w Kwaterach Dowódców")
+ .replace("Przetnij przewody w szpitalu kopuły","Podłącz przewody posterunku w Szpitalu Kwarantanny")
+ .replace("zamka domu mieszkalnego","zamka w Baraku Wartowników")
+ .replace("w maszynowni kopalni Prometeusz","w Bazie Narzędziowej Górników")
+ .replace("w stosach archiwum","na Regałach z Danymi w archiwum")
+ .replace("w hali A archiwum","w Sali Katalogowej archiwum");
+ const contexts={
+  saga_trader1_1:"Odzyskaj rejestr chłodni dla Jany. Szukasz miejsca, w którym trzymano próbki Szeptu.",
+  saga_trader1_2:"Odtwórz oznaczenia fiolek z pierwszej fali. Bez kolejności pobrania Jana nie odróżni próbek.",
+  saga_trader2_1:"Karras chce porównać godzinę ewakuacji z ostatnią transmisją strzelnicy.",
+  saga_trader2_3:"Przywróć ostatnie współrzędne wieży, zanim piec nadpisze jej pamięć.",
+  saga_trader3_4:"Odzyskaj projekt Borysa z pamięci starego sterownika hydroponiki.",
+  saga_trader4_1:"Lucia szuka numeru ostatniej dostawy płyt. Kopię manifestu zachowała kolejka.",
+  saga_trader4_3:"Odtwórz porządek wpisów w księgach kaplicy. Lucia podejrzewa, że to numery transportów.",
+  saga_trader6_1:"Ustal, w którą stronę odszedł z lądowiska zaginiony patrol Sławińskiego.",
+  saga_trader8_1:"Jax szuka spisu łupu. Przywróć kolejność sektorów na taśmie magazynowej."
+ };
+ if(contexts[q.id])q.task.context=contexts[q.id];
+ const spec={
+  saga_trader3_2:["Kalibracja filtrów","Ustaw przepływ na terminalu w Kriogenicznej Grocie Helu-3, żeby odczytać parametry filtra Borysa.","l/s"],
+  saga_trader5_1:["Strojenie podsłuchu","Dostrój odbiornik Vala w laboratorium kwarantanny i odczytaj pamięć rdzenia.","kHz"],
+  saga_trader5_4:["Sygnał czarnej skrzynki","Dostrój odbiornik na polu lodowym Wegi IV, żeby odzyskać zapis czarnej skrzynki.","kHz"],
+  saga_trader7_2:["Ciśnienie szybu","Skalibruj czujniki w Kriogenicznej Grocie Helu-3 i odczytaj ostatni pomiar sprzed zalania.","kPa"],
+  saga_trader7_3:["Regulator komory","W Hali Montażowej Helix przywróć nastawy regulatora komory Thorne’a.","kPa"]
+ }[q.id];
+ if(spec){
+  Object.assign(q.task,{type:"tune",label:spec[0],brief:spec[1],unit:spec[2]});
+  q.desc=q.desc.replace(/(?:Odczytaj terminal w jaskini helowej na Tytanie|Odczytaj pamięć z rdzenia na kopule|Odczytaj czarną skrzynkę na polu lodowym Wegi IV|Włam się do zasilania sektora gazowego w Fabryce Helix)\./,spec[1]);
+ }
+}

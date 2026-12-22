@@ -3504,3 +3504,26 @@ body.mode-2d:not(.peek-right-off) #game-container.raid-wide .raid-right {
 .v2l-win .v2l-hint{font-size:14px;color:#c2d8de;overflow-wrap:anywhere}
 .v2l-win.scanning19 .v2l-grid{pointer-events:none}
 .v2l-win .v2l-grid .covered19{visibility:hidden}
+.mode-2d #objectives{max-height:24vh;overflow:auto;flex-shrink:0;overflow-wrap:anywhere}
+#objectives h3{color:#8edbff;line-height:1.35;text-transform:none}
+@media(max-width:760px){#objectives .obj-table tr{display:grid;grid-template-columns:1fr}#objectives .obj-table td:empty{display:none}}
+#station22{box-sizing:border-box;width:min(510px,94vw);max-height:92vh;overflow:auto;background:linear-gradient(145deg,#102439,#08101e);border:1px solid #39607b;color:#e3effa;border-radius:12px;padding:clamp(14px,3vw,26px);font:1rem/1.45 Karla,sans-serif;overflow-wrap:anywhere}
+#station22::backdrop{background:#010911b8}
+#station22 header,#station22 .row22{display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:space-between}
+#station22 header{border-bottom:1px solid #30445e;padding-bottom:10px;color:#89cee8}
+#station22 h2{font-size:clamp(18px,3vw,24px);margin:14px 0 4px}
+#station22 p{color:#bed1e1;margin:6px 0 16px}
+#station22 section,#station22 .cables22>div{display:grid;gap:10px}
+#station22 strong{font:600 1rem monospace;color:#cfbffa;letter-spacing:1px}
+#station22 button{font:600 1rem monospace;white-space:normal;min-width:0;width:auto;padding:10px;border-radius:6px;margin:0;text-transform:none;background:#142b41;border:1px solid #395e7e}
+#station22 button:enabled:hover,#station22 button:focus-visible{border-color:#79ebed;background:#20425a}
+#station22 button:disabled{opacity:.5}
+#station22 button.lit22{background:#76f6d5;color:#061a26;opacity:1;box-shadow:0 0 12px #64e7ce77}
+#station22 output{display:block;color:#a6e2fc;min-height:1.6em;margin-top:14px}
+#station22 .cells22,#station22 .cables22{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+#station22 .cells22 button{font-size:1.15rem;letter-spacing:2px;min-height:52px}
+#station22 .track22{height:42px;background:repeating-linear-gradient(90deg,#26394e 0 1px,#050d1c 1px 5%);position:relative;border-radius:6px}
+#station22 .track22>*{position:absolute;height:100%;background:#16775f}
+#station22 .track22 b{background:#fff;width:3px;box-shadow:0 0 7px white}
+#station22 .row22 strong{flex:1 1 152px}
+#station22 .ok22,#station22 .intel22{color:#78f3cd}
