@@ -1,0 +1,37 @@
+#armBench{margin:auto;padding:clamp(12px,3vw,30px);box-sizing:border-box;width:min(940px,96vw);max-height:94dvh;overflow:auto;background:#0d1922;color:#edf6f6;border:1px solid #496375;border-radius:12px;box-shadow:0 24px 80px #000b}
+#armBench::backdrop{background:#020811ce}
+#armBench header,#armBench footer{display:flex;align-items:center;justify-content:space-between;gap:12px;position:static;background:none;padding:0}
+#armBench footer{flex-wrap:wrap;margin-top:18px;color:#8ee4ce;font-size:14px}
+#armBench select{max-width:100%;padding:9px;color:white;background:#162631;border:1px solid #476472;border-radius:5px}
+#armBench h2{margin:6px 0;font-size:clamp(18px,3vw,28px);text-align:left;color:#fff}
+#armBench small,#armBench output{color:#a7bfca;font:12px monospace;letter-spacing:1px}
+.armStage{display:grid;grid-template-columns:1fr clamp(52px,10vw,90px);gap:10px;margin:18px 0}
+#armBench section{min-width:0;display:grid;grid-template-columns:minmax(0,1fr);place-items:center;align-content:center;position:relative;padding:30px 3% 42px;border:1px solid #344d5d;background:linear-gradient(#8ed6fa0b 1px,transparent 1px),linear-gradient(90deg,#8ed6fa0b 1px,transparent 1px),radial-gradient(#253c4a,#101f29);background-size:22px 22px,22px 22px,auto}
+#armBench svg{width:100%;height:auto;max-height:40vh;filter:drop-shadow(0 10px 7px #0008)}
+#armBench svg>g:is(:hover,:focus-visible){filter:brightness(1.45) drop-shadow(0 0 4px #61fcd7);outline:none}
+#armBench output{position:absolute;bottom:10px;color:#8ee4ce;text-align:center}
+#armBench aside{display:grid;text-align:center;align-content:center;gap:7px}
+#armBench aside span{display:grid;place-items:center;aspect-ratio:1.2;border:1px dashed #476472;border-radius:5px;color:#708799;font:14px monospace;background:#162530}
+.armData{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(136px,100%),1fr));gap:6px}
+.armData div{padding:10px;background:#182933;border-top:2px solid #486976}
+.armData strong{display:block;margin-top:6px;font-size:17px}
+@media(max-width:540px){.armData{grid-template-columns:repeat(2,1fr)}#armBench output{font-size:10px;letter-spacing:0}}
+
+#armBench .armStage:has(.armSlots){grid-template-columns:1fr clamp(94px,18vw,146px)}
+#armBench .armSlots span{aspect-ratio:auto;padding:6px 2px;background:#102633;font-size:12px;gap:3px}
+#armBench .armSlots b{color:#8ee4ce}
+.armOptions{display:grid;grid-template-columns:repeat(auto-fit,minmax(126px,1fr));gap:7px}
+.armOptions button{background:#152836;border:1px solid #405767;color:#b5cdd9;padding:10px;text-align:left}
+.armOptions strong{display:block;color:white;margin:5px 0}
+.armOptions button[aria-pressed=true]{border-color:#5cebc9;background:#16413e}
+#armBench .armWeld{overflow:hidden}
+.armFit{animation:armFit 1.4s both}
+.armWeld:after{content:"";position:absolute;inset:0;background:linear-gradient(100deg,transparent 42%,#9effe833 49%,#bcfff6aa 50%,transparent 51%);animation:armSweep .75s .7s both;pointer-events:none}
+@keyframes armFit{0%{opacity:0;transform:translate(var(--dx),var(--dy))}25%{opacity:1;transform:translate(calc(var(--dx)*.55),calc(var(--dy)*.55));filter:drop-shadow(0 0 6px cyan)}53%{transform:translate(0,0);filter:brightness(3) drop-shadow(0 0 10px #67ffdf)}100%{filter:none}}
+@keyframes armSweep{from{transform:translateX(-75%)}to{transform:translateX(75%)}}
+@media(prefers-reduced-motion:reduce){.armFit,.armWeld:after{animation:none}.armWeld:after{display:none}}
+.gs-row,.gs-btns{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.gs-row{padding:9px 0;justify-content:space-between;border-bottom:1px solid #354550}
+.gs-name small{display:block;color:#9eb4bf}
+
+#service-jump{margin-left:12px}#gunsmith-panel{scroll-margin:20px;max-height:62vh;overflow:auto}

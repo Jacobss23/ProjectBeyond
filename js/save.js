@@ -136,6 +136,11 @@ function normalizeSave(s) {
       s.traderRep[t.id] = s.traderRep[t.id] || 0;
     });
   }
+  if(!s.repAdjusted16 && typeof QUESTS!=="undefined" && QUESTS.some(q=>q.repDelta16)){
+    for(const q of QUESTS)if(q.repDelta16&&s.quests[q.id]==="completed")
+      s.traderRep[q.traderId]=(s.traderRep[q.traderId]||0)+q.repDelta16;
+    s.repAdjusted16=true;
+  }
   if (typeof initSaveBody === "function") initSaveBody(s);
 
   // Obliczenie limitu poziomu umiejętności (maxSkillCap)
@@ -550,7 +555,7 @@ function applyBackpackSize(s) {
     } else if (o.inner) {
       placeInstance(s.stash, o);
     } else {
-      addToContainer(s.stash, o.id, o.qty || 1, { up: o.up });
+      addToContainer(s.stash, o.id, o.qty || 1, { up: o.up, mods: o.mods });
     }
   });
   s.loadout.items = keep;
@@ -591,10 +596,10 @@ function equipItem(s, itemId, slot, fromCont, inst) {
     const prevId = typeof s.equipped[slot] === "string" ? s.equipped[slot] : s.equipped[slot].id;
     const prevUp = s.equipped[slot + "Up"];
     const dest = fromCont || s.stash || s.loadout;
-    const left = addToContainer(dest, prevId, 1);
+    const left = addToContainer(dest, prevId, 1, {mods:s.equipped[slot+"Mods"]});
     if (left > 0) {
       const altDest = dest === s.stash ? s.loadout : s.stash;
-      const leftAlt = addToContainer(altDest, prevId, 1);
+      const leftAlt = addToContainer(altDest, prevId, 1, {mods:s.equipped[slot+"Mods"]});
       if (leftAlt > 0) return false; // Brak miejsca na stary przedmiot
       setNewestUp(altDest, prevId, prevUp);
     } else setNewestUp(dest, prevId, prevUp);
@@ -611,6 +616,7 @@ function equipItem(s, itemId, slot, fromCont, inst) {
   }
 
   s.equipped[slot] = itemId;
+  s.equipped[slot+"Mods"]=inst?.mods?{...inst.mods}:null;
   s.equipped[slot + "Up"] = inst && inst.up !== undefined ? inst.up : null; // v.1.99.102: poziom ulepszenia zostaje przy broni
   if (slot === "backpack") syncRaidBag(s); // plecak od razu powiększa zestaw na rajd
   return true;
@@ -639,15 +645,16 @@ function unequipItem(s, slot, targetCont) {
   const dest = targetCont || s.stash || s.loadout;
 
   const upVal = s.equipped[slot + "Up"];
-  let left = addToContainer(dest, itemId, 1);
+  let left = addToContainer(dest, itemId, 1, {mods:s.equipped[slot+"Mods"]});
   if (left > 0) {
     const altDest = dest === s.stash ? s.loadout : s.stash;
-    left = addToContainer(altDest, itemId, 1);
+    left = addToContainer(altDest, itemId, 1, {mods:s.equipped[slot+"Mods"]});
     if (left > 0) return false; // Brak miejsca na odłożenie przedmiotu
     setNewestUp(altDest, itemId, upVal);
   } else setNewestUp(dest, itemId, upVal);
 
   s.equipped[slot] = null;
+  s.equipped[slot+"Mods"]=null;
   s.equipped[slot + "Up"] = null;
   if (slot === "backpack") syncRaidBag(s);
   return true;

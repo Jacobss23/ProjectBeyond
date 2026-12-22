@@ -1,0 +1,39 @@
+.orders16{margin:12px 0;background:#0b1827;border:1px solid #294156;border-radius:8px;padding:12px}
+.orders16 summary{cursor:pointer;color:#a6e9db;font-weight:bold}
+.orders16[open] .trader-quests-list{max-height:52dvh;overflow:auto;display:grid;gap:10px;padding:4px}
+.sideVoice{margin:6px 0 10px;padding:8px 12px;border-left:2px solid #59cdb8;background:#102537;color:#d7efe8;line-height:1.45}
+:is(.orders16,#quests-list) :is(.panel,.btn-row,.term-badge,h3){max-width:100%;min-width:0;box-sizing:border-box;overflow-wrap:anywhere;white-space:normal;flex-wrap:wrap}
+#hub-trader .inv-layout>.panel.scroll{overflow-x:auto;min-width:0}
+body .dlg-overlay .dlg-wrap{max-height:94dvh;overflow:auto;gap:clamp(10px,2vw,30px)}
+body .dlg-overlay .dlg-bubble{min-width:0;max-width:100%;box-sizing:border-box}
+body .dlg-overlay .dlg-choices button{white-space:normal;overflow-wrap:anywhere}
+@media(max-width:1180px){
+ #hub-trader .inv-layout{flex-direction:column}
+ #hub-trader .inv-layout>.panel.scroll,#hub-trader .inv-layout>.panel.scroll:has(#stock17){width:100%;flex:auto;box-sizing:border-box}
+}
+@media(max-width:680px){
+ #quest-tier-filter button{flex:1 1 110px}
+ #hub-trader .inv-layout>.panel.scroll{padding:7px}
+}
+@media(max-height:590px){body .dlg-overlay .dlg-portrait{height:130px;width:110px}.orders16[open] .trader-quests-list{max-height:70dvh}}
+#hub-trader.workshop17>.inv-layout{display:none!important}
+#hub-trader #gunsmith-panel{width:100%;box-sizing:border-box;max-height:74dvh;overflow:auto}
+#trader-credits{display:flex;align-items:center;flex-wrap:wrap;gap:8px;scroll-margin-top:12px}
+#stock17{container-type:inline-size}
+#stock17 :is(input,select,button){font-size:max(14px,.9rem)!important;max-width:100%;box-sizing:border-box}
+#trader-pl-body{max-height:56dvh;overflow:auto;scrollbar-gutter:stable}
+.offer17{display:grid;grid-template-columns:88px minmax(0,1fr) auto;align-items:center;gap:4px 12px;padding:12px 9px;border-bottom:1px solid #2a4352;background:#0b1520;color:#e3edf3;overflow-wrap:anywhere}
+.offer17:nth-child(even){background:#101f2c}
+.offer17:focus-within,.offer17:hover{background:#152d3c}
+.art17{display:grid;place-items:center;background:linear-gradient(140deg,#203645,#0b131e);border:1px solid #344d60;border-radius:6px;height:68px;grid-row:1/3}
+.art17 svg{width:92%;height:62px}
+.unit17,.offer17 details{color:#b4cad8;font-size:max(13px,.86rem);line-height:1.55}
+.offer17 details{grid-column:2/-1}
+.offer17 summary{cursor:pointer;color:#79cbc6}
+.pay17{display:flex;align-items:center;gap:4px;flex-wrap:wrap}
+.pay17 button,.pay17 input{min-height:36px;margin:0;padding:5px 9px;width:auto;min-width:32px}
+.pay17 input{width:62px;text-align:center;background:#08131c;color:white;border:1px solid #486071;border-radius:4px;appearance:textfield}
+.pay17 input::-webkit-inner-spin-button{appearance:none}
+.pay17 [data-buy]{min-width:126px;flex:auto;background:#17574f;border:1px solid #409b8a;color:#dafff6}
+.pay17 [data-buy]:disabled{background:#2c2529;border-color:#805047;color:#ffc6a9;opacity:1}
+@container(max-width:550px){.offer17{grid-template-columns:72px minmax(0,1fr)}.pay17{grid-column:1/-1;grid-row:3}.offer17 details{grid-row:2}}

@@ -11,6 +11,7 @@ const RAID_DOCS = [
 ];
 const MAP = MAPS[params.get("map") || "tutorial"];
 const save = loadSave();
+applyFilterChoice(save);
 if (MAP && MAP.requiresHash && !(save && save.hashImplemented)) {
   window.location.replace("hideout.html");
 }
@@ -444,13 +445,13 @@ function rollLoot(tableName, rolls) {
       w: (og && e.id === "ration" ? e.w / 0.6 : e.w) * (ITEMS[e.id] && ITEMS[e.id].rarity === "rare" ? st.rareMult : 1),
     }));
   if (!table.length) return [];
-  const total = table.reduce((s, e) => s + e.w, 0);
   const found = [];
   for (let i = 0; i < rolls; i++) {
-    let r = Math.random() * total;
+    let r = Math.random() * table.reduce((sum,e)=>sum+e.w,0);
     for (const entry of table) {
       r -= entry.w;
       if (r <= 0) {
+        entry.w *= .28; // tylko kopia tabeli dla tej partii łupu
         let qty = randInt(entry.min, entry.max);
         // Stos procentowy: ile z pełnego stosu (np. [0.33, 0.7])
         if (entry.pct && ITEMS[entry.id] && ITEMS[entry.id].stack) {
@@ -2240,7 +2241,7 @@ function finish(success) {
       });
       raid.bag.items.filter((r) => !ITEMS[r.id]?.quest).forEach((r) => {
         if (r.inner) placeInstance(save.stash, r);
-        else addToContainer(save.stash, r.id, r.qty, { up: r.up });
+        else addToContainer(save.stash, r.id, r.qty, { up: r.up, mods: r.mods });
       });
       if (success && MAP.tutorial && !save.tutorialDone) {
         addToContainer(save.stash, "ration", 5);

@@ -34,11 +34,17 @@ function ensureDialogueStyle() {
     .dlg-bubble::before { content: ""; position: absolute; left: -10px; top: 40px; width: 0; height: 0; border-top: 9px solid transparent; border-bottom: 9px solid transparent; border-right: 10px solid var(--btn-border); }
     .dlg-bubble::after { content: ""; position: absolute; left: -7px; top: 41px; width: 0; height: 0; border-top: 8px solid transparent; border-bottom: 8px solid transparent; border-right: 9px solid var(--btn-bg); }
     .dlg-name { font-family: "Orbitron", "Chakra Petch", sans-serif; font-size: 0.8rem; color: var(--accent-glow); text-transform: uppercase; letter-spacing: 1px; margin-bottom: 8px; }
-    .dlg-text { font-size: 1.05rem; line-height: 1.4; min-height: 2.6em; }
+    .dlg-text { white-space: pre-line; max-height:40vh; overflow:auto; overflow-wrap:anywhere; font-size: 1.05rem; line-height: 1.4; min-height: 2.6em; }
     .dlg-narr { font-style: italic; opacity: 0.8; }
     .dlg-choices { display: flex; flex-direction: column; gap: 6px; margin-top: 6px; }
     .dlg-choices button { text-align: left; background: rgba(15, 23, 42, 0.8); color: var(--text-color); border: 1px solid var(--btn-border); padding: 7px 10px; font-family: "Karla", sans-serif; font-size: 0.95rem; cursor: pointer; }
     .dlg-choices button:hover { border-color: var(--accent-glow); box-shadow: 0 0 10px rgba(139, 92, 246, 0.3); }
+    @media(max-width:640px),(max-height:440px){
+      .dlg-wrap{gap:10px;flex-direction:column;max-height:95dvh;overflow:auto}
+      .dlg-portrait{height:clamp(60px,22dvh,145px);width:115px;font-size:30px}
+      .dlg-bubble{min-width:0;box-sizing:border-box;width:min(92vw,480px)}
+      .dlg-bubble::before,.dlg-bubble::after{display:none}
+    }
     .dlg-hint { margin-top: 10px; font-family: "Share Tech Mono", monospace; font-size: 0.7rem; color: rgba(224, 242, 254, 0.45); text-align: right; }
   `;
   document.head.appendChild(st);
@@ -47,7 +53,7 @@ function ensureDialogueStyle() {
 function playDialogue(id, onEnd) {
   const src = DIALOGUES[id];
   if (!src || !src.length) {
-    if (onEnd) onEnd();
+    if (onEnd) onEnd([]);
     return;
   }
   ensureDialogueStyle();
@@ -100,6 +106,7 @@ function playDialogue(id, onEnd) {
   function showChoice(line) {
     stopTyping();
     choicePending = true;
+    ov.querySelector(".dlg-hint").style.display="none";
     textEl.textContent = "";
     nameEl.textContent = (CHARACTERS.player && CHARACTERS.player.name) || "Ty";
     portraitEl.style.backgroundImage = "none";
@@ -113,7 +120,7 @@ function playDialogue(id, onEnd) {
         choicePending = false;
         choicesEl.style.display = "none";
         // Wybór zamienia się w linię gracza i odtwarza tylko odpowiedzi tej opcji
-        lines.splice(idx, 1, { speaker: "player", text: opt.text }, ...(opt.lines || []));
+        lines.splice(idx, 1, { speaker: "player", text: opt.text, result:opt.result }, ...(opt.lines || []));
         showLine();
       });
       choicesEl.appendChild(b);
@@ -123,6 +130,7 @@ function playDialogue(id, onEnd) {
   }
 
   function showLine() {
+    textEl.scrollTop=0;
     const line = lines[idx];
     if (line.choice) return showChoice(line);
     choicesEl.style.display = "none";
@@ -149,7 +157,7 @@ function playDialogue(id, onEnd) {
     stopTyping();
     document.removeEventListener("keydown", onKey);
     ov.remove();
-    if (onEnd) onEnd();
+    if (onEnd) onEnd(lines);
   }
 
   function next() {
@@ -165,7 +173,13 @@ function playDialogue(id, onEnd) {
   }
 
   function onKey(e) {
-    if (e.key === "Escape") return end();
+    if (e.key === "Escape"){
+      if(choicePending)return;
+      const decision=lines.findIndex((l,i)=>i>=idx&&l.choice);
+      if(decision>=0){idx=decision;return showLine();}
+      return end();
+    }
+    if(choicePending)return;
     if (e.key === "Enter" || e.key === " ") {
       e.preventDefault();
       next();

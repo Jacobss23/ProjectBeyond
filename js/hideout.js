@@ -1,5 +1,6 @@
 // === SEKCJA: INICJALIZACJA ===
 const save = loadSave();
+applyFilterChoice(save);
 const st = save ? playerStats(save) : null;
 const say = termLog;
 
@@ -9,8 +10,8 @@ let stashView = null;
 let loadView = null;
 let pocketView = null;
 let sellView = null;
-let traderView = null;
-let traderContainer = null;
+
+
 const trader = () => TRADERS.find((t) => t.id === curTrader) || TRADERS[0];
 
 if (!save) {
@@ -702,6 +703,7 @@ function renderInvInfo() {
   const inLoad = sel && sel.view === loadView;
   const buttons = [];
   if (sel && (sel.view === stashView || sel.view === loadView || sel.view === pocketView)) {
+    if(ITEMS[sel.inst.id]?.type==="weapon"){const {id,up}=sel.inst;buttons.push(btn("Inspekcja broni",()=>inspectWeapon(id,up,sel.inst.mods),"sm"));}
     buttons.push(btn("Obróć (R)", () => rotateSelected(), "ghost"));
     buttons.push(btn(inLoad ? "Do magazynu" : "Do zestawu", () => moveBetween(sel.view, inLoad ? stashView : loadView, sel.inst)));
     if (ITEMS[sel.inst.id]?.container) buttons.push(btn("Otwórz kontener", () => openContainer(sel.view, sel.inst), "primary-btn"));
@@ -850,17 +852,17 @@ function renderSellInfo() {
   const sel = getSelected();
   const buttons = [];
   if (sel) {
-    if (sel.view === traderView) {
-      const price = buyPrice(sel.inst.id);
-      buttons.push(btn(`Kup 1 (${price} kr)`, () => buyFromTrader(sel.inst), "primary-btn", save.credits < price));
-    } else {
+
+
+
+
       const it = ITEMS[sel.inst.id];
       if (it.quest || it.container) buttons.push(btn("Nie na sprzedaż", () => {}, "ghost", true));
       else {
         buttons.push(btn(`Sprzedaj 1 (${sellPrice(sel.inst.id)} kr) [X]`, () => sell(sel.inst, 1)));
         if (sel.inst.qty > 1) buttons.push(btn(`Cały stos (${sellPrice(sel.inst.id) * sel.inst.qty} kr) [Shift+X]`, () => sell(sel.inst, sel.inst.qty), "ghost"));
       }
-    }
+
   }
   infoInto($("sell-info"), sel, buttons);
 }
@@ -980,8 +982,7 @@ function traderDetail(wrap, id) {
   const qs = QUESTS.filter((q) => q.traderId === id && !q.isMain);
   const countT = (t) => qs.filter((q) => q.tier === t).length;
   const finalT = (t) => qs.find((q) => q.tier === t && q.phase === "final");
-  const t1 = traderTierThreshold(id, 1);
-  const t2 = traderTierThreshold(id, 2);
+
   det.innerHTML = "";
   const h = document.createElement("h3");
   h.textContent = tr.name;
@@ -1000,11 +1001,8 @@ function traderDetail(wrap, id) {
   for(const m of Object.values(MAPS))if(m.unlock?.trader===id){
     add(m.name+" · Tier "+m.unlock.tier+(m.viaTransit?" · przejście z kopalni":"")+(m.unlock.code?" · wymagany kod dokumentacji":""));
   }
-  if (tier < 1) add(`Tier 1: zdobyj ${t1} rep. Zrób zlecenia Tier 0 (w sumie: ${countT(0)}).`);
-  if (tier < 2) add(`Tier 2: zdobyj ${t2} rep. Zrób zlecenia Tier 1 (w sumie: ${countT(1)}).`);
-  if (tier < 3) add(`Tier 3: zdobyj ${TRADER_TIER_THRESHOLDS[3]} rep. Zrób zlecenia Tier 2 (w sumie: ${countT(2)}).`);
-  if (finalT(1)) add(`Finał Tier 1: ${finalT(1).title}`);
-  if (finalT(2)) add(`Finał Tier 2: ${finalT(2).title}`);
+  add("Pierwsze dwie misje główne dają po 105 pkt reputacji.");
+  for(let n=0;n<3;n++)add(`Poziom ${n+1} · ${traderTierThreshold(id,n+1)} rep. · ${countT(n)} pobocznych · ${finalT(n)?.title||""}`);
   if (tier >= 3) add("Najwyższy poziom zaufania (Tier 3) osiągnięty.");
   det.append(h, p, stat, ul);
 }
@@ -1118,8 +1116,8 @@ function renderTrader() {
   $("tpc-open").onclick = () => openTraderProfile();
   $("trader-credits").textContent = `Kredyty: ${save.credits} kr`;
 
-  // Stworzenie kontenera siatki dla handlarza z uwzględnieniem odblokowanego Tieru
-  traderContainer = newContainer(8, 6, false);
+
+
   let currentStock = [];
   if (Array.isArray(tr.stock)) {
     currentStock = tr.stock;
@@ -1129,21 +1127,20 @@ function renderTrader() {
     }
   }
 
-  currentStock = currentStock.filter(id=>!deckBlocked(tr.id,id));
-  currentStock.forEach((itemId) => {
-    if (ITEMS[itemId]) {
-      addToContainer(traderContainer, itemId, 1);
-    }
-  });
 
-  traderView = mountGrid($("trader-grid"), traderContainer, {
-    onSelect: (inst) => {
-      renderTraderItemInfo(inst);
-    },
-    onQuickMove: (inst) => buyFromTrader(inst),
-    canMoveIn: () => false,
-    canPick: () => false,
-  });
+
+
+
+
+
+
+
+
+
+
+
+
+
 
   // Renderuj zlecenia tego konkretnego handlarza w oknie handlu
   renderTraderQuestsInShop(tr);
@@ -1151,29 +1148,35 @@ function renderTrader() {
   renderTraderPriceList(currentStock);
 }
 
-// Czytelna lista oferty pod siatką: nazwa, cena, ile masz, przycisk „Kup” (kolor = czy cię stać)
+let shop17={};
 let traderOnlyAffordable = false;
 function toggleAffordable(v) { traderOnlyAffordable = !!v; renderTrader(); }
 let traderSort = "price-asc";
 let traderSearch = "";
 let lastTraderStock = [];
 function renderTraderPriceList(stock) {
+  if(shop17.seller!==curTrader){shop17={seller:curTrader,kind:"all",qty:{}};traderSearch=""}
   lastTraderStock = stock;
-  const grid = $("trader-grid");
-  let box = $("trader-pricelist");
-  if (!box) { box = document.createElement("div"); box.id = "trader-pricelist"; box.style.cssText = "margin-bottom:10px;"; grid.before(box); }
+  const box = $("stock17");
+
+
+
+
   // Szkielet (nagłówek z filtrami + tabela) budujemy raz, żeby wpisywanie w szukajkę nie traciło fokusu
   if (!$("trader-pl-body")) {
     box.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;flex-wrap:wrap;">`
       + `<b id="trader-pl-title"></b>`
       + `<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">`
-      + `<input id="trader-search" type="search" placeholder="Szukaj..." style="width:130px;font-size:0.85rem;">`
+      + `<select id="shop-kind" aria-label="Kategoria"><option value="all">Wszystko</option><option value="weapon">Broń</option><option value="ammo">Amunicja</option><option value="wear">Wyposażenie</option><option value="consumable">Użytkowe</option><option value="other">Pozostałe</option></select><input id="trader-search" type="search" placeholder="Szukaj..." style="width:130px;font-size:0.85rem;">`
       + `<select id="trader-sort" style="font-size:0.85rem;"><option value="price-asc">Cena ↑</option><option value="price-desc">Cena ↓</option><option value="name">Nazwa A–Z</option></select>`
       + `<label style="font-size:0.85rem;cursor:pointer;"><input type="checkbox" id="trader-affordable-chk"> tylko na co mnie stać</label></div></div>`
-      + `<div class="tp-wrap"><table class="tp-table"><thead><tr><th>Przedmiot</th><th class="r">Cena</th><th class="r">Masz</th><th></th></tr></thead><tbody id="trader-pl-body"></tbody></table></div>`;
+      + `<div id="trader-pl-body"></div>`;
     $("trader-search").oninput = (e) => { traderSearch = e.target.value; fillTraderPriceRows(); };
     $("trader-sort").onchange = (e) => { traderSort = e.target.value; fillTraderPriceRows(); };
   }
+  $("shop-kind").value=shop17.kind;
+  $("shop-kind").onchange=e=>{shop17.kind=e.target.value;fillTraderPriceRows()};
+
   const chk = $("trader-affordable-chk");
   chk.checked = traderOnlyAffordable;
   chk.onchange = () => toggleAffordable(chk.checked);
@@ -1188,25 +1191,74 @@ function fillTraderPriceRows() {
   const uniq = [...new Set(stock)].filter((id) => ITEMS[id]);
   $("trader-pl-title").textContent = `Oferta (${uniq.length})`;
   const q = traderSearch.trim().toLowerCase();
-  let rows = uniq.map((id) => {
-    const price = buyPrice(id), ok = save.credits >= price, room = !!findSpot(save.stash, id);
-    return { id, name: ITEMS[id].name, price, ok, room, have: countItem(save.stash, id) + countItem(save.loadout, id) };
+  let rows = uniq.filter(id=>{
+    const t=ITEMS[id].type;
+    const k=["armor","helmet","backpack","mod"].includes(t)?"wear":["weapon","ammo","consumable"].includes(t)?t:"other";
+    return shop17.kind==="all"||shop17.kind===k;
+  }).map((id) => {
+    const price = buyPrice(id), ok = save.credits >= price;
+    return { id, name: ITEMS[id].name, price, ok, have: countItem(save.stash, id) + countItem(save.loadout, id) };
   }).filter((r) => (!traderOnlyAffordable || r.ok) && (!q || r.name.toLowerCase().includes(q)));
   if (traderSort === "price-desc") rows.sort((a, b) => b.price - a.price);
   else if (traderSort === "name") rows.sort((a, b) => a.name.localeCompare(b.name, "pl"));
   else rows.sort((a, b) => a.price - b.price);
-  body.innerHTML = (rows.length ? rows.map((r) => `<tr style="border-top:1px solid rgba(148,163,184,.2);">`
-      + `<td style="padding:5px 0;">${r.name}</td>`
-      + `<td style="text-align:right;color:${r.ok ? "#4ade80" : "#f87171"};font-weight:bold;">${r.price} kr</td>`
-      + `<td style="text-align:right;color:#94a3b8;">${r.have}</td>`
-      + `<td style="text-align:right;padding-left:8px;"><button class="sm" data-buy="${r.id}" ${r.ok && r.room ? "" : "disabled"} title="${!r.room ? "Brak miejsca w magazynie" : !r.ok ? "Za mało kredytów" : "Kup 1 szt."}">Kup</button></td></tr>`).join("")
-      : `<tr><td colspan="4" style="padding:8px 0;color:#94a3b8;">Nic nie pasuje do filtra.</td></tr>`);
-  body.querySelectorAll("button[data-buy]").forEach((b) => { b.onclick = () => buyFromTrader({ id: b.dataset.buy }, 1); });
+  $("trader-pl-title").textContent="Oferta · "+rows.length+" / "+uniq.length;
+  body.innerHTML = rows.map(({id,name,price,have})=>{
+    const weapon=ITEMS[id].type==="weapon";
+    const icon=ITEM_ICONS[id]||name.slice(0,2);
+    return `<article class="offer17" data-id="${id}">
+      <div class="art17" aria-hidden="true">${icon}</div>
+      <div><strong>${name}</strong><div class="unit17">${price} kr / szt. · Masz ${have}</div>
+      ${weapon?'<button class="sm ghost" data-inspect>Inspekcja</button>':''}</div>
+      <div class="pay17">
+        <button aria-label="Zmniejsz ilość" data-less>−</button>
+        <input aria-label="Ilość – ${name}" type="number" step="1" min="1" value="${shop17.qty[id]||1}">
+        <button aria-label="Zwiększ ilość" data-more>+</button>
+        <button data-buy></button>
+      </div>
+      <details><summary>Parametry</summary>${itemStats(id).join("<br>")}</details>
+    </article>`;
+  }).join("")||"Brak ofert dla tych filtrów.";
+  body.querySelectorAll(".offer17").forEach(row=>{
+    const id=row.dataset.id, price=buyPrice(id);
+    const get=s=>row.querySelector(s), field=get("input"), buy=get("[data-buy]");
+    const less=get("[data-less]"), more=get("[data-more]");
+    field.max=Math.min(999,Math.floor(save.credits/price));
+    function update(){
+      const n=Number(field.value), valid=Number.isInteger(n)&&n>=1&&n<=999;
+      if(valid) shop17.qty[id]=n;
+      less.disabled=n<=1;
+      more.disabled=n>=Number(field.max);
+      buy.disabled=true;
+      if(!valid) buy.textContent="Wpisz 1–999";
+      else if(n*price>save.credits) buy.textContent="Brak "+(n*price-save.credits)+" kr";
+      else if(!fitsShop17(id,n)) buy.textContent="Brak miejsca";
+      else {buy.disabled=false;buy.textContent="Kup · "+n*price+" kr"}
+    }
+    field.oninput=update;
+    less.onclick=()=>{field.value=Math.max(1,Math.floor(+field.value)-1);update()};
+    more.onclick=()=>{field.value=Math.max(1,Math.floor(+field.value)+1);update()};
+    buy.onclick=()=>{update();if(!buy.disabled)buyFromTrader({id},Number(field.value))};
+    if(get("[data-inspect]")) get("[data-inspect]").onclick=()=>inspectWeapon(id,null,{});
+    update();
+  });
 }
+function fitsShop17(id,n){
+  const copy={...save.stash,items:save.stash.items.map(it=>({...it}))};
+  return addToContainer(copy,id,n)===0;
+}
+
+
+
+
+
+
+
+
 
 // Wymiana (barter): oferty tradera na karty dostępu, płatne rzadkimi przedmiotami z magazynu/zestawu.
 function renderBarter(tr, tLvl) {
-  const host = $("trader-grid") && $("trader-grid").parentElement;
+  const host = $("stock17") && $("stock17").parentElement;
   if (!host) return;
   host.querySelectorAll(".barter-box").forEach((el) => el.remove());
   const offers = (tr.barter || []).filter((o) => tLvl >= o.tier);
@@ -1248,7 +1300,7 @@ function barterTrade(trId, idx) {
 }
 
 function renderTraderQuestsInShop(tr) {
-  // Panel zleceń w oknie handlu usunięty (1.99.64); zlecenia są w Misjach Handlarzy
+  // Panel i dziennik korzystają z tych samych warunków dostępności.
   const box = document.querySelector("#hub-trader .trader-quests-list");
   const title = $("trader-quests-title");
   if (!box || !title) return;
@@ -1259,7 +1311,7 @@ function renderTraderQuestsInShop(tr) {
   box.innerHTML = "";
 
   save.quests = save.quests || {};
-  autoAcceptQuests();
+
 
   const topRow = document.createElement("div");
   topRow.className = "btn-row";
@@ -1270,7 +1322,7 @@ function renderTraderQuestsInShop(tr) {
   const visibleQuests = QUESTS.filter((q) => q.traderId === tr.id).filter((q) => {
     const st = save.quests[q.id] || "available";
     if (st === "completed") return showCompletedQuests;
-    return st === "active";
+    return st === "active" || getQuestAvailability(q,save)==="available";
   });
 
   if (!visibleQuests.length) {
@@ -1387,14 +1439,15 @@ function sortStash() {
   const st = save.stash;
   const tmp = newContainer(st.w, st.h, false);
   const typeOrder = { weapon: 0, armor: 1, container: 2, consumable: 2, ammo: 3, tool: 4, valuable: 5, junk: 6 };
-  // Kontenery (z zawartością) zostają osobnymi instancjami; zwykłe przedmioty łączymy w stacki
-  const boxes = st.items.filter((o) => o.inner);
-  const stacks = {};
-  st.items.filter((o) => !o.inner).forEach((o) => (stacks[o.id] = (stacks[o.id] || 0) + o.qty));
-  const entries = [
-    ...boxes.map((o) => ({ id: o.id, inst: o })),
-    ...Object.keys(stacks).map((id) => ({ id, qty: stacks[id] })),
-  ];
+  // Przenoś osobne egzemplarze z UID, ulepszeniem i zawartością. Sumuj tylko stosy.
+  const entries=[], stacks=new Map();
+  for(const inst of st.items){
+    const id=inst.id;
+    if(inst.inner || ITEMS[id]?.type==="weapon" || stackMax(id)===1 || inst.up!=null){
+      entries.push({id,inst});
+    }else stacks.set(id,(stacks.get(id)||0)+inst.qty);
+  }
+  for(const [id,qty] of stacks)entries.push({id,qty});
   entries.sort((a, b) => {
     const ta = typeOrder[ITEMS[a.id]?.type] ?? 9;
     const tb = typeOrder[ITEMS[b.id]?.type] ?? 9;
@@ -1414,83 +1467,85 @@ function sortStash() {
   say("Magazyn posortowany.", "hit");
 }
 
-function renderTraderItemInfo(inst) {
-  const box = $("sell-info");
-  if (!inst) return renderSellInfo();
-  box.innerHTML = "";
 
-  const it = ITEMS[inst.id];
-  if (!it) return;
 
-  const h = document.createElement("h3");
-  h.textContent = `${it.name}`;
-  if (it.quest) {
-    const qb = document.createElement("span");
-    qb.className = "quest-badge-tag";
-    qb.textContent = "QUEST";
-    h.appendChild(qb);
-  }
-  box.appendChild(h);
 
-  itemStats(inst.id).forEach((t) => {
-    const p = document.createElement("p");
-    p.textContent = t;
-    box.appendChild(p);
-  });
 
-  const unitPrice = buyPrice(inst.id);
-  const maxQty = it.stack || 3;
-  let selectedQty = 1;
 
-  const sliderBox = document.createElement("div");
-  sliderBox.style.margin = "10px 0";
-  sliderBox.style.padding = "8px";
-  sliderBox.style.background = "rgba(15, 23, 42, 0.7)";
-  sliderBox.style.border = "1px solid rgba(56, 189, 248, 0.3)";
-  sliderBox.style.borderRadius = "4px";
 
-  const labelRow = document.createElement("div");
-  labelRow.style.display = "flex";
-  labelRow.style.justifyContent = "space-between";
-  labelRow.style.fontSize = "0.88rem";
-  labelRow.style.marginBottom = "6px";
 
-  const qtyTitle = document.createElement("span");
-  qtyTitle.textContent = "Wybierz ilość do zakupu:";
-  const qtyVal = document.createElement("span");
-  qtyVal.style.fontWeight = "bold";
-  qtyVal.style.color = "#38bdf8";
-  qtyVal.textContent = "1 szt.";
-  labelRow.append(qtyTitle, qtyVal);
 
-  const slider = document.createElement("input");
-  slider.type = "range";
-  slider.min = "1";
-  slider.max = maxQty.toString();
-  slider.value = "1";
-  slider.className = "trader-qty-slider";
-  slider.style.width = "100%";
-  const fillSlider = () => slider.style.setProperty("--p", ((slider.value - slider.min) / ((slider.max - slider.min) || 1) * 100) + "%");
-  slider.addEventListener("input", fillSlider); fillSlider();
 
-  const buyBtn = btn(`Kup 1 szt. (${unitPrice} kr)`, () => buyFromTrader(inst, selectedQty), "primary-btn", save.credits < unitPrice);
 
-  slider.oninput = () => {
-    selectedQty = parseInt(slider.value, 10);
-    qtyVal.textContent = `${selectedQty} szt.`;
-    const totalPrice = unitPrice * selectedQty;
-    buyBtn.textContent = `Kup ${selectedQty} szt. (${totalPrice} kr)`;
-    buyBtn.disabled = save.credits < totalPrice;
-  };
 
-  sliderBox.append(labelRow, slider);
-  box.appendChild(sliderBox);
 
-  const row = document.createElement("div");
-  row.className = "btn-row";
-  row.appendChild(buyBtn);
-  box.appendChild(row);
-}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 // Dynamiczny rynek: ceny zmieniają się z każdym rajdem (liczba zakończonych rajdów = "dzień")
 function marketMult(trId) {
@@ -1517,12 +1572,12 @@ function selectTrader(id) {
 }
 
 function buyFromTrader(inst, qty = 1) {
-  if (!inst) return;
+  if (!inst||!lastTraderStock.includes(inst.id)||!Number.isInteger(qty)||qty<1) return;
   const id = inst.id;
-  if(deckBlocked(curTrader,id))return say("Dostawa wstrzymana.","warn");
   const unit = buyPrice(id), price = unit * qty;
   if (save.credits < price) return say(`Za mało kredytów: brakuje ${price - save.credits} kr (cena ${price} kr).`, "warn");
-  // addToContainer zwraca liczbę sztuk, które się nie zmieściły: płacimy tylko za to, co weszło do magazynu
+  if(qty>999||!fitsShop17(id,qty))return say("Brak miejsca na całą partię.", "warn");
+  shop17.qty[id]=1;
   const left = addToContainer(save.stash, id, qty), bought = qty - left;
   if (bought <= 0) return say("Brak miejsca w magazynie.", "warn");
   const cost = unit * bought;
@@ -2583,7 +2638,7 @@ function clearLoadout() {
       if (placeInstance(save.stash, o)) left.push(o);
       return;
     }
-    if (addToContainer(save.stash, o.id, o.qty, { up: o.up })) left.push(o);
+    if (addToContainer(save.stash, o.id, o.qty, { up: o.up, mods: o.mods })) left.push(o);
   });
   save.loadout.items = left;
   say("Zestaw odłożony do magazynu.");
@@ -2717,25 +2772,6 @@ document.addEventListener("click", () => {
 });
 let showCompletedQuests = false;
 
-// Nowe zlecenia przyjmują się automatycznie (bez przycisku)
-function autoAcceptQuests() {
-  save.quests = save.quests || {};
-  save.questNew = save.questNew || {};
-  let count = 0;
-  QUESTS.forEach((q) => {
-    // Misje główne przyjmujesz tylko w rozmowie z handlarzem
-    if (q.isMain) return;
-    if ((save.quests[q.id] || "available") !== "available") return;
-    if (getQuestAvailability(q, save) !== "available") return;
-    save.quests[q.id] = "active";
-    save.questNew[q.id] = true;
-    count++;
-  });
-  if (count > 0) {
-    writeSave(save);
-    say(count === 1 ? "Nowe zlecenie od handlarza." : `Nowe zlecenia od handlarzy: ${count}.`, "hit");
-  }
-}
 
 // Ładny checkbox „Pokaż ukończone”
 function makeCompletedToggle() {
@@ -2770,18 +2806,10 @@ function getQuestAvailability(q, s) {
   if (status === "completed") return "completed";
   if (status === "active") return "active";
 
-  // Misje główne: u jednego handlarza tylko jedna główna naraz, w kolejności z listy MAIN_QUESTS
-  if (q.isMain) {
-    const sibs = QUESTS.filter((x) => x.isMain && x.traderId === q.traderId);
-    const idx = sibs.indexOf(q);
-    if (sibs.some((x) => x !== q && (s.quests[x.id] || "available") === "active")) return "locked_main";
-    if (sibs.slice(0, idx).some((x) => s.quests[x.id] !== "completed")) return "locked_main";
-    return "available";
-  }
-
+  if(q.isMain)return storyOpen(q,s)?"available":"locked_main";
   // Sprawdź czy handlarz odblokował dany tier
   const traderLvl = typeof getTraderTier === "function" ? getTraderTier(s, q.traderId) : 0;
-  if (q.tier !== undefined && q.tier !== null && traderLvl < q.tier) {
+  if (q.tier !== undefined && q.tier !== null && traderLvl < q.tier+1) {
     return "locked_tier";
   }
 
@@ -2811,7 +2839,7 @@ function getQuestAvailability(q, s) {
 
 function filterQuestStatus(status) {
   questFilterStatus = status;
-  ["ready", "active"].forEach((st) => {
+  ["ready", "active","main","side","running"].forEach((st) => {
     const b = $(`qfilter-${st}`);
     if (b) {
       if (st === status) b.classList.remove("ghost");
@@ -2822,6 +2850,7 @@ function filterQuestStatus(status) {
 }
 
 function createQuestCard(q, tr, status) {
+  if(save.contractDecisions?.[q.id])q={...q,reward:questPayout(q,save.contractDecisions[q.id])};
   const panel = document.createElement("div");
   panel.className = "panel" + (q.isMain ? " main-quest-card" : "");
   panel.style.borderLeft = `4px solid ${tr.color || "#38bdf8"}`;
@@ -2831,17 +2860,22 @@ function createQuestCard(q, tr, status) {
   top.style.justifyContent = "space-between";
   top.style.alignItems = "center";
   top.style.marginBottom = "6px";
+  top.style.flexWrap="wrap";
 
   const titleH = document.createElement("h3");
   titleH.style.margin = "0";
   titleH.textContent = q.title;
+  if(q.isMain){
+    const chain=QUESTS.filter(x=>x.isMain&&x.traderId===q.traderId);
+    titleH.textContent=(chain.findIndex(x=>x.id===q.id)+1)+" / "+chain.length+" · "+q.title;
+  }
 
   const badge = document.createElement("span");
   badge.className = "term-badge";
   badge.style.borderColor = tr.color || "#38bdf8";
   badge.style.color = tr.color || "#38bdf8";
 
-  let tierLabel = q.isMain ? "MISJA GŁÓWNA" : `TIER ${q.tier}`;
+  let tierLabel = q.isMain ? "MISJA GŁÓWNA" : `POBOCZNA · TIER ${q.tier+1}`;
   if (q.phase === "final") tierLabel += " // OSTATECZNA";
 
   const statusLabel = status === "completed" ? "ZAKOŃCZONE" : status === "active" ? "W TRAKCIE" : "DOSTĘPNE";
@@ -2894,6 +2928,10 @@ function createQuestCard(q, tr, status) {
   const desc = document.createElement("p");
   desc.style.margin = "4px 0 8px 0";
   desc.textContent = q.desc;
+  if(!q.isMain){
+    const voice=document.createElement("blockquote");
+    voice.textContent="„"+sideLine(q)+"”";voice.className="sideVoice";desc.prepend(voice);
+  }
 
   // Postęp wymaganych zasobów
   const reqBox = document.createElement("div");
@@ -2980,6 +3018,7 @@ function createQuestCard(q, tr, status) {
     rewardText += `, ${ITEMS[q.reward.item].name}${q.reward.itemQty > 1 ? ` x${q.reward.itemQty}` : ""}`;
   }
   if (q.reward.bonusItem && ITEMS[q.reward.bonusItem]) rewardText += `, ${ITEMS[q.reward.bonusItem].name}`;
+  if(closingOffers[q.id]&&status!=="completed")rewardText+=" · Przy odbiorze wybierzesz dodatkowo 250 kr lub 75 XP";
   rewardBox.textContent = rewardText;
 
   // Przyciski akcji
@@ -2992,6 +3031,8 @@ function createQuestCard(q, tr, status) {
     doneLabel.style.fontWeight = "bold";
     doneLabel.textContent = "[ZLECENIE WYKONANE I ODEBRANE]";
     actionRow.appendChild(doneLabel);
+  } else if (!q.isMain&&status==="available"){
+    actionRow.appendChild(btn("Przyjmij zlecenie",()=>takeSide(q),"primary-btn"));
   } else if (q.isMain && status === "available") {
     actionRow.appendChild(btn("Porozmawiaj z handlarzem", () => playOfferDialogue(q), "primary-btn"));
   } else if (status === "active") {
@@ -3041,7 +3082,7 @@ function renderQuests() {
   if (!box || typeof QUESTS === "undefined") return;
   box.innerHTML = "";
   save.quests = save.quests || {};
-  autoAcceptQuests();
+
 
   const slot = $("qchk-slot");
   if (slot) {
@@ -3051,6 +3092,7 @@ function renderQuests() {
 
   renderQuestLocSelect();
   const list = QUESTS.filter((q) => {
+    if(questFilterStatus==="main"&&!q.isMain||questFilterStatus==="side"&&q.isMain||questFilterStatus==="running"&&save.quests[q.id]!=="active")return false;
     if (questLocFilter !== "all" && !questMapSet(q).includes(questLocFilter)) return false;
     const avail = getQuestAvailability(q, save);
     if (avail.startsWith("locked")) return false;
@@ -3059,17 +3101,16 @@ function renderQuests() {
     if (status === "completed") return showCompletedQuests;
 
     if (questFilterStatus === "ready") return status === "active" && questReady(q);
-    if (q.isMain && status === "available") return true; // do przyjęcia w rozmowie
+    if(status==="available")return true;
     return status === "active";
   });
 
   if (!list.length) {
-    box.innerHTML = save.tutorialDone && questFilterStatus !== "ready" && !showCompletedQuests
-      ? `<p class="hint">Brak aktywnych zleceń. Samouczek zaliczony: nowa mapa <strong>Tytan - Kopuła Nowy Ereb</strong> jest już otwarta. Wybierz ją na ekranie rajdu, a zlecenia handlarzy pojawią się w miarę postępów.</p>`
-      : `<p class="hint">Brak zleceń w tym widoku.</p>`;
+    box.innerHTML='<p class="hint">'+(questFilterStatus==="side"?"Brak ofert dla tych filtrów. Sprawdź poziom reputacji i ukończ wcześniejsze etapy w drzewie handlarzy.":"Brak misji dla wybranych filtrów.")+'</p>';
     return;
   }
 
+  list.sort((a,b)=>Number(!!b.isMain)-Number(!!a.isMain)||Number(save.quests[b.id]==="active")-Number(save.quests[a.id]==="active"));
   list.forEach((q) => {
     const tr = TRADERS.find((t) => t.id === q.traderId) || { name: "Handlarz", color: "#38bdf8" };
     const status = save.quests[q.id] || "available";
@@ -3095,9 +3136,11 @@ function questKillsDone(q) {
   return true;
 }
 
-function turnInQuest(questId) {
-  const q = QUESTS.find((x) => x.id === questId);
-  if (!q || save.quests[questId] !== "active") return;
+function turnInQuest(questId,result) {
+  const base=QUESTS.find(x=>x.id===questId);
+  if(!base||closingOffers[questId]&&!["pay","lesson"].includes(result))return;
+  const q={...base,reward:questPayout(base,result)};
+  if (save.quests[questId] !== "active") return;
   if (!questKillsDone(q)) return notifyUser(`Najpierw pokonaj: ${killTargetLabel(q)}.`, true);
   if (q.mustExtract && !(save.questExtract || {})[q.id]) {
     const mapName = (MAPS[q.mustExtract] || {}).name || q.mustExtract;
@@ -3158,6 +3201,7 @@ function turnInQuest(questId) {
     addToContainer(save.stash, q.reward.bonusItem, 1);
   }
 
+  if(result)(save.contractDecisions??={})[questId]=result;
   save.quests[questId] = "completed";
   if (q.isMain) advanceGameDate(7); // każde zakończone zadanie główne: +7 dni
   if (save.questCarry) delete save.questCarry[questId];
@@ -3170,7 +3214,11 @@ function turnInQuest(questId) {
   const prevTier = typeof getTraderTier === "function" ? getTraderTier(save, q.traderId) : 0;
   const repGain = q.reward.rep || 30;
   save.traderRep[q.traderId] = (save.traderRep[q.traderId] || 0) + repGain;
-  deckMail(q.traderId,"Rozliczenie zlecenia „"+q.title+"”. Zapisuję +"+repGain+" reputacji. "+deckVoices[Number(q.traderId.slice(-1))-1]);
+  const note=MAIN_DIALOGS[q.id]?.mail||deckVoices[Number(q.traderId.slice(-1))-1];
+  const payout=[q.reward.credits+' kr',q.reward.xp+' XP','+'+repGain+' rep.'];
+  if(ITEMS[q.reward.item])payout.push(ITEMS[q.reward.item].name+' ×'+(q.reward.itemQty||1));
+  if(ITEMS[q.reward.bonusItem])payout.push(ITEMS[q.reward.bonusItem].name);
+  deckMail(q.traderId,note+' • '+q.title+' · '+payout.join(' · '));
   const newTier = typeof getTraderTier === "function" ? getTraderTier(save, q.traderId) : 0;
 
   const trObj = TRADERS.find((t) => t.id === q.traderId);
@@ -3333,37 +3381,65 @@ function ensureCharacters() {
     CHARACTERS[t.id] = CHARACTERS[t.id] || { name: t.name, portrait: null };
   });
   CHARACTERS.player = { name: (save && save.name) || "Ty", portrait: null };
+  CHARACTERS.brief = {name:"Dziennik • cele misji",portrait:null};
   CHARACTERS.narrator = { name: "", portrait: null };
 }
 
 // Linie z danych: t = handlarz, n = narrator, p = gracz; wybory zostają jako choice
-function mainDialogLines(q, part) {
-  const d = (typeof MAIN_DIALOGS !== "undefined" && MAIN_DIALOGS[q.id]) || null;
-  if (!d || !d[part]) {
-    // Zlecenia bez osobnej rozmowy: krótkie zlecenie z opisu
-    return part === "offer"
-      ? [{ speaker: q.traderId, text: q.desc }]
-      : [{ speaker: q.traderId, text: "Dobra robota. Oto twoja nagroda." }];
+function crewBrief(q,pending=false){
+  const lines=[], held=save.questCarry?.[q.id]||{};
+  if(q.needModule&&(!pending||moduleLevel(save,q.needModule.id)<q.needModule.level))
+    lines.push((SHIP_MODULES.find(m=>m.id===q.needModule.id)?.name||q.needModule.id)+' • poz. '+q.needModule.level);
+  if(q.task&&(!pending||!save.taskDone?.[q.id])){
+    const m=MAPS[q.task.map];
+    lines.push(q.task.label+' • '+m.name+' / '+m.nodes[q.task.node].name);
   }
-  const mapLine = (l) => {
-    const speaker = l.k === "t" ? q.traderId : l.k === "n" ? "narrator" : "player";
-    return { speaker, text: l.text };
-  };
-  // Trader przedstawia się tylko przy pierwszej rozmowie
-  const met = !!(save.metTraders && save.metTraders[q.traderId]);
-  save.metTraders = save.metTraders || {};
-  save.metTraders[q.traderId] = true;
-  const dropIntro = (text) => (met ? (text || "").replace(/\s*Jestem [^.]*\.\s*/, " ").trim() : text);
-  const connect = [{ speaker: "narrator", text: "Połączenie wideo nawiązane." }];
-  return connect.concat(d[part].map((l) => {
-    if (l.choice) {
-      // Każda opcja ma własne odpowiedzi (lines), odtwarzane tylko po jej wybraniu
-      return { choice: l.choice.map((o) => ({ label: o.label, text: o.text, lines: (o.lines || []).map(mapLine) })) };
-    }
-    const out = mapLine(l);
-    if (out.speaker === q.traderId) out.text = dropIntro(out.text);
-    return out;
-  }));
+  if(q.kill&&(!pending||!save.kills?.[q.kill]))lines.push('Cel • '+ENEMIES[q.kill].name);
+  if(q.killsWithHelmet){
+    const n=q.killsWithHelmet.count-(pending?save.helmetKills||0:0);
+    if(n>0)lines.push('Załóż '+ITEMS[q.killsWithHelmet.helmet].name+' i pokonaj wrogów • '+n);
+  }
+  const list=[];
+  for(const r of q.req){
+    const have=Math.min(questItemHeld(q,r),contractNeedsRaid(q,r)?held[r.id]||0:Infinity);
+    const n=r.qty-(pending?have:0);
+    if(n>0)list.push(ITEMS[r.id].name+' ×'+n);
+  }
+  if(list.length)lines.push('Do wyniesienia z rajdu • '+list.join(', '));
+  if(q.mustExtract&&(!pending||!save.questExtract?.[q.id]))lines.push('Ewakuacja • '+MAPS[q.mustExtract].name);
+  return lines;
+}
+function crewIntro(id){
+  save.metTraders??={};
+  if(save.metTraders[id])return [];
+  save.metTraders[id]=true;
+  return [{speaker:id,text:CREW_VOICE[id].intro}];
+}
+function mainDialogLines(q,part){
+  const id=q.traderId,voice=CREW_VOICE[id],d=MAIN_DIALOGS[q.id];
+  const t=text=>({speaker:id,text}),p=text=>({speaker:'player',text});
+  if(!d)return [t(part==='offer'?q.desc:'Potwierdzam odbiór.')];
+  if(part==="done")return settleLines(q,[t(d.end),p(d.follow),t(d.answer)]);
+  const goals=crewBrief(q);
+  const items=goals.filter(x=>x.startsWith('Do wyniesienia'));
+  const actions=goals.filter(x=>!items.includes(x));
+  const choice=[
+    {label:d.ask,text:d.ask,lines:[t(d.reply)]},
+    {label:voice.ask,text:voice.ask,lines:[t(voice.reply),...[actions,items].filter(a=>a.length).map(a=>({speaker:'brief',text:a.join('\n')}))]}
+  ];
+  const past=save.contractDecisions||{};
+  const reply={
+    q1_titan_tissue:past.q0_supplies==="lesson"?"Ten szew z wczoraj trzyma. Pomarańcza ma się świetnie. Z pacjentem z Izolacji jest gorzej.":null,
+    saga_trader2_1:past.mt_trader2_terminal==="lesson"?"Pamiętasz siódemkę na starej trójce? Widziałem dziś drugą taką, na kwicie z Tau.":null,
+    saga_trader4_1:past.mt_trader4_terminal==="lesson"?"Dziewczyna z Hab-4 mówi, że przeszliście ten skrót suchą nogą. Nieźle. Mnie do dziś skrzypi lewy but.":null,
+    saga_trader5_1:past.mt_trader5_terminal==="lesson"?"Znowu przydała się sztuczka z odbiciem. Tym razem złapałem w szybie numer nadajnika.":null
+  }[q.id];
+  const lines=[...crewIntro(id),...(reply?[t(reply)]:[]),t(d.start),{choice}];
+  if(q.id==="q1_titan_filter")lines.push(t("Jeszcze jedno. Mógłbym puścić drugi obwód do kuchni. Masz miejsce na dwa przewody?"),{choice:[
+    {label:"Wezmę przewody z rajdu.  ·  +2 przewody, +200 kr",text:"Dorzucę dwa przewody. Kuchnia też musi oddychać.",result:"wires",lines:[t("Dopisuję dwieście. Kucharz obiecał mi za to miesiąc zupy. Odważny człowiek.")]},
+    {label:"Zostańmy przy filtrze.  ·  Bez zmian",text:"Borys, ledwo mieszczę filtr.",result:"standard",lines:[t("Jasne, nie upychaj go na siłę. Jak pęknie ramka, to po robocie.")]}
+  ]});
+  return lines;
 }
 
 // Co jeszcze blokuje oddanie głównej misji (null = gotowa do oddania)
@@ -3400,8 +3476,14 @@ function acceptMainQuest(q) {
 function playOfferDialogue(q) {
   ensureCharacters();
   DIALOGUES["main_offer_" + q.id] = mainDialogLines(q, "offer");
-  rememberDialog(q.traderId, DIALOGUES["main_offer_" + q.id]);
-  playDialogue("main_offer_" + q.id, () => acceptMainQuest(q));
+  playDialogue("main_offer_" + q.id, lines => {
+    rememberDialog(q.traderId, lines.filter(l=>!l.choice));
+    const option=lines.find(l=>l.result)?.result;
+    if(q.id==="q1_titan_filter"&&option&&getQuestAvailability(q,save)==="available"){
+      (save.contractDecisions??={})[q.id]=option;applyFilterChoice(save);
+    }
+    acceptMainQuest(q);
+  });
 }
 
 function playDoneDialogue(q) {
@@ -3409,8 +3491,12 @@ function playDoneDialogue(q) {
   if (blocker) return say(blocker, "warn");
   ensureCharacters();
   DIALOGUES["main_done_" + q.id] = mainDialogLines(q, "done");
-  rememberDialog(q.traderId, DIALOGUES["main_done_" + q.id]);
-  playDialogue("main_done_" + q.id, () => turnInQuest(q.id));
+  playDialogue("main_done_"+q.id, lines=>{
+    const result=lines.find(l=>l.result)?.result;
+    if(closingOffers[q.id]&&!result)return;
+    rememberDialog(q.traderId,lines.map(({speaker,text})=>({speaker,text})));
+    turnInQuest(q.id,result);
+  });
 }
 
 // „Połącz się”: oddanie aktywnej misji, przyjęcie nowej misji albo krótka rozmowa
@@ -3434,12 +3520,21 @@ function connectTrader(tr) {
   // 3. Aktywne główne zlecenie, którego gracz jeszcze nie skończył: przypomnienie bez nazwy zlecenia
   const blockedMain = myQuests.find((q) => q.isMain && save.quests[q.id] === "active" && mainBlocker(q));
   if (blockedMain) {
-    return playIdleDialogue(tr, `Czego chcesz? ${blockerHint(blockedMain)}`);
+    const pending=crewBrief(blockedMain,true);
+    return playIdleDialogue(tr,CREW_VOICE[tr.id].wait,pending);
   }
 
-  // 4. Kwestie klimatyczne TRADER_IDLE
-  const lines = (typeof TRADER_IDLE !== "undefined" && TRADER_IDLE[tr.id]) || ["Nie mam dla ciebie żadnych wiadomości."];
-  playIdleDialogue(tr, lines[Math.floor(Math.random() * lines.length)]);
+  const pool=CREW_VOICE[tr.id].idle;
+  save.crewRecent??={};
+  let bag=save.crewRecent[tr.id]??=[];
+  if(!bag.length){
+    bag.push(...pool);
+    const last=lastDialogOf(tr.id)?.at(-1)?.text;
+    if(bag.includes(last))bag.push(...bag.splice(bag.indexOf(last),1));
+    const pick=Math.floor(Math.random()*(bag.length-(bag.at(-1)===last?1:0)));
+    return playIdleDialogue(tr,bag.splice(pick,1)[0]);
+  }
+  playIdleDialogue(tr,bag.splice(Math.floor(Math.random()*bag.length),1)[0]);
 }
 
 // Ile z wymaganych przedmiotów gracz już ma (magazyn, zestaw lub wyniesione z rajdów)
@@ -3449,16 +3544,6 @@ function questProgress(q) {
     const have = Math.min(contractNeedsRaid(q,r)?carried[r.id]||0:Infinity,questItemHeld(q,r));
     return sum + Math.min(r.qty, have);
   }, 0);
-}
-
-// Naturalna podpowiedź dla gracza, czego brakuje do oddania zlecenia
-function blockerHint(q) {
-  if (!questKillsDone(q)) return "Wróć, gdy pokonasz cel zlecenia.";
-  if (q.needModule && moduleLevel(save, q.needModule.id) < q.needModule.level) return "Wróć, gdy ulepszysz wymagany moduł.";
-  if (q.task && !(save.taskDone || {})[q.id]) return "Wróć, gdy wykonasz zadanie w rajdzie.";
-  if(q.mustExtract&&!save.questExtract?.[q.id])return "Ewakuuj się z lokacji "+MAPS[q.mustExtract].name+".";
-  const inHand = q.req.every((r) => questItemHeld(q,r)>=r.qty);
-  return inHand ? "Wróć, gdy wyniesiesz z rajdu wymagane przedmioty." : "Wróć, gdy zdobędziesz wymagane przedmioty.";
 }
 
 // Ostatni dialog każdego handlarza zapisany w save (sama rozmowa, bez przyjęcia/oddania zlecenia).
@@ -3483,9 +3568,9 @@ function replayLastDialogue(tr) {
   playDialogue("replay_" + tr.id);
 }
 
-function playIdleDialogue(tr, text) {
+function playIdleDialogue(tr, text, pending=[]) {
   ensureCharacters();
-  DIALOGUES["connect_" + tr.id] = [{ speaker: tr.id, text }];
+  DIALOGUES["connect_" + tr.id] = [...crewIntro(tr.id),{speaker:tr.id,text},...pending.map(text=>({speaker:'brief',text}))];
   rememberDialog(tr.id, DIALOGUES["connect_" + tr.id]);
   playDialogue("connect_" + tr.id);
 }
@@ -4148,13 +4233,13 @@ function gunsmithWeapons() {
     if (!e[slot]) return;
     const id = typeof e[slot] === "string" ? e[slot] : e[slot].id;
     if (!ITEMS[id]) return;
-    out.push({ name: ITEMS[id].name, label, id, get: () => save.equipped[slot + "Up"] ?? null, set: (v) => { save.equipped[slot + "Up"] = v; } });
+    out.push({ name: ITEMS[id].name, label, id, owner:save.equipped, key:slot+"Mods", get: () => save.equipped[slot + "Up"] ?? null, set: (v) => { save.equipped[slot + "Up"] = v; } });
   });
   [["stash", save.stash], ["loadout", save.loadout]].forEach(([where, cont]) => {
     if (!cont || !cont.items) return;
     cont.items.forEach((inst) => {
       if (!ITEMS[inst.id] || ITEMS[inst.id].type !== "weapon") return;
-      out.push({ name: ITEMS[inst.id].name, label: where === "stash" ? "Magazyn" : "Zestaw", id: inst.id, get: () => (inst.up === undefined ? null : inst.up), set: (v) => { inst.up = v; } });
+      out.push({ name: ITEMS[inst.id].name, label: where === "stash" ? "Magazyn" : "Zestaw", id: inst.id, owner:inst, key:"mods", get: () => (inst.up === undefined ? null : inst.up), set: (v) => { inst.up = v; } });
     });
   });
   return out;
@@ -4366,20 +4451,54 @@ function gunsmithAct(ref, mode) {
     say(`Karta ulepszenia: ${ref.name} do poziomu ${next}.`, "hit");
   }
 }
+let workshop17=null;
 function renderGunsmith() {
-  const host = $("hub-trader");
-  if (!host) return;
-  let box = $("gunsmith-panel");
-  if (curTrader !== "trader2") { if (box) box.remove(); return; }
-  if (!box) {
-    box = document.createElement("div");
-    box.id = "gunsmith-panel";
-    box.className = "panel gunsmith-panel";
-    host.appendChild(box);
+  const host=$("hub-trader");
+  if(!host)return;
+  let box=$("gunsmith-panel");
+  $("service-jump")?.remove();
+  const enabled=["trader2","trader6"].includes(curTrader);
+  if(!enabled||workshop17!==curTrader)workshop17=null;
+  host.classList.toggle("workshop17",!!workshop17);
+  if(!enabled){box?.remove();return}
+  const jump=btn(workshop17?"← Wróć do sklepu":curTrader==="trader2"?"Warsztat · lufy i kolby":"Warsztat · celowniki i magazynki",()=>{
+    workshop17=workshop17?null:curTrader;
+    renderGunsmith();
+    $("service-jump").focus();
+    $("trader-credits").scrollIntoView({block:"start"});
+  });
+  jump.id="service-jump";
+  jump.setAttribute("aria-expanded",String(!!workshop17));
+  $("trader-credits").appendChild(jump);
+  if(!workshop17){box?.remove();return}
+  if(!box){
+    box=document.createElement("div");
+    box.id="gunsmith-panel";
+    box.className="panel gunsmith-panel";
+    $("trader-credits").after(box);
   }
-  const weapons = gunsmithWeapons();
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+  const weapons = gunsmithWeapons().filter(w=>curTrader==="trader2"||ITEMS[w.id].ammo);
   const cards = countItem(save.stash, "upgrade_card") + (save.loadout ? countItem(save.loadout, "upgrade_card") : 0);
   box.innerHTML = `<h3>Ulepszanie broni <small>750 kr · naprawa ø 1000 kr · karta ulepszenia: ${cards} szt.</small></h3>`;
+  if(curTrader==="trader6")box.innerHTML="<h3>Sierżant dyżurny · optyka i magazynki</h3>";
+  else box.insertAdjacentHTML("beforeend","<p>Warsztat Karrasa · lufy, urządzenia wylotowe i kolby</p>");
   if (!weapons.length) { box.insertAdjacentHTML("beforeend", '<div class="gs-empty">Brak broni do ulepszenia.</div>'); return; }
   const list = document.createElement("div");
   list.className = "gs-list";
@@ -4388,9 +4507,12 @@ function renderGunsmith() {
     const row = document.createElement("div");
     row.className = "gs-row";
     const lvl = up == null ? "" : upLevelSvg(up);
-    row.innerHTML = `<div class="gs-name"><span class="gs-lvl">${lvl}</span>${w.name}<small>${w.label}</small></div>`;
+    row.innerHTML = `<div class="gs-name"><span class="gs-lvl">${lvl}</span>${w.name}<small>${w.label} · ${Object.values(w.owner[w.key]||{}).map(k=>ARM_PARTS[k]?.name).join(" / ")||"Fabryczna"}</small></div>`;
     const btns = document.createElement("div");
     btns.className = "gs-btns";
+    btns.appendChild(btn("Inspekcja",()=>inspectWeapon(w.id,w.get(),w.owner[w.key]),"sm"));
+    if(ITEMS[w.id].ammo)btns.appendChild(btn("Modyfikuj",()=>armService(w,curTrader),"sm"));
+    if(curTrader==="trader6"){row.appendChild(btns);list.appendChild(row);return;}
     const mk = (txt, mode, enabled) => { const b = document.createElement("button"); b.className = "sm"; b.textContent = txt; b.disabled = !enabled; b.onclick = () => gunsmithAct(gunsmithWeapons()[idx], mode); btns.appendChild(b); };
     mk(up === "x" ? "Napraw (1000 kr)" : `Ulepsz (750 kr)`, up === "x" ? "repair" : "buy", up !== 3);
     mk("Użyj karty", "card", cards > 0 && up !== 3);

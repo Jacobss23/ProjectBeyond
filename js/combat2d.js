@@ -145,7 +145,11 @@ function v2cRollDmg(w, spec, pellet) {
   const acc = activeAccelerator(w), accMul = acc && acc.dmgBonus ? 1 + acc.dmgBonus + 0.035 * acc.tier : 1; // Akcelerator AX: +10/20/30% + 3,5% za tier
   const accFlat = acc ? [2, 3, 4][(acc.tier || 1) - 1] : 0; // Akcelerator AX: stałe +2/+3/+4 obrażeń
   const upM = upDmgMul(upOfWeapon(w)); // v.1.99.102: poziom ulepszenia broni
-  const v = Math.round(v2cArr(w.dmg, 6) * 1.5 * upM * (spec.dmgMul || 1) * (pellet ? (spec.pelletMul || 1) : 1) * (save.globalBuffs?.nebula > 0 ? 1.1 : 1) * statMul * adr * crit * accMul) + accFlat;
+  // Przy oddychaniu na postoju precyzyjne strzały mają stabilne obrażenia.
+  const roll=!spec.melee && Array.isArray(w.dmg)
+    ? Math.round(w.dmg[0]+(w.dmg[1]-w.dmg[0])*(.38+.24*gunFX.steady))
+    : v2cArr(w.dmg,6);
+  const v = Math.round(roll * 1.5 * upM * (spec.dmgMul || 1) * (pellet ? (spec.pelletMul || 1) : 1) * (save.globalBuffs?.nebula > 0 ? 1.1 : 1) * statMul * adr * crit * accMul) + accFlat;
   V2C.lastCrit = crit > 1; // znacznik krytyka dla ostatniego rzutu obrażeń
   return Number.isFinite(v) ? Math.max(1, v) : 1;
 }
@@ -360,7 +364,12 @@ function v2cApplyHit(en, dmg, crit) {
 
 // Kierunek celowania: mysz (tryb Mysz) albo najbliższy wróg w zasięgu (tryb Auto), w razie braku - kierunek patrzenia
 // Zasięg broni palnej z umiejętności Broń Palna (+12% na 15)
-function v2cRangeOf(spec) { return spec.range * ((st && st.rangedRangeMul) || 1); }
+function armActiveSlot(){
+ const choice=raid.autoFighting?raid.autoWeaponChoice:raid.activeWeaponChoice||save.equipped?.activeWeapon;
+ return choice==="ranged2"?"ranged2":"ranged";
+}
+function raidMods(){return save.equipped?.[armActiveSlot()+"Mods"]||{}}
+function v2cRangeOf(spec){return spec.range*((st&&st.rangedRangeMul)||1)*(raidMods().barrel==="long"?1.2:1)}
 function v2cAimDir(spec) {
   if (getAimMode() === "mouse" && V2C.mouse) {
     const dx = V2C.mouse.x + (V2D.camX || 0) - V2D.x, dy = V2C.mouse.y + (V2D.camY || 0) - V2D.y, d = Math.hypot(dx, dy) || 1;
@@ -381,33 +390,42 @@ function v2cAimDir(spec) {
   return V2D.face || { x: 1, y: 0 };
 }
 
+// Odległość środka celu od najbliższego punktu wycinka koła.
+function meleeContact(f){
+ if(f.node!==raid.node || !f.hit)return;
+ const reach=f.reach+(V2D.R||14)*1.15;
+ for(const en of v2cRoomEnemies()){
+  if(!en.alive||f.hit.has(en))continue;
+  const x=en.x-f.x,y=en.y-f.y,r=en.r||14,d=Math.hypot(x,y);
+  if(d>reach+r)continue;
+  const angle=Math.atan2(y,x)-f.a;
+  const diff=Math.max(0,Math.abs(Math.atan2(Math.sin(angle),Math.cos(angle)))-f.arc/2);
+  const along=d*Math.cos(diff);
+  if(Math.hypot(d*Math.sin(diff),along-Math.max(0,Math.min(reach,along)))>r+1e-6||!r8Clear(en.x,en.y,f.x,f.y))continue;
+  f.hit.add(en);
+  const md=f.spec.jabDmg?v2dMeleeMod(f.spec.jabDmg):v2cRollDmg(f.w,f.spec,false);
+  const protectedHit=en.invuln||en.shield>0;
+  v2cApplyHit(en,md,V2C.lastCrit);
+  if(protectedHit)continue;
+  if(v2cIsRanged(en)){en.meleeSlowT=1.5;en.lockOn=null;en.shotsLeft=0;en.cool=Math.max(en.cool||0,.48)}
+  const heavy=f.style==="chop";
+  if(heavy&&!en.boss&&!en.dummy){en.kbx*=1.6;en.kby*=1.6;}
+  fxRing(en.x,en.y,heavy?"#ffb358":"#b9fff4",heavy?24:13);
+  if(f.hit.size===1){gunSound(heavy?79:145,.12,.1,en.x,950);V2FX.hitstop=Math.max(V2FX.hitstop||0,heavy?.047:.022)}
+ }
+}
 function v2cMelee(spec, w) {
   const dir = v2cAimDir(spec);
   const base = Math.atan2(dir.y, dir.x);
-  const half = (spec.arc / 2) * Math.PI / 180;
-  const jabs = spec.jabs || 1;
-  const gap = 0.13;
-  for (let j = 0; j < jabs; j++) {
-    v2cRoomEnemies().forEach((en) => {
-      if (!en.alive) return;
-      if(!r8Clear(en.x,en.y))return;
-      // Trafienie = dokładnie to, co rysuje animacja: zasięg liczony do krawędzi wroga, łuk poszerzony o jego promień
-      const dx = en.x - V2D.x, dy = en.y - V2D.y, dist = Math.max(1, Math.hypot(dx, dy)), er = en.r || 14;
-      if (dist - er - (V2D.R || 14) * 1.15 > spec.reach) return; // zasięg od krawędzi postaci = długość stożka
-      let da = Math.atan2(dy, dx) - base;
-      da = Math.atan2(Math.sin(da), Math.cos(da));
-      if (Math.abs(da) > half + Math.asin(Math.min(1, er / dist))) return;
-      if (en.shield > 0) { /* tarcza: wróg nie może uniknąć ciosu */ }
-      else if (en.human && Math.random() < 0.3) { fxNum(en.x, en.y - 18, "UNIK", "#67e8f9"); return; }
-      else if (Math.random() < v2cMeleeDodgeChance(en)) { fxNum(en.x, en.y - 18, "UNIK", "#67e8f9"); return; }
-      if (Math.random() < Math.min(0.98, (w.acc || 0.85) + (save.globalBuffs?.nebula > 0 ? 0.12 : 0))) {
-        const md = spec.jabDmg ? v2dMeleeMod(spec.jabDmg) : v2cRollDmg(w, spec, false);
-        v2cApplyHit(en, md, V2C.lastCrit);
-        if (v2cIsRanged(en)) en.meleeSlowT = 1.5; // dystansowy po ciosie wręcz: -50% prędkości przez 1.5 s
-      }
-    });
-    const dur = Math.max(0.08, spec.dur || spec.cool * 0.4);
-    V2C.flashes.push({ melee: true, style: spec.style || "swing", col: spec.col || "226,232,240", wait: j * gap, x: V2D.x, y: V2D.y, a: base, reach: spec.reach, arc: spec.arc * Math.PI / 180, t: dur, dur });
+  const jabs=spec.jabs||1,dur=Math.max(.12,spec.dur||spec.cool*.4);
+  const reverse=V2C.reverse=!V2C.reverse;
+  gunSound(spec.style==="chop"?95:220,.14,.045,V2D.x,1350);
+  for(let j=0;j<jabs;j++){
+    const f={melee:true,node:raid.node,style:spec.style||"swing",col:spec.col||"226,232,240",
+      wait:j*.13,x:V2D.x,y:V2D.y,a:base,reach:spec.reach,arc:spec.arc*Math.PI/180,t:dur,dur,
+      reverse,spec,w,hit:new Set()};
+    V2C.flashes.push(f);
+    if(!j)meleeContact(f);
   }
   // Nóż do rzucania: dodatkowy mały odłamek leci w kierunku ataku (3–8 obrażeń, krótki zasięg)
   if (w && v2cItemId(w) === "knife_throw") {
@@ -476,7 +494,9 @@ function v2cShoot(spec, w) {
     const accSave = acc && acc.ammoSave ? Math.random() < acc.ammoSave : false; // Akcelerator AX: szansa, że strzał nie zużyje amunicji
     const upW = upOfWeapon(w), upSave = typeof upW === "number" ? [0, 0.03, 0.04, 0.06][upW] : 0; // v.1.99.102: zachowanie amunicji wg poziomu
     const upDouble = upW === "x" && Math.random() < 0.05; // ø: 5% na podwójne zużycie
-    if (!ammoSaved() && !accSave && !(Math.random() < upSave) && !raid.testAmmo) removeById(raid.bag, w.ammo, upDouble ? 2 : 1); // tryb testowy: nieskończona amunicja
+    const counter=armActiveSlot()+"Feed";
+    const free=raidMods().mag==="reserve" && (raid[counter]=((raid[counter]||0)+1)%6)===0;
+    if (!free && !ammoSaved() && !accSave && !(Math.random() < upSave) && !raid.testAmmo) removeById(raid.bag, w.ammo, upDouble ? 2 : 1); // tryb testowy: nieskończona amunicja
   }
   const aim = v2cAimDir(spec);
   const base = Math.atan2(aim.y, aim.x);
@@ -485,15 +505,19 @@ function v2cShoot(spec, w) {
   const n = spec.pellets || 1;
   const spreadDeg = gunSpread(spec,w);
   const isOrbit = v2cItemId(w) === "rifle_orbit";
-  const sp = (n > 1 ? 520 : 640) * (v2cItemId(w) === "rifle_choir" ? 1.4 : 1) * (isOrbit ? 0.85 * 0.85 : 1); // Karabin Chóru: pociski +40%; Orbit: -15% prędkości (łącznie 2x -15%)
+  const sp = (raidMods().barrel==="long"?1.15:1)*(n > 1 ? 520 : 640) * (v2cItemId(w) === "rifle_choir" ? 1.4 : 1) * (isOrbit ? 0.85 * 0.85 : 1); // Karabin Chóru: pociski +40%; Orbit: -15% prędkości (łącznie 2x -15%)
   for (let i = 0; i < n; i++) {
-    const a = base + (Math.random() * 2 - 1) * spreadDeg * Math.PI / 180;
+    const pattern=[0,.32,-.44,.59,-.76,.88,-.92,.48];
+    if(!V2C.recoil&&Math.hypot(V2D.vx||0,V2D.vy||0)<=8)gunFX.step=0;
+    const offset=n>1?2*i/(n-1)-1:pattern[(gunFX.step||0)%pattern.length];
+    if(n===1)gunFX.step=(gunFX.step||0)+1;
+    const a = base + offset * spreadDeg * Math.PI / 180;
     const dmg = Math.max(1, Math.round(v2cRollDmg(w, spec, n > 1) * chargeMul * (isOrbit ? 0.825 : 1))); // Orbit: -17,5% obrażeń
     const crit = V2C.lastCrit;
     const isPl = spec === V2C_WEAPON.plasma;
     if (v2cItemId(w) === "rifle_choir") for (let k = 0; k < 4; k++) V2C.wisps.push(v2cWisp(V2D.x + Math.cos(a) * 18, V2D.y + Math.sin(a) * 18, "#9ca3af"));
     const lk = v2cBulletLook(w);
-    V2C.bullets.push({ x: V2D.x, y: V2D.y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, from: "p", col: lk.col, bw: lk.bw, tr: lk.tr, rr: lk.rr, plasma: isPl, wait: isPl ? 0.12 : 0, chargeT: 0.12, life: v2cRangeOf(spec) / sp, dmg, crit, acc: Math.min(0.98, (w.acc || 0.8) * (st && st.rangedAcc ? st.rangedAcc : 1) + (save.globalBuffs?.nebula > 0 ? 0.12 : 0)) });
+    V2C.bullets.push({ x: V2D.x, y: V2D.y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, from: "p", col: lk.col, bw: lk.bw, tr: lk.tr, rr: lk.rr, plasma: isPl, wait: isPl ? 0.12 : 0, chargeT: 0.12, life: v2cRangeOf(spec) / sp, dmg, crit });
   }
   if (isOrbit) {
     V2C.orbitShots = (V2C.orbitShots || 0) + 1;
@@ -518,8 +542,8 @@ function v2cShoot(spec, w) {
   gunSound(hz,tail,.15,V2D.x,filter);
   gunFX.delay=.11;
   gunFX.steady=0;
-  V2C.recoil=Math.min(spec.recoilMax||6,V2C.recoil+kick*r8Arms()*(R8.aim?.72:1)*(st?.rangedRecoilMul||1));
-  V2C.cool = (spec.auto ? spec.cool : Math.max(spec.cool, 0.3)) * (v2cItemId(w) === "rifle_orbit" ? 1.25 : 1); // Orbit: przerwa między strzałami +25% // broń półautomatyczna/bolt: min. 0.3 s między strzałami
+  V2C.recoil=Math.min(spec.recoilMax||6,V2C.recoil+kick*(raidMods().muzzle==="brake"?.75:1)*r8Arms()*(R8.aim?.72:1)*(st?.rangedRecoilMul||1));
+  V2C.cool = (raidMods().mag==="feed"?.88:1)*(spec.auto ? spec.cool : Math.max(spec.cool, 0.3)) * (v2cItemId(w) === "rifle_orbit" ? 1.25 : 1); // Orbit: przerwa między strzałami +25% // broń półautomatyczna/bolt: min. 0.3 s między strzałami
   V2D.face = aim;
   if (typeof v2dOnShot === "function") v2dOnShot(aim, kick);
 }
@@ -528,14 +552,18 @@ function v2cShoot(spec, w) {
 function v2cFireUpdate(dt) {
   V2C.cool -= dt;
   if(R8.shock>.26){V2C.queued=false;return;}
-  if (V2C.mHeld && V2C.cool <= 0 && is2DActive()) { const mel = v2cMeleeWeapon(); v2cSwing(mel.spec, mel.w); } // LPM przytrzymany: zamach wręcz
+  V2C.tap=Math.max(0,(V2C.tap||0)-dt);
+  if ((V2C.mHeld||V2C.tap>0) && V2C.cool <= 0 && is2DActive()) { V2C.tap=0; const mel = v2cMeleeWeapon(); v2cSwing(mel.spec, mel.w); } // LPM przytrzymany: zamach wręcz
   gunFX.mark=Math.max(0,gunFX.mark-dt);
   gunFX.lock=(gunFX.lock||0)-dt;
   const recovery=Math.max(0,dt-gunFX.delay);
   gunFX.delay=Math.max(0,gunFX.delay-dt);
-  V2C.recoil=Math.max(0,V2C.recoil-10*recovery);
+  V2C.recoil=Math.max(0,V2C.recoil-(raidMods().stock==="brace"?13.5:10)*recovery);
   gunFX.steady=V2C.recoil || Math.hypot(V2D.vx||0,V2D.vy||0)>8 ? 0 : Math.min(1,gunFX.steady+dt*2.8);
   const { w, spec } = v2cSpec();
+  if(gunFX.weapon!==w||gunFX.slot!==armActiveSlot()){
+    V2C.charge=0;V2C.burst=0;gunFX.step=0;gunFX.weapon=w;gunFX.slot=armActiveSlot();
+  }
   if (spec.charge && V2C.held) V2C.charge = Math.min(1, V2C.charge + dt / spec.charge);
   // Zwarcie: wróg w okręgu FOV zawsze dostaje zamach białą bronią (bez czekania na klik)
   if (!spec.melee) {
@@ -552,7 +580,8 @@ function v2cFireUpdate(dt) {
     if (V2C.burstT <= 0) { V2C.burst--; V2C.burstT = 0.1; v2cShoot(spec, w); }
     return;
   }
-  const want = spec.auto ? V2C.held : V2C.queued;
+  if(spec.charge&&V2C.held)return; // Dragoon strzela dopiero przy puszczeniu
+  const want = spec.auto ? V2C.held||V2C.queued : V2C.queued;
   if (want && V2C.cool <= 0) {
     V2C.queued = false;
     if (spec.burst) { V2C.burst = spec.burst - 1; V2C.burstT = 0.1; }
@@ -576,6 +605,7 @@ function v2cBulletsUpdate(dt) {
   });
 }
 function v2cBulletStep(b,dt,W,H,WL) {
+    const x0=b.x,y0=b.y;
     b.x += b.vx * dt;
     b.y += b.vy * dt;
     if (b.x < WL || b.x > W - WL || b.y < WL || b.y > H - WL) { fxSpark(b.x, b.y, "#94a3b8", 4); return false; }
@@ -584,19 +614,25 @@ function v2cBulletStep(b,dt,W,H,WL) {
     if(!obstacle)b.pass=null;
     if (b.from === "p") {
       if (v2cPadHit(b.x, b.y)) return false;
+      // Pierwsze przecięcie odcinka z obrysem celu. Celność wpływa na kierunek strzału.
+      const dx=b.x-x0,dy=b.y-y0,len2=dx*dx+dy*dy;
+      let first=null,entry=Infinity;
       for (const en of v2cRoomEnemies()) {
         if (!en.alive) continue;
-        if (b.missed && b.missed.includes(en)) continue; // pocisk już minął tego wroga (pudło)
-        if (Math.hypot(en.x - b.x, en.y - b.y) < (en.r ? en.r + 4 : 14)) {
-          // Manekin testowy: zawsze trafiony (bez uniku i pudła)
-          if (en.dummy) { v2cApplyHit(en, b.dmg, b.crit); return false; }
-          // Tarcza: wróg z aktywną tarczą nie robi uniku (unik wraca po zbiciu tarczy)
-          if (en.shield > 0) { /* bez uniku */ }
-          else if (en.human && Math.random() < 0.35) { (b.missed ||= []).push(en); fxNum(en.x, en.y - 18, "UNIK", "#67e8f9"); continue; }
-          else if (Math.random() < v2cBulletDodgeChance(en)) { fxNum(en.x, en.y - 18, "UNIK", "#67e8f9"); (b.missed = b.missed || []).push(en); continue; }
-          if (Math.random() < b.acc) { v2cApplyHit(en, b.dmg, b.crit); return false; }
-          (b.missed = b.missed || []).push(en); // pudło: pocisk leci dalej, nie znika w wrogu
+        const x=en.x-x0,y=en.y-y0,r=(en.r||10)+4;
+        const c=x*x+y*y-r*r;
+        let t=0;
+        if(c>0){
+          const dot=x*dx+y*dy,disc=dot*dot-len2*c;
+          if(dot<=0 || disc<0) continue;
+          t=(dot-Math.sqrt(disc))/len2;
         }
+        if(t<=1 && t<entry){entry=t;first=en;}
+      }
+      if(first){
+        b.x=x0+entry*dx;b.y=y0+entry*dy;
+        v2cApplyHit(first,b.dmg,b.crit);
+        return false;
       }
       return true;
     }
@@ -612,7 +648,8 @@ function v2cBulletStep(b,dt,W,H,WL) {
         if (Math.random() < 0.3) v2cApplySpaczenie();
         return false;
       }
-      if (b.slow && Math.random() < b.acc) {
+      if(!b.boss&&b.eid)b.dmg=Math.max(1,Math.round(b.dmg*(1-Math.min(.8,v2dStat("dodgeChance")/100))));
+      if (b.slow && (b.eid || Math.random() < b.acc)) {
         damage(b.dmg, b.src || "pocisk","hurt",{x:V2D.x-b.vx,y:V2D.y-b.vy});
         const sl = Math.hypot(b.vx, b.vy) || 1;
         V2D.x = Math.min(V2D.RW - V2D.R, Math.max(V2D.R, V2D.x + (b.vx / sl) * 40));
@@ -621,7 +658,7 @@ function v2cBulletStep(b,dt,W,H,WL) {
         fxSpark(V2D.x, V2D.y, "#67e8f9", 8);
         return false;
       }
-      if (Math.random() < b.acc && !v2dDodge()) {
+      if (b.eid || (Math.random() < b.acc && !v2dDodge())) {
         damage(b.dmg, b.src || "pocisk","hurt",{x:V2D.x-b.vx,y:V2D.y-b.vy});
         if (b.eid) v2dHitBody(b.dmg, { id: b.eid });
         fxSpark(V2D.x, V2D.y, "#f87171", 7);
@@ -886,7 +923,7 @@ function v2cEnemyShot(en, ux, uy) {
   fxRing(en.x, en.y, "#c084fc", 14);
   gunSound(126,.2,.08/(1+Math.hypot(en.x-V2D.x,en.y-V2D.y)/300),en.x,2150);
   // Pocisk wroga ~15% wolniejszy niż pocisk z pistoletu gracza (640 px/s)
-  V2C.bullets.push({ x: en.x, y: en.y, vx: ux * 544, vy: uy * 544, from: "e", dmg: v2cArr(en.dmg, 4), acc: en.acc, life: 2.6, src: en.name, eid: en.id, slow: !!(en.mech && en.mech.slow) });
+  V2C.bullets.push({ x: en.x, y: en.y, vx: ux * 544, vy: uy * 544, from: "e", dmg: Array.isArray(en.dmg)?Math.round((en.dmg[0]+en.dmg[1])/2):en.dmg||4, acc: en.acc, life: 2.6, src: en.name, eid: en.id, slow: !!(en.mech && en.mech.slow) });
 }
 
 // Kolor każdego wroga (identyfikacja po kimś, nie po zachowaniu)
@@ -1444,20 +1481,6 @@ function v2cPadsUpdate(dt) {
 // Strzał gracza w podkładkę: trafienie liczy się tylko w oknie
 // Dystansowi = strzelcy i pluj (beh shooter/spitter)
 function v2cIsRanged(en) { return ["shooter", "spitter"].includes((V2C_MECH[en.id] || {}).beh); }
-// Unik dystansowego od ciosu wręcz: stałe 7%
-function v2cMeleeDodgeChance(en) { return v2cIsRanged(en) ? 0.07 : v2cDodgeChance(en); }
-// Unik dystansowego od pocisku: o 1/3 mniejszy niż zwykły unik wroga
-function v2cBulletDodgeChance(en) { return v2cIsRanged(en) ? v2cDodgeChance(en) * (2 / 3) : v2cDodgeChance(en); }
-// Unik przeciwnika: 2% (najsłabszy zwykły wróg) do 8% (najmocniejszy zwykły wróg). Bossy i ludzie bez zmian (ludzie mają własny unik).
-function v2cDodgeChance(en) {
-  if (!en || en.boss || en.human || en.phantom) return 0;
-  const ed = ENEMIES[en.id];
-  if (!ed || !ed.hp) return 0;
-  const pool = Object.values(ENEMIES).filter((e) => e && !e.boss && !e.phantom && e.hp).map((e) => e.hp);
-  const lo = Math.min(...pool), hi = Math.max(...pool);
-  const t = hi > lo ? (ed.hp - lo) / (hi - lo) : 0;
-  return 0.02 + 0.06 * Math.min(1, Math.max(0, t));
-}
 function v2cPadHit(x, y) {
   const room = V2C.rooms[raid.node];
   if (!room || !room.pads) return false;
@@ -1589,15 +1612,25 @@ function v2cEnemiesUpdate(dt) {
         mx-=uy*en.side*85;
         my+=ux*en.side*85;
       }
-      if (en.cool <= 0 && d < range && r8Clear(en.x,en.y)) {
-        en.cool = m.cool || 1.6;
-        // Seria losowo 1–3 pocisków
-        en.shotsLeft = randInt(1, 3) - 1; en.shotT = 0.12;
-        v2cEnemyShot(en, ux, uy);
-      }
-      if (en.shotsLeft > 0) {
-        en.shotT -= dt;
-        if (en.shotT <= 0) { en.shotT = 0.12; en.shotsLeft--; v2cEnemyShot(en, ux, uy); }
+      // Zapowiedź, zablokowany kierunek, seria, przerwa.
+      if(en.lockOn){
+        mx=my=0;
+        const aim=en.lockOn;
+        aim.time-=dt;
+        if(!r8Clear(en.x,en.y)){en.lockOn=null;en.cool=.3;}
+        else if(aim.time<=0){
+          en.lockOn=null;en.cool=m.cool||1.6;
+          en.shotsLeft=(m.shots||2)-1;en.shotT=.145;
+          en.burstX=aim.x;en.burstY=aim.y;
+          v2cEnemyShot(en,aim.x,aim.y);
+        }
+      }else if(en.shotsLeft>0){
+        mx=my=0;en.shotT-=dt;
+        if(en.shotT<=0){en.shotT=.145;en.shotsLeft--;v2cEnemyShot(en,en.burstX??ux,en.burstY??uy);}
+      }else if(en.cool<=0&&d<range&&r8Clear(en.x,en.y)){
+        const delay=.34+.22*(1-(en.acc||.6));
+        en.lockOn={x:ux,y:uy,time:delay,duration:delay,dist:d};mx=my=0;
+        gunSound(720,.075,.026,en.x,1800);
       }
     } else if (beh === "spitter") {
       // Plwacz: podchodzi do zasięgu, staje (stand s) i pluje kwasem, potem się odsuwa
@@ -1702,7 +1735,7 @@ function v2cEnemiesUpdate(dt) {
     }
     const slowK = en.meleeSlowT > 0 ? 0.5 : 1;
     if (en.meleeSlowT > 0) en.meleeSlowT = Math.max(0, en.meleeSlowT - dt);
-    [mx,my]=r8Move(en,mx,my,ux,uy);
+    [mx,my]=en.lockOn||en.shotsLeft>0?[0,0]:r8Move(en,mx,my,ux,uy);
     const nx = en.x + mx * dt * slowK, ny = en.y + my * dt * slowK;
     if (!v2cBlocked(nx, en.y)) en.x = Math.min(V2D.RW - 16, Math.max(16, nx));
     if (!v2cBlocked(en.x, ny)) en.y = Math.min(V2D.RH - 16, Math.max(16, ny));
@@ -1797,7 +1830,9 @@ function v2dCombatUpdate(dt) {
   v2cPadsUpdate(dt);
   v2cBossAmmoUpdate(dt);
   v2cBileUpdate(dt);
-  V2C.flashes = V2C.flashes.filter((f) => { if (f.wait > 0) { f.wait -= dt; return true; } f.t -= dt; return f.t > 0; });
+  V2C.flashes = V2C.flashes.filter((f) => { if (f.wait > 0) { f.wait -= dt; if(f.wait>0)return true; }
+    if(f.melee){if(f.node!==raid.node)return false;f.x=V2D.x;f.y=V2D.y;if(f.t>=f.dur*.12)meleeContact(f);}
+    f.t -= dt; return f.t > 0; });
 }
 
 // Rysowanie wrogów, pocisków i celownika
@@ -2069,6 +2104,13 @@ function v2dDrawLive(c) {
     if (!en.alive && dying <= 0) return;
     if (en.boss && en.alive) v2cBossTeleDraw(c, en);
     if (en.alive && !v2dEnemyVisible(en.x, en.y)) return;
+    if(en.alive&&en.lockOn){
+      const a=en.lockOn,k=1-a.time/a.duration;
+      c.save();c.strokeStyle=k>.65?"#ff7059":"#ffd08a";c.lineWidth=1+k;
+      c.setLineDash([5,6]);c.beginPath();c.moveTo(en.x,en.y);
+      c.lineTo(en.x+a.x*a.dist,en.y+a.y*a.dist);c.stroke();
+      c.setLineDash([]);c.beginPath();c.arc(en.x,en.y,(en.r||14)+6,-Math.PI/2,Math.PI*2*k-Math.PI/2);c.stroke();c.restore();
+    }
     const t = performance.now() / 1000;
     if (en.phantom) { v2cPhantomDraw(c, en, t); if (en.shield > 0) v2cShieldDraw(c, en, t); return; }
     const bob = en.alive ? Math.sin(t * 9 + en.x) * 1.5 : 0;
@@ -2198,11 +2240,14 @@ function v2dDrawLive(c) {
   V2C.flashes.forEach((f) => {
     if (!f.melee || f.wait > 0) return;
     const p = Math.min(1, 1 - f.t / f.dur);
-    const ox = V2D.x, oy = V2D.y; // zamach jest przyklejony do postaci
+    const ox = f.x, oy = f.y;
     const ip = (V2D.R || 14) * 1.15; // krawędź postaci (promień figury)
     const col = f.col || "226,232,240";
     c.save();
     c.lineCap = "round";
+    if(f.reverse){c.translate(ox,oy);c.rotate(2*f.a);c.scale(1,-1);c.translate(-ox,-oy)}
+    c.fillStyle="rgba("+col+","+.12*(1-p)+")";
+    c.beginPath();c.moveTo(ox,oy);c.arc(ox,oy,ip+f.reach,f.a-f.arc/2,f.a+f.arc/2);c.closePath();c.fill();
     if (f.style === "jab") {
       // pięść: szare przedramię i zaciśniona pięść z kłykciami
       const ext = f.reach * (0.3 + 0.7 * Math.sin(p * Math.PI));
@@ -2318,15 +2363,16 @@ function v2dBindCanvas(cv) {
     V2C.mouse = pos(ev);
     // LPM (jak Spacja): strzał z broni dystansowej; bez broni dystansowej – zamach wręcz
     // PPM: zawsze atak wręcz (przytrzymany, z cooldownem)
-    if (ev.button === 0) { if (v2cHasRanged()) { V2C.held = true; V2C.queued = true; } else V2C.mHeld = true; return; }
-    if (ev.button === 2) { V2C.mHeld = true; return; }
+    if (ev.button === 0) { if (v2cHasRanged()) { V2C.held = true; V2C.queued = true; } else {V2C.tap=.16;V2C.mHeld=true;} return; }
+    if (ev.button === 2) { V2C.tap=.16; V2C.mHeld = true; return; }
   });
 }
 
 function v2cRelease() {
+  const held=V2C.held;
   V2C.held = false;
   const { spec } = v2cSpec();
-  if (spec.charge) V2C.queued = V2C.charge >= 0.4;
+  if (spec.charge&&held) V2C.queued = true;
 }
 
 window.addEventListener("keydown", (e) => {
@@ -2344,7 +2390,7 @@ window.addEventListener("mouseup", (ev) => {
   if (ev.button === 2) V2C.mHeld = false;
   if (ev.button === 0 && getAimMode() === "mouse") v2cRelease();
 });
-function v2cHasRanged() { return !!(save && save.equipped && save.equipped.ranged); }
+function v2cHasRanged() { return !!getActiveWeaponObject()?.ammo; }
 document.addEventListener("DOMContentLoaded", refreshAimModeButton);
 
 // === Wezwanie Głosu Szumu: sekwencja klawiszy "lkop" podczas rajdu w Posterunku Chóru (2D) ===
@@ -2540,6 +2586,7 @@ function upDmgMul(up) { return up === "x" ? 0.9 : up === 1 ? 1.1 : up === 2 ? 1.
 // Poziom ulepszenia aktywnej broni z wyposażenia (zapisany w slocie)
 function upOfWeapon(w) {
   const e = save && save.equipped; if (!e || !w) return null;
+  if(w===ITEMS[e[armActiveSlot()]])return e[armActiveSlot()+"Up"]??null;
   if (w === ITEMS[e.ranged]) return e.rangedUp ?? null;
   if (w === ITEMS[e.ranged2]) return e.ranged2Up ?? null;
   return null;
@@ -2597,7 +2644,10 @@ function gunSpread(spec,w) {
   const price=Math.min(1,Math.max(.35,1-(w.value||0)/2000));
   const moving=Math.hypot(V2D.vx||0,V2D.vy||0)>8;
   const base=(spec.spread||0)+(spec.pellets ? .2 : .6)*price;
-  return (R8.aim?.56:1)*(base*(1-.35*gunFX.steady)+V2C.recoil)*(moving?2.5:1)/((st&&st.rangedAcc)||1);
+  const accuracy=(w.acc||.8)*((st&&st.rangedAcc)||1)+(save.globalBuffs?.nebula > 0 ? .12 : 0);
+  const sight=raidMods().sight;
+  const optic=((sight==="dot"&&moving)||(sight==="scope"&&R8.aim)) ? .7 : 1;
+  return optic*(R8.aim?.56:1)*(base*(1-.7*gunFX.steady)+V2C.recoil)*(moving?1.65:1)*.8/Math.max(.1,accuracy);
 }
 function gunImpact(en,crit,shield=false) {
   const kill=!shield && en.hp<=0;
@@ -2623,7 +2673,14 @@ function gunSight(c) {
   if (mouse) {
     const {w,spec}=v2cSpec();
     const gap=4+Math.min(32,Math.hypot(x-V2D.x,y-V2D.y)*Math.tan(Math.min(40,gunSpread(spec,w))*Math.PI/180));
-    c.fillStyle=gunFX.steady>.95?"#80ffdb":"#f8fafc";
+    const far=w.ammo&&Math.hypot(x-V2D.x,y-V2D.y)>v2cRangeOf(spec);
+    c.fillStyle=far?"#ff935b":gunFX.steady>.95?"#80ffdb":"#f8fafc";
+    if(far){c.font="bold 11px monospace";c.textAlign="center";c.fillText("POZA ZASIĘGIEM",0,gap+22)}
+    if(spec.charge&&V2C.held){
+      c.strokeStyle=V2C.charge>=1?"#6effc5":"#e8b866";c.lineWidth=2;
+      c.beginPath();c.arc(0,0,gap+11,-Math.PI/2,Math.PI*(2*V2C.charge-.5));c.stroke();
+    }
+    if(w.ammo&&raidMods().sight==="dot")c.fillRect(-2,-2,4,4);
     c.fillRect(-1,-1,2,2);
     for(let i=0;i<4;i++){c.fillRect(gap,-1,7,2);c.rotate(Math.PI/2);}
   }

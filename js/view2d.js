@@ -1137,6 +1137,9 @@ function v2dFloorKind(name) {
   return "steel";
 }
 function v2dPaintFloor(c, W, H, WL) {
+  // Margines na wstrząsy kamery. Indeksy q i r pozostają w układzie świata.
+  const left=(V2D.camX||0)-64,top=(V2D.camY||0)-64;
+  const right=left+V2D.W+128,bottom=top+V2D.H+128;
   const node = MAP.nodes[raid.node];
   const kind = v2dFloorKind(node && node.name);
   const hsh = (i) => { const x = Math.sin(i * 127.1 + 311.7 + raid.node.length * 17.3) * 43758.5453; return x - Math.floor(x); };
@@ -1167,14 +1170,16 @@ function v2dPaintFloor(c, W, H, WL) {
       for (let i = 0; i < 30; i++) { c.fillStyle = `rgba(100,116,139,${0.05 + hsh(i) * 0.08})`; c.fillRect(x0 + hsh(i + 50) * fw, y0 + hsh(i + 90) * fh, 14, 1); }
     } else if (v === 2) { // kafle z brudem i plamami
       fill("#c9d3de");
-      for (let ty = y0, r = 0; ty < y0 + fh; ty += 30, r++) for (let tx = x0, q = 0; tx < x0 + fw; tx += 30, q++) {
+      for (let ty = y0, r = 0; ty < Math.min(y0 + fh,bottom); ty += 30, r++) for (let tx = x0, q = 0; tx < Math.min(x0 + fw,right); tx += 30, q++) {
+        if(ty+30<top || tx+30<left)continue;
         c.fillStyle = `rgba(255,255,255,${0.1 + hsh(q * 13 + r) * 0.25})`; c.fillRect(tx + 1, ty + 1, 28, 28);
         c.strokeStyle = "rgba(71,85,105,0.5)"; c.strokeRect(tx + 0.5, ty + 0.5, 29, 29);
         if (hsh(q * 7 + r * 3) > 0.9) blob(tx + 15, ty + 15, 6 + hsh(q + r) * 5, 4 + hsh(q + r + 1) * 4, "rgba(120,53,15,0.18)");
       }
     } else { // białe kafle
       fill("#dbe4ee");
-      for (let ty = y0, r = 0; ty < y0 + fh; ty += 40, r++) for (let tx = x0, q = 0; tx < x0 + fw; tx += 40, q++) {
+      for (let ty = y0, r = 0; ty < Math.min(y0 + fh,bottom); ty += 40, r++) for (let tx = x0, q = 0; tx < Math.min(x0 + fw,right); tx += 40, q++) {
+        if(ty+40<top || tx+40<left)continue;
         c.fillStyle = (q + r) % 2 ? "rgba(255,255,255,0.35)" : "rgba(148,163,184,0.10)";
         c.fillRect(tx + 1, ty + 1, 38, 38);
         c.strokeStyle = "rgba(100,116,139,0.45)"; c.lineWidth = 1; c.strokeRect(tx + 0.5, ty + 0.5, 39, 39);
@@ -1184,12 +1189,14 @@ function v2dPaintFloor(c, W, H, WL) {
   } else if (kind === "checker") {
     if (v === 1) {
       fill("#d1d5db");
-      for (let ty = y0, r = 0; ty < y0 + fh; ty += 24, r++) for (let tx = x0, q = 0; tx < x0 + fw; tx += 24, q++) {
+      for (let ty = y0, r = 0; ty < Math.min(y0 + fh,bottom); ty += 24, r++) for (let tx = x0, q = 0; tx < Math.min(x0 + fw,right); tx += 24, q++) {
+        if(ty+24<top || tx+24<left)continue;
         if ((q + r) % 2) { c.fillStyle = "#374151"; c.fillRect(tx, ty, 24, 24); }
       }
     } else {
       fill("#e5e7eb");
-      for (let ty = y0, r = 0; ty < y0 + fh; ty += 32, r++) for (let tx = x0, q = 0; tx < x0 + fw; tx += 32, q++) {
+      for (let ty = y0, r = 0; ty < Math.min(y0 + fh,bottom); ty += 32, r++) for (let tx = x0, q = 0; tx < Math.min(x0 + fw,right); tx += 32, q++) {
+        if(ty+32<top || tx+32<left)continue;
         if ((q + r) % 2) { c.fillStyle = "#1f2937"; c.fillRect(tx, ty, 32, 32); }
       }
       if (v === 2) { c.fillStyle = "rgba(22,101,52,0.55)"; c.fillRect(x0, y0, fw, 6); c.fillRect(x0, y0 + fh - 6, fw, 6); }
@@ -1316,7 +1323,8 @@ function v2dPaintFloor(c, W, H, WL) {
       }
     } else {
       fill("#4b4a46");
-      for (let ty = y0, r = 0; ty < y0 + fh; ty += 24, r++) for (let tx = x0 + (r % 2) * 16, q = 0; tx < x0 + fw; tx += 32, q++) {
+      for (let ty = y0, r = 0; ty < Math.min(y0 + fh,bottom); ty += 24, r++) for (let tx = x0 + (r % 2) * 16, q = 0; tx < Math.min(x0 + fw,right); tx += 32, q++) {
+        if(ty+24<top || tx+32<left)continue;
         c.fillStyle = `rgba(${90 + Math.round(hsh(q * 7 + r) * 40)},${88 + Math.round(hsh(q * 3 + r) * 36)},${80 + Math.round(hsh(q + r * 5) * 30)},0.85)`;
         c.fillRect(tx + 1, ty + 1, 30, 22);
       }
@@ -1327,13 +1335,15 @@ function v2dPaintFloor(c, W, H, WL) {
       c.strokeStyle = "rgba(148,163,184,0.13)"; c.lineWidth = 2; c.beginPath();
       for (let d = -fh; d < fw; d += 12) { c.moveTo(x0 + d, y0); c.lineTo(x0 + d + fh, y0 + fh); }
       c.stroke();
-      for (let ty = y0, r = 0; ty < y0 + fh; ty += 96, r++) for (let tx = x0, q = 0; tx < x0 + fw; tx += 96, q++) {
+      for (let ty = y0, r = 0; ty < Math.min(y0 + fh,bottom); ty += 96, r++) for (let tx = x0, q = 0; tx < Math.min(x0 + fw,right); tx += 96, q++) {
+        if(ty+96<top || tx+96<left)continue;
         c.strokeStyle = "rgba(10,14,22,0.7)"; c.lineWidth = 1.5; c.strokeRect(tx + 0.5, ty + 0.5, 95, 95);
         if (hsh(q * 9 + r * 4) > 0.85) { c.fillStyle = "rgba(202,138,4,0.45)"; c.beginPath(); c.moveTo(tx + 4, ty + 4); c.lineTo(tx + 22, ty + 4); c.lineTo(tx + 4, ty + 22); c.fill(); }
       }
     } else if (v === 2) { // krata (kratownica) z łatami
       fill("#151b24");
-      for (let ty = y0, r = 0; ty < y0 + fh; ty += 64, r++) for (let tx = x0, q = 0; tx < x0 + fw; tx += 64, q++) {
+      for (let ty = y0, r = 0; ty < Math.min(y0 + fh,bottom); ty += 64, r++) for (let tx = x0, q = 0; tx < Math.min(x0 + fw,right); tx += 64, q++) {
+        if(ty+64<top || tx+64<left)continue;
         if (hsh(q * 5 + r * 11) > 0.8) { // pełna łata
           c.fillStyle = "#2b3440"; c.fillRect(tx + 2, ty + 2, 60, 60);
           c.strokeStyle = "rgba(10,14,22,0.7)"; c.lineWidth = 1.5; c.strokeRect(tx + 2.5, ty + 2.5, 59, 59);
@@ -1346,7 +1356,8 @@ function v2dPaintFloor(c, W, H, WL) {
       }
     } else { // riveted panele; co kilka paneli inna historia: rdza, łata, ślad
       fill("#2b3440");
-      for (let ty = y0, r = 0; ty < y0 + fh; ty += 80, r++) for (let tx = x0, q = 0; tx < x0 + fw; tx += 80, q++) {
+      for (let ty = y0, r = 0; ty < Math.min(y0 + fh,bottom); ty += 80, r++) for (let tx = x0, q = 0; tx < Math.min(x0 + fw,right); tx += 80, q++) {
+        if(ty+80<top || tx+80<left)continue;
         c.fillStyle = `rgba(148,163,184,${0.03 + ((q + r) % 2) * 0.04})`; c.fillRect(tx + 2, ty + 2, 76, 76);
         c.strokeStyle = "rgba(10,14,22,0.7)"; c.lineWidth = 1.5; c.strokeRect(tx + 1, ty + 1, 78, 78);
         c.fillStyle = "rgba(203,213,225,0.35)";
@@ -1458,8 +1469,13 @@ function v2dDrawScene(c) {
   v2dDrawExits(c, W, H, WL, node);
 
   // Meble: rysunki zależne od typu, bez napisów
-  (V2D.decals || []).forEach((o) => v2dDrawObj(c, o));
-  V2D.obs.forEach((o) => v2dDrawObj(c, o));
+  const x=(V2D.camX||0)-96,y=(V2D.camY||0)-96;
+  const drawVisible=o=>{
+    if(o.x+o.w<x||o.y+o.h<y||o.x>x+V2D.W+192||o.y>y+V2D.H+192)return;
+    v2dDrawObj(c,o);
+  };
+  (V2D.decals||[]).forEach(drawVisible);
+  V2D.obs.forEach(drawVisible);
   r8Floor(c);
   if (typeof v2lDrawHiddenGlows === "function") v2lDrawHiddenGlows(c);
   if (typeof v2cDrawDrap === "function") v2cDrawDrap(c);
@@ -1644,13 +1660,23 @@ function v2dSpeedMult() {
   return Math.max(0.2, m);
 }
 // Kamera: centruje widok na postaci, nie wychodzi poza pokój
-function v2dUpdateCamera() {
-  const W = V2D.W, H = V2D.H;
-  const tx = Math.min(Math.max(0, V2D.RW - W), Math.max(0, V2D.x + r10Pan("x") - W / 2));
-  const ty = Math.min(Math.max(0, V2D.RH - H), Math.max(0, V2D.y + r10Pan("y") - H / 2));
-  if (V2D.camNode !== raid.node || !isFinite(V2D.camX) || !isFinite(V2D.camY)) { V2D.camX = tx; V2D.camY = ty; V2D.camNode = raid.node; return; }
-  // Kamera podąża płynnie (lekkie opóźnienie) zamiast kleić się do postaci; nowy pokój = natychmiastowy skok
-  V2D.camX += (tx - V2D.camX) * 0.22; V2D.camY += (ty - V2D.camY) * 0.22;
+function v2dUpdateCamera(){
+ const d=V2D,m=V2C.mouse,now=performance.now();
+ const snap=d.camNode!==raid.node || !Number.isFinite(d.camX+d.camY);
+ const blend=snap?1:1-Math.exp(-13*Math.min(.08,(now-(d.panTime??now))/1000));
+ const tracking=m&&m.x>=0&&m.x<=d.W&&m.y>=0&&m.y<=d.H;
+ function follow(axis,size,room,old){
+   const clamp=(n,lo,hi)=>Math.max(lo,Math.min(hi,n));
+   const u=tracking?m[axis]*2/size-1:0;
+   const shift=Math.sign(u)*Math.max(0,Math.abs(u)-.06)*.23*size+r10Pan(axis);
+   const center=d[axis]-size/2,limit=Math.max(0,room-size);
+   const target=clamp(center+shift,0,limit);
+   const next=snap?target:old+(target-old)*blend;
+   return clamp(clamp(next,center-.22*size,center+.22*size),0,limit);
+ }
+ d.camX=follow('x',d.W,d.RW,d.camX);
+ d.camY=follow('y',d.H,d.RH,d.camY);
+ d.camNode=raid.node;d.panTime=now;
 }
 function v2dHudLive(ts) {
   if (!raid || raid.over || getViewMode() !== "2d") return;

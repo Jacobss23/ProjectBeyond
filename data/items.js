@@ -1,6 +1,18 @@
 // === SEKCJA: PRZEDMIOTY ===
 // size: [szerokość, wysokość] w polach siatki, stack: maks. ilość w jednym polu
 const ITEMS = {
+  junk_bearing: {name:"Zatarte łożysko", type:"junk", size:[1,1], stack:4, value:24},
+  junk_relay: {name:"Przepalony przekaźnik", type:"junk", size:[1,1], stack:4, value:32},
+  junk_gasket: {name:"Sparciała uszczelka", type:"junk", size:[1,1], stack:4, value:11},
+  junk_spool: {name:"Pusta szpula po światłowodzie", type:"junk", size:[1,1], stack:4, value:18},
+  junk_cassette: {name:"Kaseta z urwaną taśmą", type:"junk", size:[1,1], stack:4, value:27},
+  junk_chipped_mug: {name:"Wyszczerbiony kubek", type:"junk", size:[1,1], stack:4, value:13},
+  junk_expired_pass: {name:"Nieważna przepustka", type:"junk", size:[1,1], stack:4, value:17},
+  junk_blister: {name:"Pusty blister", type:"junk", size:[1,1], stack:4, value:8},
+  junk_cracked_lens: {name:"Pęknięta soczewka", type:"junk", size:[1,1], stack:4, value:34},
+  junk_insignia: {name:"Odpruta naszywka", type:"junk", size:[1,1], stack:4, value:19},
+  junk_bent_fork: {name:"Wygięty widelec", type:"junk", size:[1,1], stack:4, value:9},
+  junk_broken_gauge: {name:"Manometr bez wskazówki", type:"junk", size:[1,1], stack:4, value:29},
   upgrade_card: { name: "Karta ulepszenia", type: "junk", size: [1, 1], value: 750, rarity: "rare", upgradeCard: true },
   doc_nosna: {"name": "Po trzecim sygnale", "type": "document", "docId": "nosna", "size": [1, 1], "value": 0, "rarity": "rare"},
   doc_odstepy: {"name": "Sprawdzić odstępy", "type": "document", "docId": "odstepy", "size": [1, 1], "value": 0, "rarity": "rare"},

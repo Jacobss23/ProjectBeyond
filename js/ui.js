@@ -138,6 +138,12 @@ function renderEquipmentSlotsUI(box, isCompact = false) {
     btnRow.style.marginTop = isCompact ? "2px" : "6px";
 
     if (s.item) {
+      if (!isCompact && typeof inspectWeapon==="function" && ITEMS[s.item]?.type==="weapon"){
+        const inspect=document.createElement("button");
+        inspect.className="sm ghost";inspect.textContent="Inspekcja";
+        inspect.onclick=e=>{e.stopPropagation();inspectWeapon(s.item,curSave.equipped[s.id+"Up"],curSave.equipped[s.id+"Mods"])};
+        btnRow.style.flexWrap="wrap";btnRow.appendChild(inspect);
+      }
       const unequipBtn = document.createElement("button");
       unequipBtn.className = "sm ghost";
       unequipBtn.style.padding = isCompact ? "2px 6px" : "4px 10px";

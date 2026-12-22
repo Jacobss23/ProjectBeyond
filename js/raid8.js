@@ -294,7 +294,7 @@ function r8Tick(dt){
  R8.smoke=R8.smoke.filter(p=>(p.t+=dt)<.95);
  if((R8.fail-=dt)<=0){R8.black=14;R8.fail=Infinity;r8Notice('AWARIA ZASILANIA  ·  F — latarka');gunSound(94,.45,.16,V2D.x,500);}
  const old=R8.zoom;
- R8.zoom+=((R8.aim?1.15:1)+.09*R10.focus-old)*(1-Math.exp(-14*dt));
+ R8.zoom+=((R8.aim?(raidMods().sight==="scope"&&getActiveWeaponObject()?.ammo?1.3:1.15):1)+.09*R10.focus-old)*(1-Math.exp(-14*dt));
  if(Math.abs(R8.zoom-1)<.0001)R8.zoom=1;
  if(old!==R8.zoom){
  V2D.W=847/R8.zoom;V2D.H=494/R8.zoom;

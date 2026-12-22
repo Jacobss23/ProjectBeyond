@@ -555,7 +555,7 @@ const MAIN_QUESTS = [
       traderId: "trader2",
       isMain: true,
       title: "Działo Strażnika",
-      desc: "Plazmowa karabinka, którą Karras znalazł w magazynie, ma uszkodzoną cewkę. Strażnicy twierdzą, że bez niej żaden posterunek nie utrzyma kordonu. Trzeba zdobyć plazmę i części, których nie wydobywa się na powierzchni. Wymaga Warsztatu poz. 2. Dostarcz 30x Ogniwa plazmowe, 4x Układ scalony i 1x Karabinek plazmowy Nova-7 Nova-7. Odczytaj pamięć wieży w fabryce na Tau Ceti e.",
+      desc: "Karabinek plazmowy, który Karras znalazł w magazynie, ma uszkodzoną cewkę. Strażnicy twierdzą, że bez niej żaden posterunek nie utrzyma kordonu. Trzeba zdobyć plazmę i części, których nie wydobywa się na powierzchni. Wymaga Warsztatu poz. 2. Dostarcz 30x Ogniwa plazmowe, 4x Układ scalony i 1x Karabinek plazmowy Nova-7 Nova-7. Odczytaj pamięć wieży w fabryce na Tau Ceti e.",
       req: [
           {
               id: "ammo_plasma",
@@ -894,7 +894,7 @@ const MAIN_QUESTS = [
       traderId: "trader4",
       isMain: true,
       title: "Ostateczny Pancerz",
-      desc: "Lucia Wolfstein wie, że pancerz, który sama wymyśliła, potrzebuje rdzenia, który mogłyby go napędzać. Plan jest prosty, ale wymaga układu neuronowego, płyty tytanowej i sprawnej osłony. Każdy element zdobędzie się tylko w bitwie. Dostarcz 1x Płyta tytanowa, 3x Żel ochronny, 1x Neuroprocesor i 10x Złom. Włam się do reaktora na Wedze IV.",
+      desc: "Lucia Wolfstein wie, że pancerz, który sama wymyśliła, potrzebuje rdzenia, który mógłby go napędzać. Plan jest prosty, ale wymaga układu neuronowego, płyty tytanowej i sprawnej osłony. Każdy element zdobędzie się tylko w bitwie. Dostarcz 1x Płyta tytanowa, 3x Żel ochronny, 1x Neuroprocesor i 10x Złom. Włam się do reaktora na Wedze IV.",
       req: [
           {
               id: "titan_plate",
@@ -934,7 +934,7 @@ const MAIN_QUESTS = [
       traderId: "trader5",
       isMain: true,
       title: "Pierwszy Podsłuch",
-      desc: "Val przechwycił pierwsze sygnały z przekaźnika na Neptunie, ale nie zdążyła ich odczytać przed przerwaniem połączenia. Potrzebuje kolejnych kart danych, by złożyć z nich choćby fragment rozmowy. Jeśli ktoś zrozumie tę rozmowę, może dowiedzieć się, kto stoi za Szeptem. Dostarcz 4x Chip danych i 4x Układ scalony. Odczytaj pamięć z rdzenia na kopule.",
+      desc: "Val przechwycił pierwsze sygnały z przekaźnika na Neptunie, ale nie zdążył ich odczytać przed przerwaniem połączenia. Potrzebuje kolejnych kart danych, by złożyć z nich choćby fragment rozmowy. Jeśli ktoś zrozumie tę rozmowę, może dowiedzieć się, kto stoi za Szeptem. Dostarcz 4x Chip danych i 4x Układ scalony. Odczytaj pamięć z rdzenia na kopule.",
       req: [
           {
               id: "data_chip",
@@ -1041,7 +1041,7 @@ const MAIN_QUESTS = [
       traderId: "trader5",
       isMain: true,
       title: "Czarna Skrzynka",
-      desc: "Czarna skrzynka z przekaźnika to jedyna rzecz, która przetrwała zniszczenie stacji. Val wie, że w jej pamięci jest wszystko, co Szept zrobił z ludźmi na Neptunie. Odczyt zajmie dni, a każdy błąd może ją zniszczyć na zawsze. Dostarcz 2x Neuroprocesor, 4x Platynowy drut, 10x Chip danych i 2x Ogniwo paliwowe. Odczytaj pamięć w ekranie lądowiska na Wedze IV.",
+      desc: "Czarna skrzynka z przekaźnika to jedyna rzecz, która przetrwała zniszczenie stacji. Val wie, że w jej pamięci jest wszystko, co Szept zrobił z ludźmi na Neptunie. Odczyt zajmie dni, a każdy błąd może ją zniszczyć na zawsze. Dostarcz 2x Neuroprocesor, 4x Platynowy drut, 10x Chip danych i 2x Ogniwo paliwowe. Odczytaj czarną skrzynkę na polu lodowym Wegi IV.",
       req: [
           {
               id: "neural_chip",
@@ -1710,6 +1710,16 @@ const TIER_QUESTS = [
 
 // Połączenie zadań głównych i zadań tierowych
 const QUESTS = [...MAIN_QUESTS, ...TIER_QUESTS];
+// tier w danych stanowi indeks etapu 0–2 i nadal steruje generatorem celów.
+for(const q of QUESTS){
+ const n=QUESTS.filter(x=>x.isMain&&x.traderId===q.traderId).indexOf(q);
+ const old=q.reward.rep||30;
+ if(!q.isMain){
+   q.title=q.title.replace(/^\[FINAL TIER [0-9]\] /,"");
+   if(q.phase==="final")q.reward.rep=old+([110,10,0][q.tier]||0);
+ }else if(n<2)q.reward.rep=105;
+ q.repDelta16=(q.reward.rep||30)-old;
+}
 
 if (typeof window !== "undefined") {
   window.TRADERS = TRADERS;
@@ -1877,4 +1887,14 @@ function contractSupply(s,map,node){
    if(need>0)rows.push({id,qty:Math.min(need,qty)});
  }
  return rows;
+}
+
+// Wariant odtwarzany tylko w bieżącym schronie lub raidzie, po wczytaniu bohatera.
+function applyFilterChoice(s){
+ if(s?.contractDecisions?.q1_titan_filter!=="wires")return;
+ const i=QUESTS.findIndex(q=>q.id==="q1_titan_filter");
+ if(i<0)return;
+ const q=QUESTS[i];if(q.req.some(r=>r.id==="wires"))return;
+ QUESTS[i]={...q,req:[...q.req,{id:"wires",qty:2}],reward:{...q.reward,credits:q.reward.credits+200},
+ desc:q.desc+" Dodatkowa umowa z Borysem obejmuje też dwie sztuki przewodów z rajdu."};
 }

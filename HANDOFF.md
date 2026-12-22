@@ -1,3 +1,51 @@
+## v.1.106.18 – Lucia Wolfstein
+
+- Nowy statyczny portret SVG od podstaw w assets/crew/trader4.svg. Zachowano zielony strój i jabłko w prawej dłoni. Zdjęcia referencyjne nie wchodzą do paczki.
+
+## v.1.106.17 – handel, warsztat i portret Lucii
+
+- Jedna oferta z ikonami, parametrami, inspekcją broni, filtrami i licznikiem 1–999. Zakup bezpośredni za wyświetloną sumę wymaga miejsca na całą partię. Usunięto koszyk. Siatka magazynu służy do sprzedaży.
+- Warsztat Karrasa i Sławińskiego zastępuje widok handlu do powrotu do sklepu lub zmiany handlarza.
+- Lucia ma krótszą, zaokrągloną brodę, łagodniejszy cień szyi i poprawione proporcje twarzy w SVG.
+- Testy Node z symulowanym DOM obejmują oferty ośmiu handlarzy, przełączniki warsztatu, licznik, zakup, saldo i pojemność magazynu. Do sprawdzenia wizualnego w przeglądarce pozostają układy na różnych ekranach.
+
+## v.1.106.16 – kampania, poboczne, koszyk i odzysk
+
+- 49 misji głównych z rozmową na początku i przy odbiorze. Kolejność obowiązuje per handlarz. Wyjątki to dziennik Karrasa podczas zbierania śrutu i rejestr Hab-4 Lucii podczas szukania rdzenia. Następna misja wymaga ukończenia obu.
+- U Borysa przy filtrach można zadeklarować wyniesienie dwóch dodatkowych przewodów za 200 kr. Decyzję odtwarza applyFilterChoice po wczytaniu schronu i raidu. W czterech innych zadaniach przy oddawaniu gracz wybiera dodatkowe 250 kr lub 75 XP. Późniejsze rozmowy nawiązują do lekcji. Esc przechodzi do wyboru bez automatycznego rozstrzygnięcia.
+- 122 poboczne mają osobne wypowiedzi, ręczne przyjęcie i bezpośredni odbiór. W danych tier 0–2 pozostaje indeksem serii, w sklepie i dzienniku wymagany poziom wynosi 1–3. Dwa pierwsze główne dają po 105 reputacji. Zwiększono reputację za finały pierwszych dwóch serii. Jednorazowe wyrównanie starych zapisów przez repAdjusted16. Przyjęte zlecenia pozostają aktywne.
+- U handlarzy rozwijany panel misji i koszyk dla jednego sprzedawcy. Zmiana sprzedawcy czyści koszyk. Przed płatnością sprawdzana jest pełna kwota i miejsce na całość. Zostały szybkie zakupy i suwak ilości. Montaż kosztuje teraz 850–1850 kr.
+- 12 nowych śmieci z własnymi ikonami SVG w tabelach pasujących do miejsca i przeciwnika. Osobne style układu sklepu, dialogów i misji w css/market16.css.
+- Testy Node na symulowanym DOM obejmowały kolejność, warunki reputacji, wyrównanie zapisów, obie premie, wariant Borysa, koszyk, źródła łupu, ekwipunek, walkę i ewakuację. Nie przeprowadzono pełnego przejścia gry ani kontroli wizualnej w przeglądarce.
+
+## v.1.106.15 – walka 2D i montaż osprzętu
+
+- Kamera płynnie wyprzedza gracza w stronę kursora. Przesunięcie środka ograniczono do 22% wymiaru widoku na każdej osi. Przy granicy pokoju kadr zatrzymuje się na ścianie.
+- Strzelcy pokazują linię i odliczanie. Kierunek całej serii ustalają przed strzałem. Osłona przerywa namierzanie, cios wręcz może przerwać serię. Zwykłe pociski strzelców zadają średnie obrażenia po kontakcie, a statystyka uniku redukuje te obrażenia. Specjalne ataki bossów nadal mają odrębne reguły.
+- Gracz ma powtarzalny rozrzut serii i śrutu, stabilniejsze obrażenia zależne od postawy, ostrzeżenie o zasięgu i pierścień ładowania Dragoon. Strzał z Dragoon następuje przy puszczeniu. Krytyki pozostają losowe.
+- Zwarcie sprawdza przecięcie sylwetki z wycinkiem koła przez 88% animacji, raz na cel w każdym ciosie. Brak losowania pudła i uniku. Dodano bufor krótkiego kliknięcia, naprzemienne zamachy, dwa osobne uderzenia pięściami, efekty trafień i mocniejszy odrzut przy rąbaniu.
+- W sześciu tabelach obniżono wagi złomu i szmat, w pięciu dodano inne przedmioty. Waga ponownego trafienia w tę samą pozycję w partii łupu spada do 28%. Bez zmian w gwarantowanych znaleziskach.
+- Karras jest już sierżantem i rusznikarzem. Drugi punkt usług działa u kapitana Sławińskiego jako sierżant dyżurny. Karras montuje kompensator, lufę Horyzont i kolbę Kotwica. Sierżant montuje celowniki Punkt R1 i Lynx 1,3× oraz magazynki Sprint i Rezerwa. C służy do przybliżenia. Magazynki modyfikują tempo lub zużycie amunicji, bez dodatkowego przeładowywania. Rezerwa liczy strzały w danym slocie podczas raidu.
+- Osprzęt kupowany za kredyty dla konkretnej broni palnej, z podglądem SVG i animacją montażu. Zmiana wariantu kosztuje pełną cenę. Dane mods oraz rangedMods i ranged2Mods są opcjonalne. Starsze zapisy startują z fabrycznymi częściami. Efekty bojowe dotyczą 2D. Poprzednie akceleratory AX bez zmian.
+- Nowy portret Lucii Wolfstein w SVG, z widokiem lekko z boku.
+- Sprawdzono składnię, symulację walki, łupu, kamerę, 7 usług, sortowanie, zestawy, zapis i ekstrakcję w Node z atrapami DOM i canvas. SVG oglądane w Inkscape. Animacja i układ w działającej przeglądarce do ręcznej oceny.
+
+## v.1.106.14 – inspekcja broni, Lucia i kolizje
+
+- Punkt 116. Ekwipunek → Katalog broni otwiera 24 modele bez nadawania przedmiotów. Inspekcja egzemplarza jest dostępna po zaznaczeniu broni, przy założonej broni, w ofercie handlarza oraz u Kraasa. Statystyki bazowe i premia za ulepszenie są oddzielne. Najechanie lub Tab pokazuje nazwę części i podświetla ją. Bez klikania części. Trzy puste pola MOD bez obsługi i zapisu. Grafiki generowane w js/inspect.js, style w css/inspect.css.
+- Portret Lucii Wolfstein w assets/crew/trader4.svg ma nową twarz, włosy z ciemniejszym przedziałkiem, kolczyk i zielony sweter. Zachowano jabłko.
+- W raidzie 2D pociski gracza trafiają pierwszy przecięty obrys przeciwnika w kroku lotu. Usunięto losowanie pudła i uniku po kontakcie. Celność i premia Mgławicy wpływają na rozrzut. Może to podnieść skuteczność broni przeciw ludziom. Zachowano reguły osłon, tarcz i nietykalności.
+- Testy Node z symulowanym DOM i canvas obejmują 24 profile, trzy pola, poziom 3, sortowanie, kolizje, osłony oraz symulację raidu. Sprawdzono render SVG w Inkscape. Do sprawdzenia na żywo pozostaje układ okna i obsługa w przeglądarce.
+
+## v.1.106.13 – rozmowy, spory i poprawki magazynu
+
+- Wszystkie 49 misji głównych ma scenę z pytaniem osobistym lub prośbą o szczegóły, rozmowę po powrocie i osobny tekst wiadomości. Wariant rzeczowy i przypomnienia pobierają cele z aktualnej misji. Odtworzenie zapamiętuje wybraną odpowiedź. Po 4 odzywki na osobę, bez powtórki do wyczerpania puli. Kontrakty poboczne zachowują szybkie oddawanie bez rozmowy. Nieużywane historyczne dialogues_tier.js nie jest ładowane.
+- Lucia Wolfstein odpowiada za logistykę, projektuje wyposażenie i dba o cywilów. W rozmowach pojawiają się Bach i kwaśne jabłko. Portret trader4.svg otrzymał łagodniejsze rysy, krótszą fryzurę, nową dłoń i mniejsze jabłko. Val konsekwentnie używa męskich form w aktywnych rozmowach.
+- Sortowanie przechowuje UID i poziom każdego egzemplarza broni, włącznie ze stanem uszkodzenia. Nie odtworzy utraconych danych z zapisów wykonanych po błędnym sortowaniu.
+- Wybory fabularne pozostają trwałe, usunięto filtr towarów dla nowych i starych zapisów, również w zakupach zestawów. Wybrany kontakt zyskuje 15 reputacji i daje 6% rabatu na zmienne ceny. Nowa kara u drugiego kontaktu to do 5 punktów na dwa rajdy, z ochroną poziomu. Wcześniej rozliczona reputacja pozostaje bez zmian.
+- W rajdzie pomijane są odległe kafle i obiekty poza kamerą z marginesem na wstrząsy. Kolizje, maska cieni i rozdzielczość pozostają bez zmian.
+- Testy Node z symulacją DOM i Canvas objęły 49 rozmów, 98 gałęzi, 640 odzywek, progresję 171 zadań, 137 pomieszczeń, zapis po sortowaniu, ofertę i przywracanie reputacji. Test podłogi stołówki 3040 × 1800 przy widoku 847 × 494 dał 323 wywołania fillRect zamiast 2588 przy identycznych 225 widocznych prostokątach. Nie mierzono FPS na sprzęcie gracza.
+
 ## v.1.106.12 – wspólne okno schronu i wektorowe portrety
 
 - Przycisk „Terminal i moduły” otwiera okno dialogowe w grze. Pokład zawiera kajutę i siedem stacji z zachowanymi scenami SVG. Stacje pokazują stan rozbudowy i rezerwacji. Wewnątrz działa pasek przełączania modułów.

@@ -85,6 +85,7 @@ function addToContainer(cont, id, qty = 1, opts = {}) {
     const inst = { uid: uid(), id, x: spot.x, y: spot.y, r: spot.r, qty: q };
     // v.1.99.102: broń znaleziona (łup) dostaje poziom ulepszenia 1–3 (60/30/10%)
     if (ITEMS[id]?.type === "weapon") {
+      if(opts.mods) inst.mods={...opts.mods};
       if (opts.up !== undefined) inst.up = opts.up;
       else if (opts.found) inst.up = rollWeaponUp();
     }
@@ -234,7 +235,7 @@ function renderGrid(view) {
   el.style.height = `${shownRows * CELL}px`;
   // Optymalizacja: nie przebudowujemy siatki, jeśli nic się w niej nie zmieniło (odświeżenie po każdym kliknięciu było głównym źródłem przycięć)
   const sig = `${cont.w}x${cont.h}|${shownRows}|${selected && selected.view === view ? selected.uid : ""}|` +
-    cont.items.map((i) => `${i.uid}:${i.id}:${i.x}:${i.y}:${i.r}:${i.qty}:${i.inner ? i.inner.items.length : ""}`).join(";");
+    cont.items.map((i) => `${i.uid}:${i.id}:${i.x}:${i.y}:${i.r}:${i.qty}:${i.up??""}:${i.inner ? i.inner.items.length : ""}`).join(";");
   if (view.sig === sig && el.childElementCount === cont.items.length) return;
   view.sig = sig;
   el.innerHTML = "";
@@ -384,7 +385,7 @@ function quickMove(from, to, inst) {
     return 1;
   }
   const before = inst.qty;
-  const left = addToContainer(to.cont, inst.id, before, { up: inst.up });
+  const left = addToContainer(to.cont, inst.id, before, { up: inst.up, mods: inst.mods });
   const placed = before - left;
   if (!placed) return 0;
   consumeInst(from.cont, inst, placed);
@@ -713,7 +714,7 @@ function onDragEnd() {
       box.inner = newContainer(cfg.inner[0], cfg.inner[1], false);
     }
     const before = inst.qty;
-    const left = addToContainer(box.inner, inst.id, before, { up: inst.up });
+    const left = addToContainer(box.inner, inst.id, before, { up: inst.up, mods: inst.mods });
     const placed = before - left;
     const name = ITEMS[inst.id]?.name || inst.id;
     const bname = ITEMS[box.id].name;

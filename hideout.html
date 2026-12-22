@@ -11,7 +11,7 @@
       rel="stylesheet"
     />
     <link rel="stylesheet" href="css/style.css" />
-  <link rel="stylesheet" href="css/deck.css"></head>
+  <link rel="stylesheet" href="css/deck.css"><link rel="stylesheet" href="css/inspect.css"><link rel="stylesheet" href="css/market16.css"></head>
 
   <body>
     <div id="transition-overlay"></div>
@@ -64,14 +64,14 @@
           <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
             <div id="quest-tier-filter" class="btn-row" style="flex-wrap:wrap;">
               <button id="qfilter-ready" class="sm ghost" onclick="filterQuestStatus('ready')" style="color:#4ade80;">Gotowe do oddania</button>
-              <button id="qfilter-active" class="sm" onclick="filterQuestStatus('active')">W trakcie</button>
+              <button id="qfilter-active" class="sm" onclick="filterQuestStatus('active')">Wszystkie</button><button id="qfilter-main" class="sm ghost" onclick="filterQuestStatus('main')">Główne</button><button id="qfilter-side" class="sm ghost" onclick="filterQuestStatus('side')">Poboczne</button><button id="qfilter-running" class="sm ghost" onclick="filterQuestStatus('running')">W trakcie</button>
             </div>
             <div id="qfilter-loc" class="gdrop"></div>
             <span id="qchk-slot"></span>
           </div>
         </div>
         <button class="sm ghost" onclick="openTraderTree('hub-quests')" style="margin-bottom:8px;">Drzewo handlarzy</button>
-        <p class="hint">Wypełniaj zlecenia dla handlarzy kolonii, aby zdobywać kredyty, rzadkie wyposażenie i cenne punkty doświadczenia.</p>
+        <p class="hint">Główne misje przyjmujesz i kończysz w rozmowie. Po dwóch pierwszych u danego handlarza odblokujesz jego pierwszą serię zleceń pobocznych. Następne serie pojawią się na poziomach 2 i 3.</p>
         <div id="quests-list" style="display:flex; flex-direction:column; gap:10px; margin-top:12px;"></div>
         <button onclick="goTo('hub-main')" class="back-btn">Wróć</button>
       </div>
@@ -122,7 +122,7 @@
 
       <!-- === EKRAN: EKWIPUNEK === -->
       <div id="hub-inv" class="screen hidden">
-<button class="sm" onclick="deckOpen('Zestawy')">Zestawy i zakupy</button>
+<button class="sm" onclick="deckOpen('Zestawy')">Zestawy i zakupy</button><button class="sm" onclick="inspectWeapon()">Katalog broni</button>
         <div style="display:flex; justify-content:space-between; align-items:center;">
           <h2>Ekwipunek i Magazyn Schronu</h2>
           <span style="font-size:0.8rem; color:#38bdf8;">[R: Obrót | 2xKlik: Przenieś | Prawy klik: Menu]</span>
@@ -168,15 +168,15 @@
         <div id="trader-tabs" class="btn-row" style="margin-bottom:8px; flex-wrap:wrap;"></div>
         <div id="trader-desc" class="hint" style="margin-bottom:6px;"></div>
         <button class="sm ghost" onclick="openTraderTree('hub-trader')" style="margin-bottom:8px;">Drzewo handlarzy</button>
+        <details class="orders16"><summary>Misje i zlecenia tego handlarza</summary><h3 id="trader-quests-title"></h3><div class="trader-quests-list"></div></details>
         <div id="trader-credits" style="font-weight:bold; color:#38bdf8; margin-bottom:10px;"></div>
         <div class="inv-layout">
           <div class="panel scroll">
-            <h3>Oferta Sklepu (Kup) <small style="color:#94a3b8;">[Siatka przedmiotów]</small></h3>
-            <div id="trader-grid"></div>
-            <div id="sell-info" class="item-info" style="margin-top:10px;"></div>
+            <div id="stock17"></div>
           </div>
           <div class="panel scroll">
             <h3>Sprzedaj (z magazynu)</h3>
+            <div id="sell-info" class="item-info"></div>
             <div id="sell-grid"></div>
           </div>
         </div>
@@ -269,9 +269,9 @@
     <script src="js/dialogue.js"></script>
     <script src="data/dialogues_main.js"></script>
     <script src="js/daynight.js"></script>
-    <dialog id="deck11" aria-label="Terminal i moduły schronu"></dialog><script src="js/deck.js"></script><script src="js/hideout.js"></script>
+    <dialog id="deck11" aria-label="Terminal i moduły schronu"></dialog><script src="js/deck.js"></script><script src="js/inspect.js"></script><script src="js/contracts16.js"></script><script src="js/hideout.js"></script>
   <script src="js/navback.js"></script>
   <script src="js/cachebtn.js"></script>
-  <div id="build-version" aria-hidden="true">v.1.106.12</div>
+  <div id="build-version" aria-hidden="true">v.1.106.18</div>
 </body>
 </html>

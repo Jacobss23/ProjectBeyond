@@ -78,18 +78,31 @@ function dedicatedMaterials(){
 }
 function deckComfort(){return Math.round(100*SHIP_MODULES.reduce((n,m)=>n+moduleLevel(save,m.id),0)/SHIP_MODULES.reduce((n,m)=>n+m.maxLevel,0))}
 const deckCases=[
- ['Ostatni transport','Pompa z chłodni podtrzyma zapas surowicy albo chłodzenie tokarki. Kto dostanie część?',1,2,'ointment','shotgun'],
- ['Kabel w śluzie','Borys chce przywrócić zasilanie kwater. Val potrzebuje tej linii do cichego nasłuchu.',3,5,'wrench','old_phone'],
- ['Nocny konwój','Lucia chce rozdać zapas kamizelek cywilom. Sławiński wyśle je na posterunek.',4,6,'armor_light_mesh','stun_baton']
+ ['Ostatni transport','Pompa z chłodni podtrzyma zapas surowicy albo chłodzenie tokarki. Kto dostanie część?',1,2],
+ ['Kabel w śluzie','Borys chce przywrócić zasilanie kwater. Val potrzebuje tej linii do cichego nasłuchu.',3,5],
+ ['Nocny konwój','Lucia chce rozdać zapas kamizelek cywilom. Sławiński wyśle je na posterunek.',4,6]
 ];
 function deckRate(id){return Object.values(deckState().choices).includes(id)?.94:1}
-function deckBlocked(id,item){return deckCases.some((q,i)=>deckState().choices[i]&&deckState().choices[i]!==id&&q.slice(2,4).some((n,j)=>id==='trader'+n&&item===q[4+j]))}
 function deckChoice(i,j){
  const d=deckState(),q=deckCases[i],win='trader'+q[2+j],lose='trader'+q[3-j];
  if(d.choices[i]||traderGateReason(win)||traderGateReason(lose))return;
- d.choices[i]=win;save.traderRep[win]=(save.traderRep[win]||0)+15;save.traderRep[lose]=Math.max(0,(save.traderRep[lose]||0)-5);
+ d.choices[i]=win;save.traderRep[win]=(save.traderRep[win]||0)+15;// Kara nie odbiera odblokowanego poziomu ani nie zatrzymuje postępu.
+ const tier=getTraderTier(save,lose);
+ const floor=tier?traderTierThreshold(lose,tier):0;
+ const loss=Math.min(5,(save.traderRep[lose]||0)-floor);
+ if(loss>0){
+   save.traderRep[lose]-=loss;
+   (d.repReturn??={})[lose]={loss,after:(save.raids||0)+2};
+ }
  deckMail(win,['Serum przetrwało noc.','Tokarka znów pracuje.','W kwaterach jest ciepło.','Słyszę ich. Nie wiedzą, że wróciliśmy.','Dzieci z transportu mają już osłonę.','Warta dostała pancerze.'][i*2+j]+' Masz u mnie 6% rabatu na towary ze zmienną ceną.');
- deckMail(lose,'Po decyzji w sprawie „'+q[0]+'” wycofuję towar z oferty • '+ITEMS[q[5-j]].name+'.');
+ deckMail(lose,[
+   'Tokarka stoi. Będę piłował ręcznie. Jak będziesz czegoś potrzebować, sklep otwarty.',
+   'Przenoszę zapas do drugiego ambulatorium. Stracę godzinę. Leki nadal możesz u mnie kupić.',
+   'No dobra. Skoro kabel poszedł do kwater, posłucham sobie wentylatora. Cennik bez zmian.',
+   'Zostawiłem ludziom koce. I tobie też, jakby co. Części są tam, gdzie zawsze.',
+   'Zmniejszam obsadę posterunku. Skład pozostaje otwarty.',
+   'W takim razie cywile pojadą drugim kursem. Po sprzęt możesz przyjść normalnie. Tylko daj mi teraz chwilę.'
+ ][i*2+j]);
  persist();deckOpen('Poczta');
 }
 function deckAwards(){
@@ -98,9 +111,15 @@ function deckAwards(){
 }
 function deckSync(){
  const d=deckState();
+ let changed=false;
+ for(const [id,p] of Object.entries(d.repReturn||{})){
+   if((save.raids||0)<p.after)continue;
+   save.traderRep[id]=(save.traderRep[id]||0)+p.loss;
+   delete d.repReturn[id];changed=true;
+ }
  const prev=d.badges.length;
  for(const [name,,ok] of deckAwards())if(ok&&!d.badges.includes(name))d.badges.push(name);
- if(prev!==d.badges.length)writeSave(save);
+ if(changed||prev!==d.badges.length)writeSave(save);
  const color=deckAwards().find(a=>a[0]===d.active)?.[3]||'#7cdbf6';
  document.documentElement.style.setProperty('--deckInk',color);
  $('deckBtn').textContent=(d.active?'✦ '+d.active+' · ':'')+'Terminal i moduły'+(d.unread?' ('+d.unread+')':'');
@@ -127,16 +146,16 @@ function deckTrade(i){
 const deckSlots=['armor','helmet','backpack','ranged','ranged2','melee','mod'];
 function deckSnapshot(){
  const eq=save.equipped||{},parts={};
- for(const k of deckSlots)if(eq[k])parts[k]={id:eq[k].id||eq[k],up:eq[k+'Up']};
- const pack=b=>b.items.map(({id,x,y,r,qty,up})=>({id,x,y,r,qty,up}));
+ for(const k of deckSlots)if(eq[k])parts[k]={id:eq[k].id||eq[k],mods:eq[k+'Mods'],up:eq[k+'Up']};
+ const pack=b=>b.items.map(({id,x,y,r,qty,up,mods})=>({id,x,y,r,qty,up,mods}));
  return {parts,active:eq.activeWeapon,loadout:pack(save.loadout),pocket:pack(save.pocket)};
 }
 // Planowanie na kopii. W pierwszej kolejności zachowujemy faktyczne egzemplarze i ich ulepszenia.
 function deckPlan(kit){
  const s=clone(save),eq=s.equipped,orders=[],pool=[];
  for(const k of deckSlots){
-   if(eq[k])pool.push({id:eq[k].id||eq[k],qty:1,up:eq[k+'Up'],uid:uid()});
-   eq[k]=null;eq[k+'Up']=null;
+   if(eq[k])pool.push({id:eq[k].id||eq[k],qty:1,mods:eq[k+'Mods'],up:eq[k+'Up'],uid:uid()});
+   eq[k]=null;eq[k+'Mods']=null;eq[k+'Up']=null;
  }
  for(const key of ['loadout','pocket'])pool.push(...s[key].items.splice(0));
  const hold={};
@@ -148,7 +167,7 @@ function deckPlan(kit){
    }
    inside(s.stash.items);
    for(const strict of [true,false])for(const arr of sources)for(const o of [...arr]){
-     if(!need||o.id!==id||(strict&&(o.up??0)!==(want.up??0)))continue;
+     if(!need||o.id!==id||(strict&&((o.up??0)!==(want.up??0)||JSON.stringify(o.mods||{})!==JSON.stringify(want.mods||{}))))continue;
      let n=Math.min(need,o.qty);
      if(arr!==pool&&o.inner&&Object.keys(dedicatedMaterials()).some(id=>countItem(o.inner,id)>0&&countItem(s.stash,id)-countItem(o.inner,id)<deckHold(id)))continue;
      if(arr!==pool)n=Math.min(n,countItem(s.stash,id)-(hold[id]??=deckHold(id)));
@@ -157,7 +176,7 @@ function deckPlan(kit){
      need-=n;o.qty-=n;if(!o.qty)arr.splice(arr.indexOf(o),1);
    }
    if(need){
-     const offers=availableTraders().filter(t=>!deckBlocked(t.id,id)&&(Array.isArray(t.stock)?t.stock:Object.entries(t.stock).filter(([l])=>+l<=getTraderTier(save,t.id)).flatMap(([,v])=>v)).includes(id)).sort((a,b)=>buyPrice(id,a)-buyPrice(id,b));
+     const offers=availableTraders().filter(t=>(Array.isArray(t.stock)?t.stock:Object.entries(t.stock).filter(([l])=>+l<=getTraderTier(save,t.id)).flatMap(([,v])=>v)).includes(id)).sort((a,b)=>buyPrice(id,a)-buyPrice(id,b));
      const tr=offers[0];if(!tr)throw Error('Brak w dostępnej ofercie • '+ITEMS[id].name+' ×'+need);
      const cost=buyPrice(id,tr)*need;s.credits-=cost;
      orders.push(ITEMS[id].name+' ×'+need+' · '+tr.name.split(' - ')[0]+' · '+cost+' kr');
@@ -167,7 +186,7 @@ function deckPlan(kit){
    result.qty=want.qty||1;return result;
  }
  for(const [k,w] of Object.entries(kit.parts)){
-   const o=take(w);eq[k]=o.id;eq[k+'Up']=o.up??null;
+   const o=take(w);eq[k]=o.id;eq[k+'Mods']=o.mods||null;eq[k+'Up']=o.up??null;
  }
  eq.activeWeapon=kit.active;applyBackpackSize(s);
  for(const key of ['loadout','pocket'])for(const want of kit[key]){
@@ -281,15 +300,15 @@ function deckOpen(tab='Pokład',i=-1){
    for(const [k,q] of deckCases.entries()){
      const a=section(q[0]);desc(a,q[1]);
      const pair=q.slice(2,4).map(n=>TRADERS.find(t=>t.id==="trader"+n));if(pair.some(t=>!t))continue;
-     if(d.choices[k]){desc(a,'Transport odebrał kontakt • '+pair.find(t=>t.id===d.choices[k]).name);continue}
+     if(d.choices[k]){desc(a,'Wsparcie • '+pair.find(t=>t.id===d.choices[k]).name+' · rabat 6%. Obowiązuje zwykła oferta obu stron według poziomu.');continue}
      const locked=pair.filter(t=>traderGateReason(t.id));
      if(locked.length){desc(a,'Wymagany kontakt • '+locked.map(t=>t.name.split(' - ')[0]).join(', '));continue}
-     desc(a,'Trwały wybór. Wybrany kontakt zyska 15 reputacji i da 6% rabatu na zmienne ceny. Drugi straci do 5 reputacji i wycofa wskazany towar.');
-     pair.forEach((t,j)=>button(a,t.name.split(' - ')[0]+' • utracisz '+ITEMS[q[5-j]].name,()=>{if(confirm('Potwierdzić trwałą decyzję? '+t.name))deckChoice(k,j)}));
+     desc(a,'Trwały wybór. Wybrany kontakt zyska 15 reputacji i da 6% rabatu na zmienne ceny. U drugiego stracisz do 5 reputacji na dwa rajdy, bez utraty poziomu. Obie oferty pozostają dostępne zgodnie z poziomem handlarzy.');
+     pair.forEach((t,j)=>button(a,t.name.split(' - ')[0],()=>{if(confirm('Potwierdzić trwałą decyzję? '+t.name))deckChoice(k,j)}));
    }
    if(!d.mail.length)desc(body,'Po rozliczeniu misji lub decyzji tutaj pojawią się odpowiedzi.');
    for(const msg of d.mail){
-    const a=section(TRADERS.find(t=>t.id===msg.id)?.name+' · rajd '+msg.raid);node('div',a).innerHTML=deckPortrait(msg.id);desc(a,msg.text);
+    const a=section(TRADERS.find(t=>t.id===msg.id)?.name+' · rajd '+msg.raid);node('div',a).innerHTML=deckPortrait(msg.id);desc(a,msg.text.includes("wycofuję towar z oferty")?msg.text+" Aktualizacja • Towar wrócił do zwykłej oferty.":msg.text);
    }
  }else if(tab==='Rynek'){
    const a=section('Czarny rynek • kanał tymczasowy'),list=deckMarket();
