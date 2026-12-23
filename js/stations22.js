@@ -80,7 +80,7 @@ function beginStation22(q){
  log("Podłączanie interfejsu • "+q.title,"tip");
  t.state.timers.push(setTimeout(()=>{
   if(raid.terminal!==t)return;
-  if(raid.over||pendingTaskAt(raid.node)!==q)return exitStation22();
+  if(raid.over||pendingTaskAt(raid.node)?.id!==q.id)return exitStation22();
   t.ready=true;stationGame22(t);
  },getViewMode()==="2d"?t.duration:0));
 }

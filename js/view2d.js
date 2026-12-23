@@ -126,7 +126,8 @@ function v2dRng(seedStr) {
 // Rozmiar pokoju: duże pokoje (node.big) są 2x szersze i wyższe, reszta jak dotąd
 // Duży pokój = 2× ekranu, chyba że node.bigScale mówi inaczej (Serce Sygnału: 1.5×)
 // Bazowy rozmiar pokoju 720x420: mały pokój ×1,4 (kamera śledzi postać), duży pokój ×1,2 względem dawnego rozmiaru (bigScale)
-function v2dRoomSize(node) { if(node?.name==="Aleja Handlowa")return [2160,1190]; if(r8Large(node)&&!node.big)return [1480,850]; if (!node || !node.big) return [Math.round(720 * 1.4), Math.round(420 * 1.4)]; const s = (node.bigScale || 2) * 1.2; return [Math.round(720 * s), Math.round(420 * s)]; }
+function v2dRoomSize(node){const size=baseSize44(node);const small=size[0]===1008&&size[1]===588&&!node?.big;return size.map(v=>Math.round(v*(small?1.5:1.2)))}
+function baseSize44(node) { if(hub43(node))return [1880,1100]; if(node?.enemy&&!node.big&&!node.poolOnly&&ENEMIES[node.enemy.id]?.strain==="human"&&!ENEMIES[node.enemy.id]?.boss&&sides28(raidMapKey())&&node.name!=="Aleja Handlowa")return [1540,900]; if(node?.name==="Aleja Handlowa")return [2160,1190]; if(r8Large(node)&&!node.big)return [1480,850]; if (!node || !node.big) return [Math.round(720 * 1.4), Math.round(420 * 1.4)]; const s = (node.bigScale || 2) * 1.2; return [Math.round(720 * s), Math.round(420 * s)]; }
 function v2dApplyRoomSize() { const [w, h] = v2dRoomSize(MAP.nodes[raid.node]); V2D.RW = w; V2D.RH = h; }
 function v2dFurniture(id, node) {
   const name = (node && node.name) || id;
@@ -146,7 +147,7 @@ function v2dFurniture(id, node) {
     ["storage", /hala|hangar|skład|magazyn|skarb|piwnic|dok|ładown|baza|zbrojow|arsena|sortowni|pomp/i],
   ];
   const rule = SET_RULES.find(([, re]) => re.test(name));
-  const setKey = rule ? rule[0] : "industrial";
+  const setKey = raidMapKey()==="titan_mines" ? (/baza|sortown/i.test(name)?"storage":"industrial") : rule ? rule[0] : "industrial";
   const rnd = v2dRng(id);
   const [W, H] = v2dRoomSize(node);
   const big = !!(node && node.big);
@@ -261,7 +262,7 @@ function v2dFurniture(id, node) {
   [["dziura", 0.45], ["kałuża", 0.4]].forEach(([type, pr]) => {
     if (rnd() < pr) { const r = place(type, 0); if (r) { r.decal = true; out.push(r); } }
   });
-  return r8Plan(id,node,W,H,out,setKey,rnd);
+  return layout43(id,node,W,H,layout23(id,r8Plan(id,node,W,H,out,setKey,rnd),W,H));
 }
 
 // Rysunek mebla w stylu top-down pixel-art: cień, obrys, jasna krawędź, detale. Bez napisów.
@@ -720,8 +721,9 @@ function v2dSpawn() {
   V2D.lock = -1;
   const allFurn = v2dFurniture(raid.node, MAP.nodes[raid.node]);
   V2D.obs = allFurn.filter((o) => !o.decal);
-  r8Enter();
-  placeStation22();
+  if(hub43(node)&&v2dBlocked(V2D.x,V2D.y)){V2D.x=cx;V2D.y=cy+195;v2dUpdateCamera()}
+  r8Enter();enter28();R8.seal28=V2D.obs.find(o=>o.seal28);
+  placeStation22();placeVent23(cx,cy);
   V2D.decals = allFurn.filter((o) => o.decal);
   if (typeof v2lEnsureRoom === "function") v2lEnsureRoom(raid.node, V2D.obs);
   if (typeof V2C !== "undefined") V2C.bullets = [];
@@ -746,7 +748,7 @@ function v2dStormUpdate(dt) {
   if (!raid || raid.over) return;
   if (raid.testMode) return; // devTestPlace: burza wyłączona na stałe
   // Burza (Tytan) przychodzi 2x później niż dotąd; tlen na statkach bez zmian
-  const stormMul = raidEventKind() === "storm" ? 2 : 1;
+  const stormMul = ["gas","storm"].includes(raidEventKind()) ? 2 : 1;
   if (raid.stormT === undefined) {
     raid.stormT = Object.keys(MAP.nodes || {}).length * 11 * stormMul;
     raid.stormVisited = {};
@@ -759,7 +761,7 @@ function v2dStormUpdate(dt) {
   while (raid.stormMilestone < ms) {
     raid.stormMilestone++;
     raid.stormT -= 25 * stormMul;
-    log("Dziesięć pokoi za tobą: burza przyspiesza (-25 s).", "warn");
+    log(raidEventKind()==="gas"?"Spada ciśnienie w rurociągu. Wyciek nastąpi 50 s wcześniej.":"Dziesięć pokoi za tobą: burza przyspiesza (-50 s).", "warn");
   }
   const kind = raidEventKind();
   if (kind === null) return; // bez burzy i tlenu
@@ -767,7 +769,7 @@ function v2dStormUpdate(dt) {
   if (kind === "oxygen") { raid.oxyT = (raid.oxyT || 0) + dt; oxyUpdate(); return; }
   raid.stormHit = (raid.stormHit || 0) - dt;
   // Burza w 2D (tylko Tytan): 3 HP co 6 s
-  if (raid.stormHit <= 0) { raid.stormHit = 6; damage(3, "burza", "danger"); }
+  if (raid.stormHit <= 0) { raid.stormHit = 6; if(kind==="gas"){damage(v2dToxic(3),"wyciek gazu","danger");gunSound(112,.6,.05,V2D.x,1600)}else damage(3, "burza", "danger"); }
 }
 // === Efekty 2D: wstrząs, czerwony błysk, burza, pasek przeszukiwania ===
 const V2FX = { ox: 0, oy: 0, shake: 0, flash: 0, fade: 0, hitstop: 0, bossWarn: 0, bubbles: [], motes: [], decals: [], rain: [], lightT: 0, lightCd: 4, casings: [], blood: [], steps: [], stepT: 0, wind: [], bolt: null, prevSearch: null, pulse: 0, muzzle: null };
@@ -827,7 +829,7 @@ function v2dFxUpdate(dt) {
   V2FX.kx = (V2FX.kx || 0) * Math.exp(-14 * dt); V2FX.ky = (V2FX.ky || 0) * Math.exp(-14 * dt);
   V2FX.ox += V2FX.kx; V2FX.oy += V2FX.ky;
   V2FX.hitDirs = (V2FX.hitDirs || []).map((h) => ({ ...h, t: h.t - dt })).filter((h) => h.t > 0);
-  const storm = v2dStormLevel();
+  const storm = v2dStormLevel();if(raidEventKind()==="gas"){V2FX.lightT=0;return}
   if (raidEventKind() === "oxygen") { // tlen: zamiast deszczu pęcherzyki unoszące się w górę, bez błyskawic
     V2FX.rain = []; V2FX.wind = []; V2FX.lightT = 0;
     if (storm > 0 && V2FX.bubbles.length < 40) V2FX.bubbles.push({ x: Math.random() * V2D.W, y: V2D.H + 10, v: 30 + Math.random() * 40, ph: Math.random() * 6 });
@@ -943,7 +945,7 @@ function v2dDrawExtraFx(c, W, H) {
 }
 function v2dDrawStormFx(c, W, H) {
   v2dDrawExtraFx(c, W, H);
-  const s = v2dStormLevel();
+  const s = v2dStormLevel();if(raidEventKind()==="gas"){if(s>0)gas44(c,W,H,s);return}
   if (raidEventKind() === "oxygen") { if (s > 0) v2dDrawOxyFx(c, W, H, s); return; }
   if (s <= 0) return;
   c.save();
@@ -998,6 +1000,7 @@ function v2dFoodUpdate(dt) {
 function v2dStormLabel() {
   if (raid.stormT === undefined || raidEventKind() === null) return "";
   if (raidEventKind() === "oxygen") return raid.stormT > 0 ? `Przerwa w tlenie za: ${Math.ceil(raid.stormT)} s` : `Tlen: max HP ${raidMaxPct()}%`;
+  if(raidEventKind()==="gas")return raid.stormT>0?"Wyciek gazu za "+Math.ceil(raid.stormT)+" s":"WYCIEK GAZU";
   return raid.stormT > 0 ? `Burza za: ${Math.ceil(raid.stormT)} s` : "BURZA";
 }
 // Ewakuacja w 2D: minimalny czas w sekundach (minTurns × 9 s)
@@ -1082,9 +1085,9 @@ function v2dUpdate(dt) {
   V2D.ringSlowT = Math.max(0, (V2D.ringSlowT || 0) - dt);
   V2D.drapPoisonT = Math.max(0, (V2D.drapPoisonT || 0) - dt);
   V2D.spaczT = Math.max(0, (V2D.spaczT || 0) - dt);
-  const sm = (R8.rush>0?Math.max(1,v2dSpeedMult()):v2dSpeedMult())*(R8.flash>0?.73:1)*(R8.shock>0?.36:1);
+  const sm = (water23()?.82:1)*(R8.rush>0?Math.max(1,v2dSpeedMult()):v2dSpeedMult())*(R8.flash>0?.73:1)*(R8.shock>0?.36:1);
   const tvx = dx * V2D.SPEED * slow * sm, tvy = dy * V2D.SPEED * slow * sm;
-  const f = 1 - Math.exp(-(dx || dy ? 14 : 9) * dt);
+  const f = 1 - Math.exp(-(R8.gravity28>R8.t?(dx||dy?6:2.6):(dx || dy ? 14 : 9)) * dt);
   V2D.vx = (V2D.vx || 0) + (tvx - (V2D.vx || 0)) * f;
   V2D.vy = (V2D.vy || 0) + (tvy - (V2D.vy || 0)) * f;
   if (Math.abs(V2D.vx) < 0.5) V2D.vx = 0;
@@ -1103,6 +1106,7 @@ function v2dUpdate(dt) {
   V2D.stepT = (V2D.stepT || 0) - dt;
   if (sp > 70 && V2D.stepT <= 0) {
     V2D.stepT = 0.2; r8Step(V2D.x,V2D.y,.042);
+    if(large29())hear29((sp>155?210:120)*Math.max(.4,1-v2dStat("stealth")/100));
     for (let i = 0; i < (sp>155?4:2); i++) V2D.dust.push({ x: V2D.x + (Math.random() - 0.5) * 10, y: V2D.y + r * 0.9, r: 2 + Math.random() * 2.5, t: 0, life: 0.5 + Math.random() * 0.2 });
   }
 
@@ -1412,7 +1416,7 @@ function v2dDrawExits(c, W, H, WL, node) {
     c.strokeStyle = locked ? `rgba(248,68,68,${0.75 + 0.2 * pulse})` : `rgba(34,211,238,${pulse})`; c.lineWidth = locked ? 3 : 2;
     c.shadowColor = locked ? "#ef4444" : "#22d3ee"; c.shadowBlur = locked ? 13 : 10;
     c.strokeRect(x + 1, y + 1, w - 2, h - 2);
-    const mx = x + w / 2, my = y + h / 2;
+    const mx = x + w / 2, my = y + h / 2;door43(c,mx,my,ang,D,target,locked);
     if (locked) {
       // Mała kłódka SVG w miejscu strzałki (zachowuje wspólny rozmiar oznaczeń drzwi).
       c.shadowBlur = 0;
@@ -1442,7 +1446,7 @@ function v2dDrawScene(c) {
   c.globalAlpha = 1;
 
   // 1) Podłoga zależna od typu pokoju (biała kafelka, ziemia, stal, drewno, kamień...)
-  v2dPaintFloor(c, W, H, WL);
+  if(raidMapKey()==="titan_mines")mineFloor45(c,W,H,WL,node);else v2dPaintFloor(c, W, H, WL);
 
   // 2) Wewnętrzny cień ścian: głębia
   const shade = (x0, y0, x1, y1, gx0, gy0, gx1, gy1) => {
@@ -1473,11 +1477,11 @@ function v2dDrawScene(c) {
   const x=(V2D.camX||0)-96,y=(V2D.camY||0)-96;
   const drawVisible=o=>{
     if(o.x+o.w<x||o.y+o.h<y||o.x>x+V2D.W+192||o.y>y+V2D.H+192)return;
-    v2dDrawObj(c,o);
+    if(o.kind43)object43(c,o);else if(raidMapKey()!=="titan_mines"||!mineProp45(c,o,node))v2dDrawObj(c,o);
   };
   (V2D.decals||[]).forEach(drawVisible);
   V2D.obs.forEach(drawVisible);
-  r8Floor(c);
+  r8Floor(c);water23(c);draw28(c);environment43(c,node,W,H);
   drawStation22(c);
   if (typeof v2lDrawHiddenGlows === "function") v2lDrawHiddenGlows(c);
   if (typeof v2cDrawDrap === "function") v2cDrawDrap(c);
@@ -1563,6 +1567,7 @@ function v2dDraw() {
 
   const cx = W / 2;
   setWorld();
+  draw23(c);
   // Pył z kroków (pod postacią)
   (V2D.dust || []).forEach((d) => {
     const a = (1 - d.t / d.life) * 0.35;
@@ -1629,7 +1634,7 @@ function v2dDraw() {
   if (V2FX.muzzle) { const m = V2FX.muzzle, k = 1 - m.t / 0.08; c.save(); c.translate(m.x, m.y); c.rotate(m.ang); c.fillStyle = `rgba(254,240,138,${k.toFixed(3)})`; c.beginPath(); c.moveTo(0, 0); c.lineTo(14 * k + 6, -5); c.lineTo(20 * k + 4, 0); c.lineTo(14 * k + 6, 5); c.closePath(); c.fill(); c.fillStyle = `rgba(251,146,60,${(k * 0.8).toFixed(3)})`; c.beginPath(); c.arc(0, 0, 4 * k + 2, 0, Math.PI * 2); c.fill(); c.restore(); }
   (V2FX.decals || []).forEach((d) => { c.fillStyle = `rgba(40,12,16,${(0.55 * (1 - d.t / 25)).toFixed(3)})`; c.beginPath(); c.ellipse(d.x, d.y, d.r * 1.7, d.r * 0.9, 0.3, 0, Math.PI * 2); c.fill(); });
   V2FX.blood.forEach((d) => { const a = (1 - d.t / d.life).toFixed(3); c.fillStyle = `rgba(127,29,29,${a})`; c.beginPath(); c.arc(d.x, d.y, 3.2, 0, Math.PI * 2); c.fill(); c.fillStyle = `rgba(220,38,38,${a})`; c.beginPath(); c.arc(d.x - 0.6, d.y - 0.6, 1.6, 0, Math.PI * 2); c.fill(); });
-  setScreen();
+  setScreen();transition43(c,W,H);
   if (typeof v2cBossBar === "function") v2cBossBar(c, W);
   // Krytyczne HP: czerwony puls wokół ekranu
   if (raid && raid.hp < save.maxHp * 0.3) {
@@ -1639,7 +1644,7 @@ function v2dDraw() {
   if (V2FX.flash > 0) { c.fillStyle = `rgba(239,68,68,${(V2FX.flash * 0.35).toFixed(3)})`; c.fillRect(-10, -10, W + 20, H + 20); }
   if (typeof v2lDrawHud === "function") v2lDrawHud(c);
   if (typeof v2cBossEdgeMarker === "function") v2cBossEdgeMarker(c, W, H);
-  r8Hud(c,W,H);
+  r8Hud(c,W,H);if(R8.push43>R8.t){c.save();c.fillStyle="#9fdfec";c.fillRect(W/2-26,H*.7,52*(1-(R8.push43-R8.t)/2.6),2);c.restore()}
   stationHint22(c,W,H);
   setWorld();gunSight(c);setScreen();
   if (typeof v2cControlHint === "function") v2cControlHint(c, W, H); // boss poza kadrem: znacznik na krawędzi (nad przyciemnieniem)
@@ -1762,6 +1767,8 @@ function v2dLayout() {
   if (is2d) {
     if (art.parentNode !== stage) stage.appendChild(art);
     if (stage.parentNode !== left) log.insertAdjacentElement("afterend", stage);
+    const drawer=document.getElementById("telemetry25");
+    if(drawer&&log.parentNode!==drawer)drawer.appendChild(log);
     stage.style.display = "";
     if (minimap && minimap.parentNode !== stage) stage.appendChild(minimap);
     if (actions && actions.parentNode !== stage) stage.appendChild(actions);
@@ -1775,6 +1782,7 @@ function v2dLayout() {
     if (eq) eq.classList.add("eq-drawer");
   } else {
     if (art.parentNode !== left) left.insertBefore(art, left.firstChild);
+    if(log.parentNode!==left)left.insertBefore(log,stage);
     stage.style.display = "none";
     if (minimap && mapPanel && minimap.parentNode !== mapPanel) mapPanel.appendChild(minimap);
     if (actions && actions.parentNode !== left) log.insertAdjacentElement("afterend", actions);
@@ -1874,3 +1882,76 @@ function v2dPostActions() {
 }
 
 document.addEventListener("DOMContentLoaded", refreshViewModeButton);
+
+// Prometeusz. Jedna warstwa skał i torów na bieżący pokój, poza pętlą świateł.
+let mineCache45;
+function mineFloor45(c,w,h,b,node){
+ if(mineCache45?.node!==node||mineCache45.cv.width!==w||mineCache45.cv.height!==h){
+  const cv=document.createElement("canvas");cv.width=w;cv.height=h;
+  const g=cv.getContext("2d"),rand=v2dRng("rock"+raid.node);
+  const ice=node.mine?.type==="helium3",deep=node.mine?.type==="xenonite_crystal";
+  g.fillStyle=ice?"#243339":deep?"#2c2434":"#302924";g.fillRect(b,b,w-2*b,h-2*b);
+  function face(x,y,r,col){
+   g.beginPath();for(let j=0;j<7;j++){
+    const a=j*.898,k=r*(.55+rand()*.45);
+    g.lineTo(x+Math.cos(a)*k,y+Math.sin(a)*k*.69);
+   }g.closePath();g.fillStyle=col;g.fill();
+  }
+  for(let i=0;i<w*h/680;i++)face(rand()*w,rand()*h,i%9?rand()*5:rand()*43,i%2?"#00000029":"#f8deb10d");
+  // Stemple, odsłonięte przekroje skał, żyły rud i lampy robocze.
+  for(let side=0;side<4;side++){
+   g.save();g.translate([0,w,w,0][side],[0,0,h,h][side]);g.rotate(side*Math.PI/2);
+   const length=side%2?h:w;
+   for(let x=0;x<length;x+=21){
+    if(Math.abs(x-length/2)<V2D.DOOR/2+45)continue;
+    const y=rand()*14;
+    face(x,y,48,"#100f11");face(x,y,37,ice?"#405963":"#55483e");face(x+4,y-4,29,"#242124");
+    if(rand()<.24){
+     g.strokeStyle=ore45(node);g.lineWidth=2;g.beginPath();g.moveTo(x-16,y+11);g.lineTo(x-5,y+18);g.lineTo(x+3,y+10);g.lineTo(x+16,y+13);g.stroke();
+    }
+    if(x%231===0){
+     g.fillStyle="#151518";g.fillRect(x-9,0,18,40);g.fillStyle="#88633e";g.fillRect(x-6,1,12,34);
+     g.shadowColor="#ffad40";g.shadowBlur=22;g.fillStyle="#ffcc72";g.fillRect(x-7,29,14,6);g.shadowBlur=0;
+    }
+   }g.restore();
+  }
+  function track(x,y,a,len){
+   g.save();g.translate(x,y);g.rotate(a);
+   g.fillStyle="#100e0e80";g.fillRect(0,-29,len,58);
+   for(let i=0;i<len;i+=26){
+    g.fillStyle="#584234";g.fillRect(i,-26,9,52);g.fillStyle="#271e19";g.fillRect(i+7,-25,2,50);
+   }
+   for(const j of [-17,17]){
+    g.fillStyle="#171617";g.fillRect(0,j-4,len,9);g.fillStyle="#968674";g.fillRect(0,j-3,len,3);
+    for(let i=0;i<len;i+=26){g.fillStyle="#4a423d";g.fillRect(i+3,j+1,4,4)}
+   }g.restore();
+  }
+  const vertical=/wyciąg|śluz|grot|transit/i.test(node.name);
+  if(vertical)track(w/2,0,Math.PI/2,h);else track(0,h/2,0,w);
+  if(/hala|baza|wyciąg/i.test(node.name))track(w/2,h/2,-Math.PI/4,h*.69);
+  mineCache45={node,cv};
+ }
+ c.drawImage(mineCache45.cv,0,0);
+}
+function ore45(n){return ({helium3:"#6ce8ff",xenonite_crystal:"#df8aff",ore_titanium:"#bed4e5"})[n.mine?.type]||"#df9958"}
+function mineProp45(c,o,n){
+ if(o.wall||o.decal||o.label||!["skrzynia","kontener","stół","generator","beczka","regał"].includes(o.type))return false;
+ c.save();c.translate(o.x,o.y);c.scale(o.w/64,o.h/40);
+ c.fillStyle="#101216";c.fillRect(0,0,64,40);
+ if(o.type==="generator"||/kruszarek/i.test(n.name)&&o.type==="stół"){
+  c.fillStyle="#b87329";c.fillRect(2,2,60,36);
+  for(let i=0;i<2;i++){
+   c.save();c.translate(18+i*28,20);c.rotate(R8.t*(i?1:-1)*.65);
+   c.fillStyle="#35363a";for(let j=0;j<8;j++){c.rotate(Math.PI/4);c.fillRect(-3,-15,6,12)}
+   for(const [r,col] of [[11,"#777980"],[5,"#222124"]]){c.beginPath();c.arc(0,0,r,0,7);c.fillStyle=col;c.fill()}c.restore();
+  }
+ }else{
+  c.fillStyle="#97612d";c.fillRect(2,3,60,34);c.fillStyle="#211d1e";c.fillRect(6,7,52,26);
+  for(let i=0;i<12;i++){
+   const x=10+i*13%43,y=11+i*7%17;
+   c.fillStyle=i%3?"#62564b":ore45(n);c.beginPath();c.moveTo(x,y);c.lineTo(x+6,y-4);c.lineTo(x+10,y+3);c.lineTo(x+3,y+6);c.fill();
+  }
+  for(const x of [8,45])for(const y of [0,35]){c.fillStyle="#11151a";c.fillRect(x,y,12,5);c.fillStyle="#a9a197";c.fillRect(x+2,y,8,2)}
+ }
+ c.restore();return true;
+}

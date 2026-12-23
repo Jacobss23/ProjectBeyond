@@ -86,6 +86,8 @@ function refreshCrewNames(text) {
 // Dodatki zadań (przedmioty fabularne, cele): po wczytaniu map i danych zadań, idempotentnie (flaga quest.ext)
 if (typeof applyQuestExtras === "function") applyQuestExtras();
 
+if(typeof bindStoryItems41==="function" && typeof MAPS!=="undefined")bindStoryItems41();
+
 function getSlot() {
   return localStorage.getItem("currentSlot") || "1";
 }
@@ -117,6 +119,16 @@ function findPerkDef(traitName) {
 }
 
 function normalizeSave(s) {
+  if(s?.questCarry && typeof ITEMS!=="undefined"){
+    for(const [id,it] of Object.entries(ITEMS)){
+      if(!it.legacy41)continue;
+      const row=s.questCarry[it.owner41];
+      if(row?.[it.legacy41]>0){
+        row[id]=Math.min(it.stack,Math.max(row[id]||0,row[it.legacy41]));
+        delete row[it.legacy41];
+      }
+    }
+  }
   if(s?.lastTraderDialog)s.lastTraderDialog=JSON.parse(refreshCrewNames(JSON.stringify(s.lastTraderDialog)));
   s.appearance = Object.assign({ hair: 0, face: 0, body: 0, suit: 0, camo: 0, insignia: 0 }, s.appearance || {});
   s.traits = s.traits || [];
@@ -694,4 +706,15 @@ function getTraderTier(s, traderId) {
   if (rep >= traderTierThreshold(traderId, 2)) return 2;
   if (rep >= traderTierThreshold(traderId, 1)) return 1;
   return 0;
+}
+
+function resist26(points, melee=false){
+  return Math.min(.60,points/(points+18))*(melee?.75:1);
+}
+function armor26(){
+  return (bestArmor()?.def||0)+equippedHelmetDef(save);
+}
+function mitigate26(raw, melee=false){
+  if(raw<=0)return 0;
+  return Math.max(1,Math.round(raw*(1-resist26(armor26(),melee))));
 }

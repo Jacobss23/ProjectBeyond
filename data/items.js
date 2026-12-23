@@ -1,6 +1,17 @@
 // === SEKCJA: PRZEDMIOTY ===
 // size: [szerokość, wysokość] w polach siatki, stack: maks. ilość w jednym polu
 const ITEMS = {
+  kest9: {"name": "Pistolet Kos K-9", "type": "weapon", "size": [2, 1], "value": 185, "ammo": "ammo9", "caliber": "9 mm", "category": "pistol", "dmg": [7, 11], "acc": 0.85, "sellMod": 0.55},
+  iskra9: {"name": "PM Iskra-9", "type": "weapon", "size": [2, 2], "value": 405, "ammo": "ammo9", "caliber": "9 mm", "category": "smg", "dmg": [8, 13], "acc": 0.68, "sellMod": 0.55},
+  dok12: {"name": "Strzelba Dok-12", "type": "weapon", "size": [3, 1], "value": 345, "ammo": "ammo12", "caliber": "12G", "category": "shotgun", "dmg": [14, 22], "acc": 0.69, "sellMod": 0.55},
+  val_ferry: {"name": "Żeton pierwszego promu", "type": "valuable", "size": [1, 1], "value": 350, "vWeight": 7, "rarity": "common"},
+  val_nocturne: {"name": "Matryca nokturnu", "type": "valuable", "size": [1, 1], "value": 980, "vWeight": 4, "rarity": "rare"},
+  val_orrery: {"name": "Platynowe planetarium", "type": "valuable", "size": [2, 2], "value": 2350, "vWeight": 2, "rarity": "rare"},
+  dock_pack: {"name": "Plecak kuriera D-7", "type": "backpack", "size": [2, 3], "value": 310, "bagRows": 7, "tint": "#78b49a", "use": "Rozszerza plecak do 7 wierszy."},
+  skinfilm: {"name": "Folia opatrunkowa", "type": "consumable", "size": [1, 1], "value": 64, "heal": 14, "cures": ["krwawienie"], "tone": "blood", "use": "Tamuje zwykłe krwawienie i przywraca 14 HP."},
+  splint7: {"name": "Szyna pneumatyczna", "type": "consumable", "size": [1, 1], "value": 85, "heal": 5, "cures": ["zlamanie"], "tone": "heal", "use": "Stabilizuje złamanie i przywraca 5 HP."},
+  applechip: {"name": "Chipsy jabłkowe z kopuły", "type": "consumable", "size": [1, 1], "value": 16, "hunger": 18, "tone": "food", "use": "Uzupełniają 18 pkt sytości."},
+  misttea: {"name": "Herbata Mgła", "type": "consumable", "size": [1, 1], "value": 20, "thirst": 25, "tone": "food", "use": "Gasi pragnienie o 25 pkt."},
   junk_bearing: {name:"Zatarte łożysko", type:"junk", size:[1,1], stack:4, value:24},
   junk_relay: {name:"Przepalony przekaźnik", type:"junk", size:[1,1], stack:4, value:32},
   junk_gasket: {name:"Sparciała uszczelka", type:"junk", size:[1,1], stack:4, value:11},
@@ -289,25 +300,25 @@ const DOCUMENTS = {
   "title": "Sprawdzić odstępy",
   "subtitle": "Ecru • kalka raportu Heleny Brzozy",
   "body": [
-    "Ksawery, prosiłeś o nazwiska tych, którzy słyszeli Szept w Helix. Dołączam listę obecności z porannej zmiany. Dopisz mnie na końcu. Byłam w sterowni i przez szybę widziałam całą halę.",
-    "O szóstej syrena dała trzy krótkie tony. Ludzie przy prasie odłożyli narzędzia. Pomyślałam, że znów pomylili sygnał rozpoczęcia pracy z alarmem. Wtedy zobaczyłam, jak wszyscy naraz nabierają powietrza. Nawet chłopak na pomoście, który od urodzenia nie słyszy na lewe ucho i zawsze staje tym bokiem do głośnika.",
-    "Zaśpiewali dwie nuty. Zamilkli na cztery sekundy. Potem od początku. Prasa dalej szła. Musiałam wybić szybkę nad wyłącznikiem, bo człowiek od awaryjnego stał z ręką na przycisku i czekał na swoją kolej.",
-    "Taśmę z Neptuna przynieśli o wpół do siódmej. Na papierze z rejestratora przerwy między tonami miały dokładnie tę samą długość co przerwy w śpiewie. Wyłączyłam radiowęzeł. Ludzie na hali śpiewali dalej.",
-    "Zeszłam do nich z dwoma kantorami. Zaczęliśmy naszą pieśń. Przy refrenie cała trójka wzięła wdech i w tę krótką ciszę znowu weszły tamte dwie nuty. Dopiero gdy podzieliłam nas na dwie grupy, udało się ich wyprowadzić. Jedna grupa trzymała dźwięk, kiedy druga oddychała.",
-    "Dziś w Ecru będę musiała to powtórzyć z dziećmi. Powiedz mi, co mam zrobić z refrenem. Sam go napisałeś. Mała Iga śpiewa go, kiedy boi się zasnąć, a ja od rana boję się chwili, w której skończy.",
-    "Helena • Na odwrocie, innym ołówkiem. Portiernia połączyła mnie z Neptunem. Odebrał mężczyzna. Pytał, skąd znam imię kobiety, której dyżur skończył się o drugiej."
+    "Ksawery, prosiłeś o nazwiska ludzi, którzy zachorowali na porannej zmianie w Helix. Wysyłam listę obecności. Dopisałam się na końcu. Wszystkich zbadano dwukrotnie. Rubryka „zakażeni” została pusta.",
+    "O szóstej chłopak od pras przyniósł do portierni martwego szeptoszczura. Miał na łapie aluminiową obrączkę. Weterynarz zszedł w samych skarpetkach. Kiedy zobaczył numer, kazał mi zamknąć bramę.",
+    "Znałam ten numer. Przez pół roku przepisywałam karty zwierząt, którym podawano kolejne wersje leku. Co osiem godzin wpisywałam temperaturę. Ostatniego dnia kazali nam oddać zeszyty i wrócić na linię kapsuł.",
+    "W południe przywieźli taśmę z Neptuna. Na pudełku ktoś napisał „Sprawdzić odstępy”. Włączyłam zapis. Po trzecim sygnale odezwał się nasz weterynarz. Prosił o otwarcie bramy dla transportu z oddziału prób.",
+    "Pokazałam mu kartę przewozu. Według niej transport wyjechał o szóstej. Wtedy siedział obok mnie w portierni. Na pytanie, kiedy nagrał tę prośbę, odpowiedział, że rok temu.",
+    "Sprawdziłam odstępy. Ten sam zapis wracał co osiem godzin, przez jedenaście dni po zamknięciu oddziału. Nie wiem, co wtedy wyjeżdżało. Na odwrocie masz numery obrączek zebranych w zagrodach pod Ecru.",
+    "Helena Brzoza • Dopisek na kalce. Oryginał oddałam Kantorowi. Gdyby zapytał, tę kopię spaliłam."
 ]
 },
   nosna: {
   "title": "Po trzecim sygnale",
   "subtitle": "Przekaźnik Neptuna • taśma dyżurna 04",
   "body": [
-    "02.11 • Wega-7 nadała trzy krótkie tony. Tak zaczyna się prośba o otwarcie kanału ratunkowego. Po trzecim sygnale powinnam usłyszeć numer statku i liczbę osób na pokładzie. Słyszałam tylko, jak ktoś łapie oddech.",
-    "02.14 • Trzy razy poprosiłam o powtórzenie. Za trzecim razem dyżurny z sąsiedniego stanowiska zdjął mi słuchawki. Powiedział, że od dwóch minut trzymam nadawanie i oddycham prosto w mikrofon. Byłam pewna, że cały czas do nich mówię.",
-    "02.26 • Odsłuchaliśmy zapis z rejestratora. Na taśmie są moje dwie pierwsze odpowiedzi. W miejscu trzeciej słychać jeszcze sześć oddechów. Mój i jego na zmianę. Przy ostatnich dwóch już razem.",
-    "02.40 • Technik odciął antenę. Puścił nam same tony. Nic. Potem wyciął je i zostawił przerwy między nimi. Wstał od stołu, żeby zatrzymać odtwarzanie. Obaj z dyżurnym zanucili ostatnie dwie nuty. Na nagraniu ich nie ma.",
-    "02.53 • Przez ten sam przekaźnik idą sygnały zmianowe dla Ecru. W wykazie odbiorców znalazłam Helix. Ich syrena ma od rana grać nową sekwencję. Próbowałam odwołać wysyłkę. Automat potwierdził odbiór cztery godziny temu.",
-    "03.06 • Wysłałam Helenie Brzozie kopię taśmy przez kuriera technicznego. Na pudełku napisałam „Sprawdzić odstępy”. Heleno, jeśli to czytasz, odłącz głośniki przed pierwszą zmianą. Zadzwoń do mnie z portierni. Chcę usłyszeć, jak mówisz moje imię."
+    "02.11 • Wega-7 otwiera kanał ratunkowy. Trzy krótkie sygnały, potem mężczyzna prosi o otwarcie bramy dla transportu z oddziału prób. Pytam o numer śluzy. Cisza.",
+    "02.14 • Technik rozpoznaje głos weterynarza z Helix na Tau Ceti e. Pracowali razem, zanim przenieśli go na Neptuna. Mówi, że w tle słychać prasę do kapsuł. Co czwarty obrót pękała im zawleczka.",
+    "02.26 • Przeszukuję archiwum po numerze transportu. Jedenaście dni zgłoszeń. Przy każdym ten sam człowiek mówi „proszę otworzyć”, potem kaszle i przeprasza. Za każdym razem ktoś po drugiej stronie zatwierdza przejazd.",
+    "02.40 • Na trzeciej taśmie słyszę w tle dziewczynę. Pyta, co wpisać w rubryce „wynik próby”. Mężczyzna odpowiada, żeby zostawiła wolne miejsce. Za czwartym razem już wiem, kiedy się odezwie.",
+    "02.53 • Sprawdziłam nagłówek. Wega-7 przekazała nam kopię starego archiwum po awarii. Dyżurny chce skasować powtórki. Przecież potwierdzenia przejazdu mają różne numery.",
+    "03.06 • Wysyłam Helenie Brzozie pełny zapis. Na pudełku piszę „Sprawdzić odstępy”. Heleno, liczyłam od pierwszego tonu do pierwszego tonu. Zobacz, czy te godziny pasują do waszych kart."
 ]
 },
   projekt_most: {
@@ -339,11 +350,11 @@ const DOCUMENTS = {
       "## III. Znalezisko z Głębin (2331)",
       "W trzynastym roku funkcjonowania podziemnych kompleksów wiertła natrafiły głęboko pod linią odwiertów na kieszeń prastarego lodu. Wewnątrz odkryto uśpione od milionów lat mikroorganizmy: gigantyczny, nieznany nauce paleowirus sklasyfikowany jako Vega-4X. Przetrwał bez żywicieli, prawdopodobnie dzięki panspermii. Jego kapsydy musiały dotrzeć na Wegę IV wewnątrz mikroskopijnych meteorytów, które wbiły się w lodową skorupę z ogromną prędkością, tworząc izolowane mikroklimaty.",
       "Po rozmrożeniu w laboratoriach patogen wykazał niezwykłą agresję biologiczną. Wirus błyskawicznie infekował, rozrywał i niszczył każdą inną formę żywej materii: od ziemskich bakterii i konkurencyjnych wirusów po ludzkie komórki nowotworowe. Zespoły medyczne uznały, że po modyfikacji Vega-4X stanie się uniwersalnym, samoreplikującym się lekiem na raka i wszelkie choroby zakaźne. Pierwsze testy na hodowlach dały wyniki, które zarząd uznał za „zbyt dobre, by je odkładać”.",
-      "Podjęto decyzję o wysłaniu trzech hermetycznych próbek przez Wrota do Układu Słonecznego, do laboratorium w Genewie, w celu dalszych badań i kontroli. Protokół przewidywał dwa kontenery zapasowe. Trzeci wysłano w ostatniej chwili, bo asystent naukowca uznał, że „jeden za mało na próbę kliniczną”.",
-      "## IV. Błąd transportowy i narodziny Plagi (2343)",
-      "Przesłanie próbek na Ziemię okazało się wyrokiem dla starego świata. Przyczyną katastrofy było zderzenie dwóch środowisk fizycznych.",
-      "Pierwszy: szok termiczno-biologiczny. Na Wedze IV wirus przechowywano w temperaturze bliskiej -150°C, co utrzymywało jego strukturę białkową w stanie uśpienia. Gdy w genewskim laboratorium jeden z kontenerów rozszczelnił się podczas transferu, kontakt z temperaturą ludzkiego ciała (36,6°C) i bogatą w tlen atmosferą wybudził Vega-4X. Wirus wszedł w fazę hiper-mutacji, w kilka sekund tworząc wariant przenoszony drogą kropelkową, który błyskawicznie rozprzestrzenił się przez system wentylacji laboratorium.",
-      "Drugi: nadpisanie kodu genetycznego. W ciepłym ludzkim organizmie patogen szybko przestał niszczyć komórki, ponieważ śmierć nosiciela odcinała mu możliwość replikacji. Zamiast tego Vega-4X zaczął działać jak agresywny wektor genetyczny. Wbudowywał swoje sekwencje bezpośrednio w ludzkie DNA, wyłączał blokady mięśniowe, podnosił poziom adrenaliny i przyspieszał regenerację tkanek. Zakażeni zyskiwali nadludzką siłę i odporność na ból.",
+      "Do laboratorium w Genewie wysłano przez Wrota trzy próbki. W zachowanej kopii manifestu widnieją dwa numery kontenerów. Trzeci dopisano ręcznie. Brakuje strony z podpisami osób zatwierdzających odprawę.",
+      "## IV. Transport na Ziemię i początek Plagi (2343)",
+      "Po dotarciu transportu na Ziemię doszło do rozszczelnienia. Komisja opisała warunki, w których patogen się uaktywnił. Nie udało się odtworzyć pełnego przebiegu odprawy.",
+      "Szok termiczno-biologiczny. Na Wedze IV wirus przechowywano w temperaturze bliskiej -150°C, co utrzymywało jego strukturę białkową w stanie uśpienia. Gdy w genewskim laboratorium jeden z kontenerów rozszczelnił się podczas transferu, kontakt z temperaturą ludzkiego ciała (36,6°C) i bogatą w tlen atmosferą wybudził Vega-4X. Wirus wszedł w fazę hiper-mutacji, w kilka sekund tworząc wariant przenoszony drogą kropelkową, który błyskawicznie rozprzestrzenił się przez system wentylacji laboratorium.",
+      "Zmiany w organizmie gospodarza. W ciepłym ludzkim organizmie patogen szybko przestał niszczyć komórki, ponieważ śmierć nosiciela odcinała mu możliwość replikacji. Zamiast tego Vega-4X zaczął działać jak agresywny wektor genetyczny. Wbudowywał swoje sekwencje bezpośrednio w ludzkie DNA, wyłączał blokady mięśniowe, podnosił poziom adrenaliny i przyspieszał regenerację tkanek. Zakażeni zyskiwali nadludzką siłę i odporność na ból.",
       "Mieszkańcy kolonii nazwali chorobę Szeptem, bo pierwszym objawem były ciche, powtarzające się głosy w głowie, zanim zakażony zaczynał się zmieniać. Oficjalnie pozostała nazwa Vega-4X, ale w raportach z Ziemi nikt jej nie używał.",
       "## V. O losie zakażonego",
       "O losie zakażonego decydowały dwa czynniki: miano wirusa (dawka) oraz tempo reakcji układu odpornościowego.",
@@ -362,10 +373,10 @@ const DOCUMENTS = {
     "subtitle": "Od: Ksawery Morak, Dyrygent Szumu. Do: Helena Brzoza, Kantor Chóru. Wewnętrzne.",
     "body": [
       "Heleno,",
-      "Dostałem twój meldunek z Ecru. Czytałem go dwa razy, bo za pierwszym nie mogłem uwierzyć, że ktoś z naszych pisze o tym tak spokojnie. Dobrze, że piszesz. Od kiedy wróciłaś, chłopaki mówią, że w pustym kościele słychać coś po nocach. Nie odpowiadaj im słowami. Ludzie, którzy zaczynają rozumieć szept, zwykle przestają mówić normalnie. Śpiewajcie, aż przestaną bać się ciszy.",
+      "Dostałem twój meldunek z Ecru. Jeśli weterynarz potwierdzi numery obrączek, nakaż zamknąć zagrody. Ludzie w kaplicy słyszeli już, że cała poranna zmiana zachorowała. Odczytaj im wyniki badań, zanim zaczną wyciągać robotników z domów.",
       "Kazałem przepisać pieśni od nowa. Stare mają za dużo słów, a słowa się wysłuchuje, zwłaszcza jeśli ktoś szepcze w nich po swojemu. Szum ma być równy i gęsty, bez melodii, którą da się zapamiętać i nucić po drodze. Wyznawcy chcą refrenu. Nie dawaj im refrenu.",
       "Wiesz, że Chór jest tu dłużej niż cokolwiek innego. Od pierwszej nocy, kiedy ludzie zaczęli słyszeć szept, ktoś już śpiewał, żeby go zagłuszyć. Nie wiem, kto to zaczął i nie zamierzam się dowiadywać. Ważne, że ci, którzy umieją śpiewać głośniej, przeżyli. Dlatego nie pozwalam młodszym wyznawcom wychodzić po zmierzchu bez pieśni w ustach. Nikt, kto nuci, nie zniknął jeszcze w nocy.",
-      "Trzymaj się z dala od zwierząt przy zagrodach. Kornik i szeptoszczur jeszcze nikogo z nas nie zabiły, ale jeden z chłopaków od wczoraj nie chce jeść z ręki, a ręce ma całe w ślinie. Jak ktoś ślini się albo ciągle drapie, odsuń go od reszty i nie mów nic innym. Nie chcę paniki w bramie.",
+      "Przy bramie postaw dwóch Śpiewaków. Niech zapisują nazwiska tych, którzy opuszczają nabożeństwa. Od jutra w kuchni wydajemy racje według tej listy. Nie rób wyjątków, nawet dla rodzin ludzi z Helix.",
       "Pytają mnie też, skąd przyszliśmy. Mówię, że z ruin. To prawda, choć wolałbym, żeby nikt nie pytał dalej.",
       "Spal to, jak przeczytasz. Jeśli zostanie, niech zostanie tylko część o pieśniach.",
       "— Ksawery"

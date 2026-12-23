@@ -188,7 +188,7 @@ function itemStats(id) {
     lines.push(`Obrażenia: ${it.dmg[0]}-${it.dmg[1]}, celność: ${Math.round(it.acc * 100)}%`);
     if (it.ammo && ITEMS[it.ammo]) lines.push(`Amunicja: ${ITEMS[it.ammo].name}`);
   }
-  if (it.def) lines.push(`Pancerz: -${it.def} obrażeń`);
+  if (it.def) lines.push(`Ochrona +${it.def} · samodzielnie ${Math.round(100*resist26(it.def))}% przeciw pociskom`);
   if (it.heal) lines.push(`Leczenie: +${it.heal} HP`);
   if (it.use) lines.push(`Działanie: ${it.use}`);
   if (it.stack) lines.push(`Stos: do ${it.stack}`);
@@ -234,9 +234,18 @@ function renderGrid(view) {
   }
   el.style.height = `${shownRows * CELL}px`;
   // Optymalizacja: nie przebudowujemy siatki, jeśli nic się w niej nie zmieniło (odświeżenie po każdym kliknięciu było głównym źródłem przycięć)
-  const sig = `${cont.w}x${cont.h}|${shownRows}|${selected && selected.view === view ? selected.uid : ""}|` +
+  const sig = `${cont.w}x${cont.h}|${shownRows}|` +
     cont.items.map((i) => `${i.uid}:${i.id}:${i.x}:${i.y}:${i.r}:${i.qty}:${i.up??""}:${i.inner ? i.inner.items.length : ""}`).join(";");
-  if (view.sig === sig && el.childElementCount === cont.items.length) return;
+  const mark=selected?.view===view?selected.uid:null;
+  if (view.sig === sig && el.childElementCount === cont.items.length) {
+    if(view.mark!==mark){
+      el.querySelector(".item.selected")?.classList.remove("selected");
+      if(mark!=null)el.children[cont.items.findIndex(i=>i.uid===mark)]?.classList.add("selected");
+      view.mark=mark;
+    }
+    return;
+  }
+  view.mark=mark;
   view.sig = sig;
   el.innerHTML = "";
 
@@ -244,21 +253,21 @@ function renderGrid(view) {
     const it = ITEMS[inst.id] || { name: inst.id, type: "junk" };
     const [w, h] = itemDims(inst);
     const d = document.createElement("div");
-    const isSel = selected && selected.uid === inst.uid;
+    const isSel = mark===inst.uid;
     d.className = `item it-${it.type}${it.tone ? ` it-tone-${it.tone}` : ""}${it.category ? ` it-cat-${it.category}` : ""}${isSel ? " selected" : ""}${it.quest ? " item-quest" : ""}${it.keyFor ? " it-key" : ""}${it.type === "helmet" ? " it-helm" : ""}`;
     d.style.cssText = `left:${inst.x * CELL}px;top:${inst.y * CELL}px;width:${w * CELL}px;height:${h * CELL}px;`;
     // ustawiane po cssText (ten nadpisuje cały style)
     if (it.tint) d.style.setProperty("--tint", it.tint);
-    if (it.type === "backpack" && it.tint) {
-      d.style.setProperty("background", `linear-gradient(160deg, ${it.tint}66, rgba(15, 23, 42, 0.78))`, "important");
-      d.style.setProperty("border-color", it.tint, "important");
-    }
+    if(it.upgradeCard || it.keyFor || inst.id==="titan_med_key") d.classList.add("signal38");
+    if(it.hunger || it.thirst)d.classList.add("provision38");
+    if(it.type==="valuable" && it.rarity==="rare")d.classList.add("glint38");
     // Broń 1xN albo Nx1 (wąska lub niska): nazwa pokazuje się dopiero po najechaniu
     if (it.type === "weapon" && ((w === 1 && h > 1) || (h === 1 && w > 1))) d.classList.add("it-narrow");
     // Każdy przedmiot 1x1 oraz wąska/niska broń: nazwa tylko po najechaniu (pełna, nie przycięta)
     if (w * h === 1 || d.classList.contains("it-narrow")) d.classList.add("it-hovername");
     d.title = (it.quest ? `[PRZEDMIOT FABULARNY // QUEST] ${it.name}` : it.name) + (inst.inner ? ` (w środku: ${inst.inner.items.length})` : "");
 
+    if(it.owner41 && typeof QUESTS!=="undefined")d.title+=" · "+(QUESTS.find(q=>q.id===it.owner41)?.title||it.owner41);
     const icon = typeof ITEM_ICONS !== "undefined" ? ITEM_ICONS[inst.id] : null;
     if (icon) {
       d.classList.add("it-has-icon");
@@ -297,7 +306,8 @@ function renderGrid(view) {
       qb.style.right = "1px";
       qb.style.fontSize = "0.55rem";
       qb.style.padding = "1px 3px";
-      qb.textContent = "Q";
+      qb.textContent = "!";
+      qb.title = "Przedmiot zadaniowy";
       d.appendChild(qb);
     }
 
@@ -326,7 +336,7 @@ function renderGrid(view) {
 function refreshGrids() {
   gridViews.forEach((view) => {
     if (view.el && view.el.isConnected) {
-      if (view.el.closest?.("#hub-inv:not(.active), #hub-trader:not(.active), #hub-trader.workshop17")) return;
+      if (view.el.closest?.("#hub-inv:not(.active), #hub-trader:not(.active), #hub-trader.workshop17, #hub-trader:not(.selling23) #sell-grid")) return;
       renderGrid(view);
     }
   });
@@ -342,12 +352,13 @@ function clearItemSelection() {
 window.addEventListener("keydown", (e) => {
   if (!selected) return;
   if (e.target && (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA" || e.target.tagName === "SELECT")) return;
+  if (selected.view.el.id==="sell-grid" && ["Shift","x","X"].includes(e.key)) return;
   if (e.key === "r" || e.key === "R") return; // R obraca wybrany przedmiot
   clearItemSelection();
 });
 window.addEventListener("mousedown", (e) => {
   if (!selected) return;
-  if (e.target && e.target.closest && e.target.closest(".item, #item-info, .btn-row")) return; // klik w przedmiot lub w menu
+  if (e.target && e.target.closest && e.target.closest(".item, #item-info, #sell-info, .btn-row")) return; // klik w przedmiot lub w menu
   clearItemSelection();
 });
 
@@ -758,7 +769,7 @@ function onDragEnd() {
 // Obracanie klawiszem R (bez Shift). Shift+R w rajdzie zbiera wszystko.
 if (typeof document !== "undefined") {
   document.addEventListener("keydown", (e) => {
-    if (e.key === "r" || e.key === "R") {
+  if (e.key === "r" || e.key === "R") {
       if (/INPUT|SELECT|TEXTAREA/.test(document.activeElement?.tagName || "")) return;
       if (e.shiftKey) {
         return; // Shift+R obsługuje wyłącznie raid.js (zabierz wszystko) - tu nie robimy nic

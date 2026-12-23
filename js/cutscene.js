@@ -61,7 +61,7 @@ function csBriefInfo(key) {
   const m = (typeof MAPS !== "undefined" && MAPS[key]) || {};
   const tier = (typeof MAP_TIERS !== "undefined" && MAP_TIERS[key] !== undefined) ? MAP_TIERS[key] : 1;
   let hazard = "BRAK";
-  if (key.startsWith("titan_")) hazard = "BURZA METANOWA";
+  if (key.startsWith("titan_")) hazard = key==="titan_mines"?"WYCIEK GAZU":"BURZA METANOWA";
   else if (["vega", "uran_armory", "tau_f_bastion"].includes(key)) hazard = "PLANOWANE WYŁĄCZENIE DOSTAWY TLENU";
   return {
     name: m.name || key,

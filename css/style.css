@@ -3527,3 +3527,84 @@ body.mode-2d:not(.peek-right-off) #game-container.raid-wide .raid-right {
 #station22 .track22 b{background:#fff;width:3px;box-shadow:0 0 7px white}
 #station22 .row22 strong{flex:1 1 152px}
 #station22 .ok22,#station22 .intel22{color:#78f3cd}
+.mode-2d #stage2d #minimap{background:#071120dc!important;border:1px solid #416379;cursor:zoom-in;pointer-events:auto!important;border-radius:9px;text-align:center;box-sizing:border-box}
+.mode-2d #stage2d #minimap svg{height:calc(100% - 19px)!important;display:block}
+#minimap strong{font:11px monospace;color:#8edcd8}
+.atlas23{background:#091523;color:#ceebff;border:1px solid #476980;border-radius:12px;width:min(760px,88vw);max-height:88vh;overflow:auto}
+.atlas23::backdrop{background:#020814c9}
+.atlas23 svg{display:block;width:100%;height:48vh}
+.atlas23 div{display:grid;grid-template-columns:repeat(auto-fit,minmax(188px,1fr));gap:7px;font-size:14px}
+#telemetry25{display:contents}
+body.mode-2d #game-container.raid-wide #raid-screen{position:relative;--pack25:min(94vw,clamp(420px,36vw,660px))}
+body.mode-2d #game-container.raid-wide #raid-screen .raid-layout{grid-template-columns:minmax(0,1fr)!important;position:relative;transition:none}
+body.mode-2d #game-container.raid-wide #raid-screen .raid-right,
+body.mode-2d #game-container.raid-wide #raid-screen #telemetry25{
+ position:absolute;top:0;display:flex;flex-direction:column;z-index:31;
+ background:#081424f7;border:1px solid #344d64;border-radius:9px;
+ transition:transform 240ms cubic-bezier(.2,.72,.24,1),opacity 165ms ease,visibility 0s;
+ transform:translate3d(0,0,0);will-change:transform;opacity:1;visibility:visible;
+ overflow:auto;overscroll-behavior:contain;box-sizing:border-box
+}
+body.mode-2d #game-container.raid-wide #raid-screen .raid-right{right:0;bottom:0;width:var(--pack25);padding:12px 19px 12px 10px!important}
+body.mode-2d #game-container.raid-wide #raid-screen #telemetry25{left:0;width:min(100%,1080px);padding:14px 12px 8px;gap:8px;max-height:48dvh;z-index:30}
+body.mode-2d #game-container.raid-wide #telemetry25 .raid-head{transition:none;max-height:none!important;opacity:1;padding:0!important;flex-shrink:0;overflow:visible}
+body.mode-2d #telemetry25 #log{height:clamp(70px,13dvh,136px)!important;overflow:auto;flex-shrink:0;margin:0}
+body.mode-2d.peek-right-off #game-container.raid-wide #raid-screen .raid-right,
+body.mode-2d.peek-top-off #game-container.raid-wide #raid-screen #telemetry25{
+ transform:translate3d(105%,0,0);opacity:0;visibility:hidden;transition-delay:0s,45ms,240ms;pointer-events:none
+}
+body.mode-2d.peek-top-off #game-container.raid-wide #raid-screen #telemetry25{transform:translate3d(0,-105%,0)}
+body.mode-2d.peek-top-off #game-container.raid-wide #raid-screen #telemetry25{opacity:0;visibility:hidden;pointer-events:none;transition-delay:0s,45ms,240ms}
+body.mode-2d:not(.peek-right-off) #game-container.raid-wide #raid-screen #telemetry25{width:calc(100% - var(--pack25) - 6px)}
+body.mode-2d #telemetry25 .raid-stats{max-width:100%;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr)}
+@media(max-width:800px){
+body.mode-2d:not(.peek-right-off):not(.peek-top-off) #game-container.raid-wide #raid-screen #telemetry25{width:100%;height:34dvh}
+body.mode-2d:not(.peek-right-off):not(.peek-top-off) #game-container.raid-wide #raid-screen .raid-right{top:35dvh}
+}
+@media(prefers-reduced-motion:reduce){body.mode-2d #raid-screen .raid-right,body.mode-2d #raid-screen #telemetry25{transition:none!important}}
+
+body.mode-2d #stage2d #art.art-2d canvas{cursor:none!important}
+body.mode-2d #stage2d #art.art-2d canvas.ui26{cursor:auto!important}
+
+/* Barwa kategorii widoczna na całej powierzchni pola. */
+body .item[class*="it-"]{
+ --rail38:#64778c;
+ box-shadow:none!important;
+ animation:none!important;
+ color:#e4edf6;
+ background:#172437!important;
+ border:1px solid #35495d!important;
+ background:linear-gradient(145deg,color-mix(in srgb,var(--rail38) 33%,#0d1625),color-mix(in srgb,var(--rail38) 15%,#091424))!important;
+ border-color:color-mix(in srgb,var(--rail38) 60%,#122235)!important;
+ border-left:3px solid var(--rail38)!important;
+}
+body .item.it-weapon{--rail38:#9380ff}
+body .item.it-ammo{--rail38:#ffb23e}
+body .item:is(.it-armor,.it-helmet,.it-backpack){--rail38:#48aaff}
+body .item.it-consumable{--rail38:#38e497}
+body .item.provision38{--rail38:#b6df5d}
+body .item.it-tool{--rail38:#45bfc4}
+body .item.it-valuable{--rail38:#f379ce}
+body .item.signal38{--rail38:#48ecff}
+body .item.item-quest{--rail38:#ff7955}
+body .item .quest-badge-tag{
+ display:grid;place-items:center;width:13px;height:14px;padding:0!important;
+ font:bold 12px/1 system-ui!important;color:#221908;background:#ffbf69;
+ margin:0;z-index:2;pointer-events:none;
+}
+body .item[class*="it-"]:hover{border-color:#90b6cc!important}
+body .item[class*="it-"].selected{outline:2px solid #a4efff;outline-offset:-2px;border-color:#a4efff!important}
+.item:is(.signal38,.glint38)::before{
+ content:"";position:absolute;inset:0;pointer-events:none;border-radius:inherit;
+}
+.item.signal38::before{box-shadow:inset 0 0 9px #57dfffa6;opacity:.5}
+.item.glint38::before{background:linear-gradient(115deg,transparent 42%,#ead4ff35 50%,transparent 58%) 100% 0/300% 100% no-repeat}
+@media (prefers-reduced-motion:no-preference){
+ .item.signal38::before{animation:pulse38 3.2s ease-in-out infinite alternate}
+ .item.glint38::before{animation:sheen38 9s ease-in-out infinite}
+ .item.glint38:nth-child(3n)::before{animation-delay:-3s}
+ .item.glint38:nth-child(3n+1)::before{animation-delay:-6s}
+}
+@keyframes pulse38{from{opacity:.22}to{opacity:.9}}
+@keyframes sheen38{0%,82%{background-position:100% 0}100%{background-position:0 0}}
+

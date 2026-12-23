@@ -202,6 +202,7 @@ function v2dRollCount(big) {
 
 // Pula typów wrogów mapy: zlecony wróg ma największą wagę, reszta mapy mniejszą
 function v2dEnemyPool(listedId) {
+  listedId=local28(raidMapKey(),listedId);
   const pool = new Map();
   pool.set(listedId, 6);
   const cur = typeof raid !== "undefined" && raid ? MAP.nodes[raid.node] : null;
@@ -215,10 +216,11 @@ function v2dEnemyPool(listedId) {
     if (!ENEMIES[eid] || ENEMIES[eid].phantom || eid === "zjawa_chor") continue;
     if (!pool.has(eid)) pool.set(eid, 1);
   }
-  return [...pool.entries()];
+  return pool28(raidMapKey(),listedId,[...pool.entries()]);
 }
 
 function v2dTryLive(enemyId) {
+  enemyId=local28(raidMapKey(),enemyId);
   if (getViewMode() !== "2d" || typeof raid === "undefined" || !raid || raid.over) return false;
   const e = ENEMIES[enemyId];
   if (!e || e.phantom || enemyId === "zjawa_chor") return false;
@@ -232,7 +234,12 @@ function v2dTryLive(enemyId) {
   const mapMult = { tutorial: 0.55, titan_dome: 0.7, tau_e_factory: 1.25 }[mapKey] ?? 1;
   // Wega-7: max 2 przeciwników w małym pokoju, max 4 w dużym
   const vegaCap = mapKey === "vega" ? (node && node.big ? 4 : 2) : Infinity;
-  const count = e.boss ? 1 : Math.min(vegaCap, Math.round(v2dRollCount(!!(node && node.big)) * mapMult));
+  let count = e.boss ? 1 : Math.min(vegaCap, Math.round(v2dRollCount(!!(node && node.big)) * mapMult));
+  const state23=variant23(raid.node);
+  if(!e.boss&&state23==="Posterunek")count=Math.min(vegaCap,count+1);
+  if(!e.boss&&state23==="Opuszczony"&&!node.poolOnly)count=Math.max(0,count-2);
+  const sides=sides28(mapKey);
+  const duel23=sides&&e.strain==="human"&&count>=2&&!e.boss&&!node.poolOnly&&regular23(raid.node)&&(V2D.RW>=1400&&V2D.RW!==1512)&&Math.random()<.22;
   const pool = e.boss ? null : v2dEnemyPool(enemyId);
   const poolTot = pool ? pool.reduce((a, [, w]) => a + w, 0) : 0;
   const drawId = () => {
@@ -246,23 +253,25 @@ function v2dTryLive(enemyId) {
   const list = [];
   for (let i = 0; i < count; i++) {
     let p = null;
-    const shop=furn.find(o=>o.label);
-    if(i===0&&shop&&!e.boss&&Math.random()<.54)p={x:shop.x+shop.w/2,y:shop.y+shop.h/2};
+    const seal=obs.find(o=>o.seal28),shop=furn.find(o=>o.label&&(!seal||o.x!==seal.zone.x||o.y!==seal.zone.y));
+    if(i===0&&!duel23&&shop&&!e.boss&&Math.random()<.54)p={x:shop.x+shop.w/2,y:shop.y+shop.h/2};
     for (let t = 0; t < 80 && !p; t++) {
       const x = 60 + Math.random() * (W - 120);
       const y = 60 + Math.random() * (H - 120);
+      if(seal&&r8Overlap(seal.zone,{x,y,w:1,h:1},15))continue;
       if (spawns.some(([sx, sy]) => Math.hypot(x - sx, y - sy) < 160)) continue;
       if (obs.some((o) => x > o.x - 18 && x < o.x + o.w + 18 && y > o.y - 18 && y < o.y + o.h + 18)) continue;
       if (list.some((o) => Math.hypot(o.x - x, o.y - y) < 44)) continue;
+      if(duel23&&i===1&&list.length&&t<65){const d=Math.hypot(x-list[0].x,y-list[0].y);if(d<160||d>350||obs.some(o=>{const ix=1/(x-list[0].x||1e-8),iy=1/(y-list[0].y||1e-8),a=(o.x-list[0].x)*ix,b=a+o.w*ix,c=(o.y-list[0].y)*iy,f=c+o.h*iy;return Math.max(0,Math.min(a,b),Math.min(c,f))<Math.min(1,Math.max(a,b),Math.max(c,f))}))continue;}
       p = { x, y };
     }
     if (!p) continue;
-    const eid = drawId();
+    const eid = duel23&&i<2?sides[i]:drawId();
     const ed = ENEMIES[eid] || e;
     const melee = !(["shooter", "spitter", "phantom"].includes(V2C_BEHAVIOUR[eid] || "rush"));
     const hp0 = ed.boss ? v2dBossHp(eid) : Math.round(Math.max(12, Math.round(ed.hp * k * 0.5)) * (melee ? 2 : 1) * 1.15 * (eid === "infected_brute_miner" ? 1.1 : 1) * v2dLevelHpMult()); // HP zwykłych wrogów skaluje się do poziomu postaci (v2dLevelMult) // zwykli wrogowie +15% HP (bossy bez zmian); Górnik +10%
     const variant = !ed.boss && ed.strain !== "human" && Math.random() < v2dVariantChance(); // wariant: większy, szybszy (nie biegacz), mocniejszy
-    const sh = variant ? (Math.random() < 0.5 ? 3 : 5) : 0; // tarcza: liczba trafień (nie HP)
+    const sh = eid==="infected_brute_miner"?2:variant ? (Math.random() < 0.5 ? 3 : 5) : 0; // tarcza: liczba trafień (nie HP)
     const mech = { ...(V2C_MECH[eid] || {}) };
     const beh = V2C_BEHAVIOUR[eid] || "rush";
     let hp = hp0, dmg = v2dScaleDmg(Array.isArray(ed.dmg) ? ed.dmg.map((v) => Math.round(v * k)) : ed.dmg);
@@ -272,7 +281,7 @@ function v2dTryLive(enemyId) {
       if (mech.speed && beh !== "runner") mech.speed = mech.speed * 1.15;
     }
     list.push({
-      boss: !!ed.boss, r: ed.boss ? 26 : (variant ? 18 : 0), warden: eid === "signal_warden", variant,
+      duel23:duel23&&i<2?5:0,lamp23:!ed.boss&&ed.strain==="human"&&Math.random()<.35,boss: !!ed.boss, r: ed.boss ? 26 : (variant ? 18 : 0), warden: eid === "signal_warden", variant,
       shield: eid === "vega_mini_boss" ? 2 : (eid === "frost_colossus" ? 3 : sh), shieldMax: eid === "vega_mini_boss" ? 4 : (eid === "frost_colossus" ? 3 : sh), regenShield: eid === "vega_mini_boss", miniBoss: eid === "vega_mini_boss", smokeT: 1 + Math.random() * 2,
       id: eid, name: variant ? `${V2D_VARIANT_PREFIX} ${ed.name}` : ed.name, x: p.x, y: p.y, hp, maxHp: hp,
       dmg,
@@ -293,6 +302,8 @@ function v2dTryLive(enemyId) {
 // Nagroda za zabitego wroga: korzystamy z istniejącej logiki winCombat
 function v2cKill(en) {
   en.alive = false;
+  if(en.guard28){en.dying=.45;v2cPhantomKilled();return}
+  if(en.human){const mate=v2cRoomEnemies().find(a=>a.alive&&a.human&&a.aware);if(mate)voice28(mate,"loss")}
   if (en.id === "choir_glos") raid.glosKilled = true;
   if (en.boss) { V2FX.hitstop = 0.25; R10.boss={node:raid.node,t:R8.t,x:en.x,y:en.y,name:en.name}; }
   V2FX.decals = (V2FX.decals || []).concat([{ x: en.x, y: en.y, r: en.r || 10, t: 0 }]).slice(-40); // ślad po wrogu
@@ -337,7 +348,7 @@ function v2cApplyHit(en, dmg, crit) {
   }
   if (en.invuln) { fxNum(en.x, en.y - 18, "0", "#94a3b8"); return; }
   if (en.shield > 0 && (en.shieldIFrame || 0) > 0) { fxNum(en.x, en.y - 18, "0", "#9ca3af"); return; } // kolejny punkt tarczy: nietykalny 0,35 s po zbiciu poprzedniego
-  if (en.shield > 0) { gunImpact(en,false,true); en.shield -= 1; if(en.miniBoss&&!en.shield){en.regenT=6;en.open21=1.6;} if (en.shield > 0) en.shieldIFrame = 0.35; en.flash = 0.12; fxRing(en.x, en.y, en.shieldIFrame ? "#9ca3af" : "#67e8f9", 20); fxNum(en.x, en.y - 18, "TARCZA", "#67e8f9"); if (en.phantom) for (let i = 0; i < 6; i++) V2C.wisps.push(v2cWisp(en.x, en.y, "#9ca3af")); return; }
+  if (en.shield > 0) { en.aware=true; gunImpact(en,false,true); en.shield -= 1; if(en.miniBoss&&!en.shield){en.regenT=6;en.open21=1.6;} if (en.shield > 0 && en.id!=="infected_brute_miner") en.shieldIFrame = en.boss?.35:.055; en.flash = 0.12; fxRing(en.x, en.y, en.shieldIFrame ? "#9ca3af" : "#67e8f9", 20); fxNum(en.x, en.y - 18, "TARCZA", "#67e8f9"); if (en.phantom) for (let i = 0; i < 6; i++) V2C.wisps.push(v2cWisp(en.x, en.y, "#9ca3af")); return; }
   if (!Number.isFinite(dmg)) dmg = 1;
   if ((V2D.spaczT || 0) > 0) dmg = dmg * 0.75; // Spaczenie: -25% zadawanych obrażeń
   if (!en.aware && en.spotted) { dmg = Math.round(dmg * 1.5); fxNum(en.x, en.y - 22, "ZASKOCZENIE", "#fde68a"); } // Intuicja: cios w nieświadomego wroga x1.5
@@ -345,15 +356,20 @@ function v2cApplyHit(en, dmg, crit) {
   en.hp = (Number.isFinite(en.hp) ? en.hp : 0) - dmg;
   en.flash = 0.12;
   gunImpact(en,crit);
-  en.squash = 0.16; // ścisk przy trafieniu
+  if(en.human&&!en.boss&&!en.dummy&&en.hp>0&&en.hp<=en.maxHp*.26&&en.retreat23===undefined){
+    en.retreat23=1.6;en.lockOn=null;en.shotsLeft=0;en.cool=.4;
+    fxNum(en.x,en.y-22,"RANNY","#ffac82");
+  }
+  hurt43(en,dmg);en.squash = 0.16; // ścisk przy trafieniu
   fxSpark(en.x, en.y, "#86efac", 4); // zielonkawa krew
   en.aware = true;
   if (en.boss && !en.miniBoss) v2cBossPhaseCheck(en); // mini-boss nie ma faz
   if (en.boss) V2FX.hitstop = Math.max(V2FX.hitstop, 0.06);
-  v2cAlertRoom();
+  if(large29())hear29(200,en.x,en.y);else v2cAlertRoom();
   // Odrzut wroga od gracza
   const kd = Math.hypot(en.x - V2D.x, en.y - V2D.y) || 1;
   en.kbx = (en.x - V2D.x) / kd * 120; en.kby = (en.y - V2D.y) / kd * 120;
+  if(en.drill44)en.kbx=en.kby=0;
   fxSpark(en.x, en.y, "#fbbf24", 14);
   fxSpark(en.x, en.y, "#dc2626", 8); // krwawy rozbryzg
   fxRing(en.x, en.y, "#fde68a", 16);
@@ -417,6 +433,7 @@ function meleeContact(f){
  }
 }
 function v2cMelee(spec, w) {
+  if(large29())hear29(145);
   const dir = v2cAimDir(spec);
   const base = Math.atan2(dir.y, dir.x);
   const jabs=spec.jabs||1,dur=Math.max(.12,spec.dur||spec.cool*.4);
@@ -457,7 +474,7 @@ function v2cMeleeWeapon() {
 }
 
 function v2cSwing(spec, w) {
-  v2cAlertRoom();
+  if(!large29())v2cAlertRoom();
   const s = v2cMeleeMerge(spec, w);
   v2cMelee(s, w);
   V2C.cool = s.cool;
@@ -505,9 +522,9 @@ function v2cShoot(spec, w) {
   const chargeMul = spec.charge ? (0.4 + 0.6 * V2C.charge) : 1;
   V2C.charge = 0;
   const n = spec.pellets || 1;
-  const spreadDeg = gunSpread(spec,w);
+  const spreadDeg = (R8.aim&&n===1?Math.min(3.2,gunSpread(spec,w)):gunSpread(spec,w))*(aim.x*V2D.vx+aim.y*V2D.vy < -75?1.08:1);
   const isOrbit = v2cItemId(w) === "rifle_orbit";
-  const sp = (raidMods().barrel==="long"?1.15:1)*(n > 1 ? 520 : 640) * (v2cItemId(w) === "rifle_choir" ? 1.4 : 1) * (isOrbit ? 0.85 * 0.85 : 1); // Karabin Chóru: pociski +40%; Orbit: -15% prędkości (łącznie 2x -15%)
+  const sp = (raidMods().barrel==="long"?1.15:1)*(n > 1 ? 590 : 850) * (v2cItemId(w) === "rifle_choir" ? 1.4 : 1) * (isOrbit ? 0.85 * 0.85 : 1); // Karabin Chóru: pociski +40%; Orbit: -15% prędkości (łącznie 2x -15%)
   for (let i = 0; i < n; i++) {
     const pattern=[0,.32,-.44,.59,-.76,.88,-.92,.48];
     if(!V2C.recoil&&Math.hypot(V2D.vx||0,V2D.vy||0)<=8)gunFX.step=0;
@@ -651,8 +668,9 @@ function v2cBulletStep(b,dt,W,H,WL) {
         if (Math.random() < 0.3) v2cApplySpaczenie();
         return false;
       }
-      if(!b.boss&&b.eid)b.dmg=Math.max(1,Math.round(b.dmg*(1-Math.min(.8,v2dStat("dodgeChance")/100))));
+      if(b.boss||b.eid)b.dmg=Math.max(1,Math.round(b.dmg*(1-Math.min(.8,v2dStat("dodgeChance")/100))));
       if (b.slow && (b.eid || Math.random() < b.acc)) {
+        b.dmg=impact26(b.dmg);
         damage(b.dmg, b.src || "pocisk","hurt",{x:V2D.x-b.vx,y:V2D.y-b.vy});
         const sl = Math.hypot(b.vx, b.vy) || 1;
         V2D.x = Math.min(V2D.RW - V2D.R, Math.max(V2D.R, V2D.x + (b.vx / sl) * 40));
@@ -661,7 +679,8 @@ function v2cBulletStep(b,dt,W,H,WL) {
         fxSpark(V2D.x, V2D.y, "#67e8f9", 8);
         return false;
       }
-      if (b.eid || (Math.random() < b.acc && !v2dDodge())) {
+      if (b.boss || b.eid || (Math.random() < b.acc && !v2dDodge())) {
+        b.dmg=impact26(b.dmg);
         damage(b.dmg, b.src || "pocisk","hurt",{x:V2D.x-b.vx,y:V2D.y-b.vy});
         if (b.eid) v2dHitBody(b.dmg, { id: b.eid });
         fxSpark(V2D.x, V2D.y, "#f87171", 7);
@@ -841,7 +860,7 @@ function v2cDrapTick(dt, room) {
       room.rings.push({ x: en.x, y: en.y, t: 0.4 }); // błysk wybuchu (tylko efekt)
       fxRing(en.x, en.y, "#f87171", DRAP.ringR);
       if (inside) {
-        const dm = Math.round(DRAP.burst * v2dDmgMult());
+        const dm = impact26(Math.round(DRAP.burst * v2dDmgMult()),true);
         damage(dm, en.name,"hurt",en);
         fxNum(V2D.x, V2D.y - 18, dm, "#f87171");
       }
@@ -911,8 +930,8 @@ function v2cEnemyHit(en) {
   en.attack = (en.mech && en.mech.cool) || 1.1;
   en.slash = 0.14;
   v2cCollide(en);
-  if (Math.random() < en.acc && !v2dDodge()) {
-    const dm = v2cArr(en.dmg, 4);
+  if ((en.boss?r8Clear(en.x,en.y):Math.random() < en.acc && !v2dDodge())) {
+    const dm = impact26(bossHit23(en,v2cArr(en.dmg, 4)),true);
     damage(dm, en.name,"hurt",en);
     v2dHitBody(dm, en);
     if (en.mech && en.mech.chillSlow) V2D.slowT = Math.max(V2D.slowT || 0, en.mech.chillSlow); // lodowy dotyk
@@ -1034,7 +1053,7 @@ function v2cBossUpdate(en, d, ux, uy, dt) {
     en.phaseWalk = (en.phaseWalk || 0) + dt; // limit marszu: meble mogą nie pozwolić dojść idealnie na środek
     if (dd > 26 && en.phaseWalk < 2.5) { const sp = Math.min(dd * 2.5, 140); return { mx: dx / dd * sp, my: dy / dd * sp }; }
     en.phaseIntro -= dt;
-    if (en.phaseIntro <= 0) { en.phaseIntro = 0; if (en.phaseGame && en.phaseGame.mode === "phantoms") { en.phaseGame.left = 45; log("[FAZA] Start! Zabij zjawy Szumu, zanim wyssą ci siły.", "tip"); } else if (en.phaseGame && en.phaseGame.mode === "frenzy") { log("[FAZA] Szał! Unikaj sprintów.", "tip"); } else { v2cPhaseRow(en); log("[FAZA] Start! Stań na 5 niebieskich polach przed bossem.", "tip"); } }
+    if (en.phaseIntro <= 0) { en.phaseIntro = 0; if (en.phaseGame && en.phaseGame.mode === "phantoms") { en.phaseGame.left = 45; log("[FAZA] Start! Pokonaj obstawę Głosu.", "tip"); } else if (en.phaseGame && en.phaseGame.mode === "frenzy") { log("[FAZA] Szał! Unikaj sprintów.", "tip"); } else { v2cPhaseRow(en); log("[FAZA] Start! Stań na 5 niebieskich polach przed bossem.", "tip"); } }
     return { mx: 0, my: 0 };
   }
   if (en.phaseGame && en.phaseGame.mode === "frenzy") return v2cFrenzyUpdate(en, d, ux, uy, dt);
@@ -1174,7 +1193,7 @@ function v2cPhaseBanner(c, W, b) {
     "Podchodzi na środek. Boss nie przyjmuje obrażeń do końca minigry.",
   ] : [
     "MINIGRA FAZY — boss nie przyjmuje obrażeń",
-    b.phaseGame.mode === "frenzy" ? "Matka szaleje, sprinty bez ostrzeżenia. Zejdź z drogi." : b.phaseGame.mode === "phantoms" ? "Zjawy mają 2 pkt tarczy i 1 HP. Zabij je, zanim wyssą wodę i jedzenie." : (b.phaseGame.mode === "order" ? "Stań na polach w kolejności 1 → 5. Zła kolejność = od nowa." : (b.phaseGame.show ? "Patrz: pola świecą w kolejności…" : "Powtórz kolejność świecących pól.")),
+    b.phaseGame.mode === "frenzy" ? "Matka szaleje, sprinty bez ostrzeżenia. Zejdź z drogi." : b.phaseGame.mode === "phantoms" ? "Pokonaj sześciu strażników Głosu." : (b.phaseGame.mode === "order" ? "Stań na polach w kolejności 1 → 5. Zła kolejność = od nowa." : (b.phaseGame.show ? "Patrz: pola świecą w kolejności…" : "Powtórz kolejność świecących pól.")),
     `Zaliczone: ${b.phaseGame.ok}/${b.phaseGame.need || 5} · zostało ${Math.ceil(b.phaseGame.left || 0)} s`,
   ];
   const w = 300, h = 10 + lines.length * 14, x = 16, y = 70; // lewa strona, żeby nie zasłaniać minimapy
@@ -1377,7 +1396,7 @@ function v2cBossBar(c, W) {
     c.fillStyle = "rgba(127,29,29,0.9)"; c.strokeStyle = "#fca5a5"; c.lineWidth = 2;
     c.fillRect(W / 2 - 200, 60, 400, 34); c.strokeRect(W / 2 - 200, 60, 400, 34);
     c.fillStyle = "#fee2e2"; c.font = "bold 14px sans-serif"; c.textAlign = "center";
-    c.fillText("BOSS UPUŚCIŁ AMUNICJE! SHIFT+R", W / 2, 82);
+    c.fillText("AMUNICJA · Wejdź na żółtą paczkę", W / 2, 82);
     c.restore();
   }
   const room = V2C.rooms[raid.node];
@@ -1544,7 +1563,7 @@ function v2cBossPhaseCheck(en) {
   en.phaseGame = en.id === "choir_glos" ? { need: 6, ok: 0, left: 45, mode: "phantoms", spawnT: 0 } : { need: 5, ok: 0, left: 13, mode: en.phaseIdx === 1 ? "order" : "memory" };
   en.phaseIntro = 3; // najpierw idzie na środek i pulsuje 3 s, dopiero potem podkładki
   { const r = V2C.rooms[raid.node]; if (r) r.pads = []; }
-  log(`[FAZA ${en.phaseIdx + 1}] ${en.id==="choir_glos"?"Zniszcz sześć zjaw, aby odsłonić Głos.":"Zapamiętaj kolejność i aktywuj pięć pól."}`, "danger");
+  log(`[FAZA ${en.phaseIdx + 1}] ${en.id==="choir_glos"?"Pokonaj sześciu strażników, aby odsłonić Głos.":"Zapamiętaj kolejność i aktywuj pięć pól."}`, "danger");
   fxRing(en.x, en.y, "#e11d48", 80);
 }
 // Startuje sekwencję 4 podkładek (2D, Strażnik Sygnału)
@@ -1563,28 +1582,6 @@ function v2cPadSequence(en, n, phase) {
 }
 
 // Walka z bossem: gdy skończy się amunicja do broni palnej, spada po 1 sztuce co 3 s, aż będzie 6
-function v2cBossAmmoUpdate(dt) {
-  const room = V2C.rooms[raid.node];
-  if (!room || !room.enemies.some((e) => e.boss && e.alive)) { V2C.ammoRain = null; return; }
-  const { w } = v2cSpec();
-  const id = w && w.ammo;
-  if (!id) return;
-  if (!V2C.ammoRain && countItem(raid.bag, id) < 1) V2C.ammoRain = { id, t: 0 };
-  if (!V2C.ammoRain) return;
-  V2C.ammoRain.t += dt;
-  if (V2C.ammoRain.t < 6) return;
-  V2C.ammoRain.t = 0;
-  const total = 55; // boss wypuszcza łącznie 55 sztuk
-  if ((V2C.ammoRain.dropped || 0) >= total) { V2C.ammoRain = null; return; }
-  // Paczka czeka na ziemi, aż ją zabierzesz (Shift+R); następna dopiero po podniesieniu poprzedniej
-  if (countItem(groundOf(raid.node), id) > 0) return;
-  const qty = Math.min(15 + Math.floor(Math.random() * 8), total - (V2C.ammoRain.dropped || 0)); // 15–22 sztuki (ostatnia dopełnia do 55)
-  V2C.ammoRain.dropped = (V2C.ammoRain.dropped || 0) + qty;
-  addToContainer(groundOf(raid.node), id, qty);
-  V2C.ammoMsgUntil = performance.now() + 3000;
-  log(`[AMUNICJA] Boss upuścił ${qty} szt. ${ITEMS[id]?.name || id}. SHIFT+R zbiera.`, "tip");
-}
-
 function v2cEnemiesUpdate(dt) {
   v2cPhantomPhaseTick(dt);
   { const rm = V2C.rooms[raid.node]; if (rm) rm.enemies.forEach((x) => { if ((x.shieldIFrame || 0) > 0) x.shieldIFrame = Math.max(0, x.shieldIFrame - dt); }); }
@@ -1612,10 +1609,13 @@ function v2cEnemiesUpdate(dt) {
     if (!en.alive) return;
     if (en.placeNear) { const p = v2dGlosSpot(); en.x = p.x; en.y = p.y; en.placeNear = false; } // boss startuje w kadrze, obok gracza
     if (en.phantom) { v2cPhantomTick(en, dt); return; }
+    if(en.duel23>0&&!en.called28){voice28(en,"duel");en.called28=true}
+    turn29(en,dt);
+    if(combatEvent23(en,room,dt))return;
     if (!en.aware) {
       const aggroR = V2C_AGGRO * Math.min(1.3, Math.max(0.4, 1 - v2dStat("stealth") / 100)); // Stealth zawęża zasięg wykrycia
-      if (room.alerted || (Math.hypot(V2D.x - en.x, V2D.y - en.y) < aggroR && r8Clear(en.x,en.y))) { en.aware = true; fxNum(en.x, en.y - 26, "!", "#f87171"); }
-      else return;
+      if (room.alerted || (Math.hypot(V2D.x - en.x, V2D.y - en.y) < aggroR && r8Clear(en.x,en.y))) { en.aware = true; if(en.human)voice28(en,"contact");else fxNum(en.x, en.y - 26, "!", "#f87171"); }
+      else {idle43(en,dt);return;}
     }
     en.cool -= dt;
     en.attack -= dt;
@@ -1626,6 +1626,7 @@ function v2cEnemiesUpdate(dt) {
     let mx = 0, my = 0;
     const beh = en.behaviour;
 
+    if(!en.boss&&!en.dummy&&melee43(en,d,ux,uy,dt))return;
     if (beh === "shooter") {
       // Strzelec: trzyma dystans; seria (shots) wystrzelana co 0.12 s
       const range = m.range || 360;
@@ -1634,8 +1635,8 @@ function v2cEnemiesUpdate(dt) {
       en.evadeCD=Math.max(0,(en.evadeCD||0)-dt);
       if (en.evade>0) {
         en.evade-=dt;
-        mx-=uy*en.side*85;
-        my+=ux*en.side*85;
+        mx-=uy*en.side*46;
+        my+=ux*en.side*46;
       }
       // Zapowiedź, zablokowany kierunek, seria, przerwa.
       if(en.lockOn){
@@ -1669,7 +1670,7 @@ function v2cEnemiesUpdate(dt) {
         en.spitCool = (en.spitCool || 0) - dt;
         if (en.spitCool <= 0) { en.spitCool = 0.5; v2cSpitAt(en); }
         if (en.stateT <= 0) { en.state = "rest"; en.stateT = 1.5; }
-        if (d < 30 && en.attack <= 0) v2cEnemyHit(en);
+
       } else {
         mx = -ux * 50; my = -uy * 50;
         if (en.stateT <= 0) en.state = "approach";
@@ -1677,13 +1678,13 @@ function v2cEnemiesUpdate(dt) {
     } else if (beh === "heavy") {
       // Ciężki: wolny, przed uderzeniem stoi i sygnalizuje (windup), potem uderzenie obszarowe
       const rad = m.radius || 72;
-      if (en.windupT > 0) {
+      if (en.id==="infected_brute_miner"){mx=ux*m.speed;my=uy*m.speed;} else if (en.windupT > 0) {
         en.windupT -= dt;
         if (en.windupT <= 0) {
           en.slamFx = 0.4;
           fxRing(en.x, en.y, "#f87171", rad);
-          if (d < rad + V2D.R && Math.random() < en.acc && !v2dDodge()) {
-            const dm = v2cArr(en.dmg, 6);
+          if (d < rad + V2D.R && r8Clear(en.x,en.y) && (en.boss?r8Clear(en.x,en.y):Math.random() < en.acc && !v2dDodge())) {
+            const dm = impact26(bossHit23(en,v2cArr(en.dmg, 6)),true);
             damage(dm, en.name,"hurt",en);
             fxNum(V2D.x, V2D.y - 18, dm, "#f87171");
           }
@@ -1706,33 +1707,8 @@ function v2cEnemiesUpdate(dt) {
       } else if (d < 120) {
         mx = -ux * (m.speed || 30); my = -uy * (m.speed || 30); // cofa się, żeby hak mógł znów trafić z dystansu
       }
-    } else if (beh === "stalker") {
-      // Tropiciel: krąży wokół gracza i wyskakuje z cienia (krótki rywek)
-      if (en.dashT > 0) {
-        en.dashT -= dt;
-        mx = en.dsx * 260; my = en.dsy * 260;
-        if (d < v2cContactR(en) && en.attack <= 0) v2cEnemyHit(en);
-      } else if (en.cool <= 0 && d > 40 && d < 150) {
-        en.dashT = 0.28; en.dsx = ux; en.dsy = uy; en.cool = m.cd || 2.2;
-      } else if (d > 70) {
-        mx = ux * (m.speed || 95); my = uy * (m.speed || 95);
-      } else {
-        en.dir = en.dir || 1;
-        mx = -uy * 110 * en.dir + ux * (d - 60); my = ux * 110 * en.dir + uy * (d - 60);
-      }
-    } else if (beh === "pounce") {
-      // Ecruwół: patroluje, a z odległości skacze w przód
-      if (en.pounceT > 0) {
-        en.pounceT -= dt;
-        mx = en.pdx * 240; my = en.pdy * 240;
-        if (d < v2cContactR(en) && en.attack <= 0) v2cEnemyHit(en);
-      } else if (en.cool <= 0 && d > 80 && d < 170) {
-        en.pounceT = 0.35; en.pdx = ux; en.pdy = uy; en.cool = 2.2;
-      } else if (d > 170) {
-        en.travel = (en.travel || 0) + dt;
-        mx = en.dir * 34;
-        if (en.travel > 1.6) { en.dir *= -1; en.travel = 0; }
-      } else { mx = ux * 40; my = uy * 40; }
+    } else if (beh === "stalker"||beh==="pounce") {
+      mx=ux*(m.speed||54);my=uy*(m.speed||54);
     } else if (beh === "boss") {
       const bm = v2cBossUpdate(en, d, ux, uy, dt);
       mx = bm.mx; my = bm.my;
@@ -1750,15 +1726,18 @@ function v2cEnemiesUpdate(dt) {
         mx = (-uy * side * 0.9 + ux * radial) * sp; my = (ux * side * 0.9 + uy * radial) * sp;
       } else {
         mx = ux * sp; my = uy * sp;
-        if (d < v2cContactR(en) && en.attack <= 0) { v2cEnemyHit(en); if (en.id === "choir_wyznawca") en.zigT = 3; }
+
       }
     }
     if (en.human) {
       // Ludzie: szybsi i robią uniki (boczne uskoki w walce)
       mx *= 2.2; my *= 2.2;
-      if (d < 320) { const side = Math.sin(performance.now() / 260 + en.x * 0.05); mx += -uy * 130 * side; my += ux * 130 * side; }
+      if (d < 320) { const side = Math.sin(performance.now() / 260 + en.x * 0.05); mx += -uy * 78 * side; my += ux * 78 * side; }
     }
-    const slowK = en.meleeSlowT > 0 ? 0.5 : 1;
+    if(!en.boss&&d>105&&d<270&&room.enemies.find(a=>a.alive&&a.aware&&a!==en)&&room.enemies.find(a=>a.alive&&a.aware&&!a.boss)===en&&Math.sin(R8.t*1.6)>0&&!en.lockOn){
+        mx-=uy*en.dir*31;my+=ux*en.dir*31;
+    }
+    const slowK = (en.meleeSlowT > 0 ? 0.5 : 1)*(en.pace43||1);
     if (en.meleeSlowT > 0) en.meleeSlowT = Math.max(0, en.meleeSlowT - dt);
     [mx,my]=en.lockOn||en.shotsLeft>0?[0,0]:r8Move(en,mx,my,ux,uy);
     const nx = en.x + mx * dt * slowK, ny = en.y + my * dt * slowK;
@@ -1867,6 +1846,7 @@ V2C.wisps = [];
 
 // Zjawa pojawia się w pobliżu gracza z mgiełką (wejście z zanikania)
 function v2dSpawnPhantom(noShield) {
+  if(raidMapKey().startsWith("tau_"))return;
   if (!raid || raid.over) return;
   const W = V2D.RW, H = V2D.RH;
   const room = V2C.rooms[raid.node] || (V2C.rooms[raid.node] = { enemies: [], cleared: false });
@@ -1883,21 +1863,21 @@ function v2dSpawnPhantom(noShield) {
   log("Z cienia wyłania się zjawa.", "danger");
 }
 
-// Minigra Głosu Szumu: zjawy pojawiają się co kilka sekund, zabicie = +1 do zaliczenia fazy
+// Głos Szumu wzywa ludzką obstawę. Identyfikator fazy zachowany dla zapisu.
 function v2cBossOf() { const room = V2C.rooms[raid.node]; return room && room.enemies.find((e) => e.boss && e.alive); }
 function v2cPhantomKilled() {
   const boss = v2cBossOf();
   if (!boss || !boss.phaseGame || boss.phaseGame.mode !== "phantoms") return;
   const g = boss.phaseGame;
   g.ok++;
-  log(`[FAZA] Zjawa zniszczona ${g.ok}/${g.need}.`, "tip");
+  log(`[FAZA] Strażnik pokonany ${g.ok}/${g.need}.`, "tip");
   if (g.ok >= g.need) v2cPhantomPhaseEnd(boss);
 }
 function v2cPhantomPhaseEnd(boss) {
   const room = V2C.rooms[raid.node];
   boss.phaseGame = null; boss.invuln = false; boss.tele = null; boss.bossCd = 1.4;
-  if (room) { room.enemies.forEach((e) => { if (e.phantom && e.alive) v2cPhantomDissolve(e); }); room.pads = []; }
-  log("[FAZA] Zjawy zniknęły! Boss znów podatny na obrażenia.", "tip");
+  if (room) { room.enemies.forEach((e) => { if(e.guard28&&e.alive)e.alive=false; }); room.pads = []; }
+  log("[FAZA] Obstawa pokonana! Boss znów podatny na obrażenia.", "tip");
   fxRing(boss.x, boss.y, "#67e8f9", 90);
 }
 function v2cPhantomPhaseTick(dt) {
@@ -1907,14 +1887,14 @@ function v2cPhantomPhaseTick(dt) {
   g.left -= dt;
   if (g.left <= 0) { // czas minął: zjawy znikają, licznik od zera
     g.left = 45; g.ok = 0;
-    room.enemies.forEach((e) => { if (e.phantom && e.alive) v2cPhantomDissolve(e); });
+    room.enemies.forEach((e) => { if(e.guard28&&e.alive)e.alive=false; });
     const dd = Math.hypot(V2D.x - boss.x, V2D.y - boss.y) || 1;
-    log("[FAZA] Czas minął! Kara: boss się leczy, a Ty tracisz HP. Zjawy wracają od zera.", "danger");
+    log("[FAZA] Czas minął! Kara: boss się leczy, a Ty tracisz HP. Nadciąga kolejna obstawa.", "danger");
     v2dPhaseTimeout(boss);
   }
-  const alive = room.enemies.filter((e) => e.phantom && e.alive).length;
+  const alive=room.enemies.filter(e=>e.guard28&&e.alive).length;
   g.spawnT = (g.spawnT || 0) - dt;
-  if (g.spawnT <= 0 && alive < 3) { g.spawnT = 2.2; if (typeof v2dSpawnPhantom === "function") v2dSpawnPhantom(); }
+  if(g.spawnT<=0&&alive<Math.min(3,g.need-g.ok)){g.spawnT=1.9;guard28(room)}
 }
 
 // Ruch zjawy: dryfuje ku graczowi, falująco
@@ -2128,7 +2108,7 @@ function v2dDrawLive(c) {
     }
     if (!en.alive && dying <= 0) return;
     if (en.boss && en.alive) v2cBossTeleDraw(c, en);
-    if (en.alive && !v2dEnemyVisible(en.x, en.y)) return;
+    if (!v2dEnemyVisible(en.x, en.y)) return;
     if(en.alive&&en.lockOn){
       const a=en.lockOn,k=1-a.time/a.duration;
       c.save();c.strokeStyle=k>.65?"#ff7059":"#ffd08a";c.lineWidth=1+k;
@@ -2145,8 +2125,9 @@ function v2dDrawLive(c) {
     c.globalAlpha = k;
     c.fillStyle = "rgba(0,0,0,0.35)";
     c.beginPath(); c.ellipse(en.x, en.y + 11, 11, 4, 0, 0, Math.PI * 2); c.fill();
-    if (en.variant && en.alive) { v2cVariantAura(c, en, t); v2cShieldDraw(c, en, t); }
-    if (!en.alive) { // rozpad: rozlana plama krwi zamiast postaci
+    if(en.variant&&en.alive)v2cVariantAura(c,en,t);
+    if (!en.alive) {
+      fall28(c,en,k,col,t);
       c.fillStyle = "rgba(127,29,29,0.8)";
       c.beginPath(); c.ellipse(en.x, en.y + 4, 14 * (1.2 - k * 0.2), 6, 0, 0, Math.PI * 2); c.fill();
       c.restore();
@@ -2159,7 +2140,9 @@ function v2dDrawLive(c) {
     if (en.boss && !en.miniBoss && en.hp <= en.maxHp * 0.6) { c.globalAlpha = k * (0.3 + 0.25 * Math.sin(performance.now() / 120)); c.fillStyle = "#fb7185"; c.beginPath(); c.arc(en.x, en.y + bob, br + 8, 0, Math.PI * 2); c.fill(); c.globalAlpha = k; }
     if(en.boss) bossModel21(c,en,bob,k);
     else {
-      r10Model(c,en,t,bob,br,col);
+      c.save();
+      if(en.retreat23>0){c.translate(0,en.y*.35);c.scale(1,.65)}
+      pose43(c,en);r10Model(c,en,t,bob,br,col);c.restore();mark43(c,en);
     }
     if (en.fz && en.fz.dx !== undefined) { // teleport Matki: pokaż, dokąd się przeniesie
       const pulse = 0.5 + 0.5 * Math.sin(performance.now() / 90);
@@ -2347,6 +2330,8 @@ function v2dBindMouse() {
 }
 // Wejście na canvas: mysz celuje, LPM strzela (tryb Mysz)
 function v2dBindCanvas(cv) {
+  cv.addEventListener("pointerenter",()=>V2C.overUI26=false);
+  cv.addEventListener("pointerleave",()=>V2C.overUI26=true);
   const pos = (ev) => {
     const r = cv.getBoundingClientRect();
     const s = Math.min(r.width / V2D.W, r.height / V2D.H);
@@ -2356,6 +2341,7 @@ function v2dBindCanvas(cv) {
   v2dBindMouse();
   // Przyciski działają w całym obszarze gry (także nad nakładkami HUD), o ile kliknięcie jest nad kanwą
   window.addEventListener("mousedown", (ev) => {
+    if(ev.target.closest?.("#minimap,dialog,#telemetry25,.peek-tab"))return;
     if (typeof raidPaused !== "undefined" && raidPaused) return; // pauza: bez strzałów i ataków
     if (!is2DActive() || !cv || raid.terminal) return;
     if (getAimMode() !== "mouse" && ev.button !== 2) return; // PPM (zwarcie) działa też przy auto-celowaniu
@@ -2694,8 +2680,15 @@ function gunImpact(en,crit,shield=false) {
   }
 }
 function gunSight(c) {
+  const ui=!!(raid?.terminal || raidPaused || qteActive || raid?.over);
+  V2D.canvas?.classList?.toggle("ui26",ui);
+  if(ui || V2C.overUI26)return;
   if (!is2DActive()) return;
   const mouse=getAimMode()==="mouse" && V2C.mouse;
+  if(!mouse && V2D.face){
+    c.save();c.fillStyle="#dcf7ff";c.beginPath();
+    c.arc(V2D.x+V2D.face.x*36,V2D.y+V2D.face.y*36,2,0,Math.PI*2);c.fill();c.restore();
+  }
   if (!mouse && !gunFX.mark) return;
   const x=mouse?mouse.x+(V2D.camX||0):V2D.x;
   const y=mouse?mouse.y+(V2D.camY||0):V2D.y-26;
@@ -2777,4 +2770,10 @@ function bossModel21(c,e,bob,k){
    c.textAlign="center";c.font="bold 11px sans-serif";c.fillStyle="#08101ee8";c.fillRect(-52,-60,104,16);c.fillStyle="#fff";c.fillText(label,0,-48);
  }
  c.restore();
+}
+
+function impact26(raw, melee=false){
+ const hit=mitigate26(raw,melee), blocked=raw-hit;
+ if(blocked>0&&!raid.testGod)fxNum(V2D.x,V2D.y-39,"Blok "+blocked,"#76deff");
+ return hit;
 }

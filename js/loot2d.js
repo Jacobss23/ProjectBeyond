@@ -73,10 +73,10 @@ function v2lDrawHiddenGlows(c) {
     const e = store[v2lKey(o)];
     if (!e || !e.hidden || !e.cont.items.length) return;
     const cx = o.x + o.w / 2, cy = o.y + o.h / 2;
-    const r = Math.max(o.w, o.h) * 0.9;
+    const r = Math.max(o.w, o.h) * 0.9 * 1.15;
     const g = c.createRadialGradient(cx, cy, 2, cx, cy, r);
-    g.addColorStop(0, "rgba(190,70,70,0.55)");
-    g.addColorStop(0.6, "rgba(120,100,100,0.25)");
+    g.addColorStop(0, "rgba(190,70,70,0.6325)");
+    g.addColorStop(0.6, "rgba(120,100,100,0.2875)");
     g.addColorStop(1, "rgba(60,60,70,0)");
     c.save();
     c.fillStyle = g;
@@ -125,7 +125,8 @@ function v2lNearest() {
 // X: zwraca true, gdy obsłużone w 2D (zastępuje dawne przeszukiwanie pokoju)
 function v2lInteract() {
   if (!is2DActive()) return false;
-  if(V2L.open||V2L.search){V2L.search=null;v2lClose();return true}
+  if(V2L.open||V2L.search){cancelSafe28();v2lClose();return true}
+  if(openSeal28())return true;
   const near = v2lNearest();
   if (!near) { log("Podejdź do mebla z poświatą, żeby go przeszukać.", "tip"); return true; }
   const e = v2lStore(raid.node)[near.key];
@@ -141,7 +142,7 @@ function lootPanel19(e,searching){
   const w=V2L.win=document.createElement("div");
   w.className="v2l-win";
   w.innerHTML='<header><b class="v2l-title"></b><button class="sm ghost" aria-label="Zamknij">×</button></header><progress max="1"></progress><div class="v2l-grid grid"></div><footer><span class="v2l-hint"></span><button class="sm">Zabierz wszystko · Shift+R</button></footer>';
-  w.querySelector("header button").onclick=()=>{V2L.search=null;v2lClose()};
+  w.querySelector("header button").onclick=()=>{cancelSafe28();v2lClose()};
   w.querySelector("footer button").onclick=()=>{if(canMoveItems())v2lTakeAll()};
   document.body.appendChild(w);
  }
@@ -213,7 +214,7 @@ function lootDistance20(o){
 function v2lUpdate(dt) {
   if (V2L.search) {
     const s = V2L.search, c = v2lCenter(s.o);
-    if (!is2DActive() || raid.node !== s.node || !r8Clear(V2D.x,V2D.y,c.x,c.y,0,s.o) || lootDistance20(s.o)>V2L_DIST) V2L.search = null;
+    if (!is2DActive() || raid.node !== s.node || !r8Clear(V2D.x,V2D.y,c.x,c.y,0,s.o) || lootDistance20(s.o)>V2L_DIST) cancelSafe28();
     else r8Reveal(s,dt);
   }
   if(!V2L.search&&!V2L.open&&V2L.win&&!V2L.win.hidden)v2lClose();
@@ -261,6 +262,7 @@ function v2lDrawGlow(c) {
       // v.1.99.72: żółta poświata +33% jasności i mienienia się
       a = Math.min(1, 0.44 + 0.16 * pulse); r = Math.max(o.w, o.h) * 1.0; // v.1.99.74: promień +25%
     }
+    r *= 1.15; a = Math.min(1, a * 1.15);
     const g = c.createRadialGradient(px, py, 2, px, py, r);
     g.addColorStop(0, `rgba(${col},${a})`);
     g.addColorStop(1, `rgba(${col},0)`);
@@ -278,8 +280,8 @@ function v2lDrawGlow(c) {
     const pulse = 0.5 + 0.5 * Math.sin(t * 3);
     c.save();
     c.globalCompositeOperation = "source-over";
-    c.strokeStyle = `rgba(251,191,36,${(0.12 + 0.13 * pulse).toFixed(3)})`;
-    c.lineWidth = 2; c.lineCap = "round";
+    c.strokeStyle = `rgba(251,191,36,${((0.12 + 0.13 * pulse) * 1.15).toFixed(3)})`;
+    c.lineWidth = 2.3; c.lineCap = "round";
     r8Targets().forEach((o) => {
       const e = store[v2lKey(o)];
       if (!e || !e.cont.items.length) return;
@@ -332,4 +334,10 @@ function v2gUpdate() {
   if (V2G.inside && V2G.anchor && !v2gHolding() && Math.hypot(V2D.x - V2G.anchor.x, V2D.y - V2G.anchor.y) > V2G_MOVE_PX) {
     p.classList.add("ground-closed"); // po ruchu gracza lista zamyka się, dopóki kursor nie wejdzie ponownie
   }
+}
+
+function cancelSafe28(){
+ const s=V2L.search;
+ if(s&&raid.node===s.node&&s.elapsed<1.8)alarm28(v2lStore(s.node)?.[s.key]);
+ V2L.search=null;
 }

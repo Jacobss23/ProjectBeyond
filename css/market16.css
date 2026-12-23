@@ -70,3 +70,20 @@ body .reply19 .dlg-bubble::before,body .reply19 .dlg-bubble::after{left:auto;rig
 #kits19 .tools21 label{cursor:pointer}
 #hub-inv .tools21>div{min-width:0}
 @media(max-width:720px){#hub-inv .tools21>div{width:100%}#hub-inv .tools21 button.sm{flex:1 1 130px}}
+#hub-trader:not(.selling23) .inv-layout>.panel:has(#sell-grid),#hub-trader.selling23 .inv-layout>.panel:has(#stock17){display:none!important}
+#hub-trader .inv-layout>.panel.scroll{width:100%!important;flex:1 1 100%!important;max-width:100%;box-sizing:border-box}
+#hub-trader #trader-tabs{gap:5px;margin-top:8px}
+#hub-trader #trader-tabs button,#hub-trader>button.sm{width:auto;min-width:0;padding:6px 10px;display:inline-flex}
+.booth23{position:relative;width:clamp(110px,16vw,205px);aspect-ratio:2.2;flex-shrink:0;overflow:hidden;border-radius:6px}
+.booth23 svg{width:100%}
+#trader-desc .booth23 img.deckFace{position:absolute;inset:0;margin:auto;height:100%!important;width:51%!important;object-fit:contain}
+.wanted23{font-size:clamp(12px,.9vw,15px);line-height:1.5;color:#ffda8b}
+@media(max-width:850px){#trader-desc .tpc-card{flex-wrap:wrap}#trader-desc .tpc-meta{min-width:155px;flex:1}}
+#hub-trader .trade25{display:flex;align-items:center;gap:8px;flex-wrap:wrap;border-bottom:1px solid #293d51;padding:0 0 10px}
+#hub-trader .trade25 button.sm{display:flex;align-items:center;justify-content:center;gap:9px;min-height:36px;margin:0;padding:7px 13px;border:1px solid #32475e;border-radius:7px;background:#101d2d;color:#d0dfed;font-size:14px;letter-spacing:.025em;text-transform:none;flex:0 1 auto}
+#hub-trader .trade25 button:before{content:"";width:17px;height:17px;background:currentColor;mask:var(--glyph) center/contain no-repeat;-webkit-mask:var(--glyph) center/contain no-repeat}
+.trade25 button:first-child{--glyph:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' stroke='black' fill='none' stroke-width='2'%3E%3Crect x='2' y='4' width='20' height='16' rx='2'/%3E%3Cpath d='M2 6l10 8L22 6'/%3E%3C/svg%3E")}
+.trade25 button:nth-child(2){--glyph:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' stroke='black' fill='none' stroke-width='2'%3E%3Ccircle cx='10' cy='8' r='4'/%3E%3Cpath d='M2 21q0-13 16 0M16 4q8 4 0 8M18 14l4 6'/%3E%3C/svg%3E")}
+#hub-trader .trade25 button:last-child{margin-left:auto;background:#103431;border-color:#337970;color:#97f2d4;--glyph:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' stroke='black' fill='none' stroke-width='2'%3E%3Cpath d='M3 7l9-5 9 5v10l-9 5-9-5zM3 7l9 5 9-5M12 12v10'/%3E%3C/svg%3E")}
+#hub-trader .trade25 button:is(:hover,:focus-visible){border-color:#a1e5ff;background:#183847;color:white}
+@media(max-width:560px){#hub-trader .trade25 button.sm{flex:1 1 auto}#hub-trader .trade25 button:last-child{flex-basis:100%}}

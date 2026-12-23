@@ -25,7 +25,7 @@ const TRADERS = [
     fixedPrices: { ax1: 350 },
     color: "#f59e0b", // Amber
         stock: {
-      0: ["ammo9", "ammo12", "pistol", "shotgun", "ax1", "ammo_plasma"],
+      0: ["ammo9", "ammo12", "kest9", "iskra9", "dok12", "pistol", "shotgun", "ax1", "ammo_plasma"],
       1: ["ammo556", "revolver_magnum", "smg", "weapon_case"],
       2: ["ammo762", "ammo_magnum", "sniper_dragoon", "plasma_carbine"],
     },
@@ -337,7 +337,7 @@ const MAIN_QUESTS = [
       traderId: "trader1",
       isMain: true,
       title: "Lekarstwo na Szept",
-      desc: "Dr Vane prowadziła w Nowym Ereb klinikę, zanim Szept, który trwa od sześćdziesięciu lat, zamknął szpital za grodziami. Wierzy, że w laboratoriach izolacji zostały próbki, które mogą zatrzymać zarażenie, zanim rozprzestrzeni się dalej. Bez nich każda kolejna apteczka to tylko opóźnienie. Dostarcz 6x Apteczka, 4x Morfina i 2x Szmata. Zdobądź dane z terminala w laboratorium na Tau Ceti - Fabryka Helix.",
+      desc: "Dr Vane prowadziła klinikę w Nowym Erebie, zanim podczas epidemii zamknięto szpital za grodziami. Potrzebuje wyników badań nad lekiem z Helix. Chce ustalić, dlaczego przerwano próby na zwierzętach. Bez nich każda kolejna apteczka to tylko opóźnienie. Dostarcz 6x Apteczka, 4x Morfina i 2x Szmata. Zdobądź dane z terminala w laboratorium na Tau Ceti - Fabryka Helix.",
       req: [
           {
               id: "medkit",
@@ -1830,7 +1830,7 @@ function applyQuestExtras() {
       const names = q.questItems.map((qi) => (ITEMS[qi.id] ? ITEMS[qi.id].name : qi.id)).join(", ");
       q.desc += ` Szukaj: ${names} (${where}).`;
     }
-    // Dokument o Chórze Szumu i przywódcach z organizacji Szept: ostatnie misje główne (ostatnia ćwiartka łańcucha)
+    // Ślady działań Chóru: ostatnie misje główne (ostatnia ćwiartka łańcucha)
     // oraz zadania Tier 2 (najwyższy tier zwykłych zleceń). Tier 3/4 nie istnieją w danych zadań.
     const lateMain = isMain && mainIdx >= Math.floor(mainList.length * 0.75);
     if ((lateMain || (!isMain && q.tier === 2)) && typeof LORE !== "undefined" && LORE.docSnippets && !q.desc.includes("Na miejscu znajdziesz dokument")) {
@@ -1882,8 +1882,11 @@ for(const [map,node,ids] of [
  ["titan_mines","maint_depot","mining_glove ore_titanium meteor_iron helium3 xenonite_crystal"],
  ["titan_archive","stacks","relic_old_earth titan_diamond pocket_watch ancient_tablet holo_portrait artifact_orb golden_chalice sapphire_tesla gold_ingot"]
 ])for(const id of ids.split(" "))CONTRACT_SUPPLY[id]=[map,node,1];
+function contractRaidQty(q,r){
+ return ITEMS[r.id]?.quest || q.id==="jana19" || (q.id==="q1_titan_filter"&&r.id==="wires") ? r.qty : (r.raidQty||0);
+}
 function contractNeedsRaid(q,r){
- return !!ITEMS[r.id]?.quest || q.id==="jana19" || (q.id==="q1_titan_filter"&&r.id==="wires");
+ return contractRaidQty(q,r)>0;
 }
 function contractSupply(s,map,node){
  const rows=[];
@@ -1894,9 +1897,9 @@ function contractSupply(s,map,node){
      if(s.quests?.[q.id]!=="active")continue;
      const r=q.req.find(i=>i.id===id);if(!r)continue;
      const have=[s.stash,s.loadout,s.pocket].reduce((a,c)=>a+(c?countItem(c,id):0),0);
-     const credit=contractNeedsRaid(q,r)?Math.min(have,s.questCarry?.[q.id]?.[id]||0):have;
-     need=Math.max(need,r.qty-credit);
-     if(credit<r.qty)batch=Math.max(batch,Math.ceil(r.qty/4));
+     const missing=Math.max(0,r.qty-have,contractRaidQty(q,r)-(s.questCarry?.[q.id]?.[id]||0));
+     need=Math.max(need,missing);
+     if(missing>0)batch=Math.max(batch,Math.ceil(r.qty/4));
    }
    if(need>0)rows.push({id,qty:Math.min(need,batch)});
  }
@@ -1960,5 +1963,62 @@ for(const q of QUESTS){
  if(spec){
   Object.assign(q.task,{type:"tune",label:spec[0],brief:spec[1],unit:spec[2]});
   q.desc=q.desc.replace(/(?:Odczytaj terminal w jaskini helowej na Tytanie|Odczytaj pamięć z rdzenia na kopule|Odczytaj czarną skrzynkę na polu lodowym Wegi IV|Włam się do zasilania sektora gazowego w Fabryce Helix)\./,spec[1]);
+ }
+}
+
+// 1.106.24: mixed objectives, common supplies only; rare items remain hand-in.
+const fieldCommon24=new Set(["cloth","scrap","wires","ration","water","bandage","ammo9","ammo12","ammo556","ammo762","circuit"]);
+let fieldIndex24=0;
+for(const q of QUESTS){
+ const candidates=q.req.filter(r=>fieldCommon24.has(r.id)&&CONTRACT_SUPPLY[r.id]&&!contractNeedsRaid(q,r));
+ if(!candidates.length)continue;
+ if(fieldIndex24++%3!==0 && q.id!=="q2_t5_2")continue;
+ const r=q.id==="q2_t5_2"?(candidates.find(x=>x.id==="cloth")||candidates[0]):candidates[0];r.raidQty=Math.max(1,Math.ceil(r.qty/2));
+ if(q.id==="q2_t5_2"){const cloth=q.req.find(x=>x.id==="cloth");if(cloth){cloth.qty=6;cloth.raidQty=3;q.desc="Dostarcz 3x Złom i 6x Szmaty.";}}
+ q.desc+=" Z tego wynieś z rajdu: "+q.req.filter(x=>x.raidQty).map(x=>ITEMS[x.id].name+" ×"+x.raidQty).join(", ")+" (wlicza się do oddawanej ilości).";
+}
+
+// Zachowujemy numery qi_ i rozmiary wcześniejszych znalezisk.
+function bindStoryItems41(){
+ const themes={
+  q0_defense:[["Płytka do kalibracji celownika","qi_q0_defense_0"]],
+  q1_titan_filter:[["Schemat kanałów kopuły","qi_q1_titan_filter_0"],["Rejestr wymian filtrów","qf_log"]],
+  mt_trader1_terminal:[["Kod szafki ZETA-7","qf_cipher"],["Kopia kart pacjentów","qf_disk"],["Przepustka technika izolatki","qf_badge"]],
+  saga_trader1_1:[["Karta obserwacji zwierząt Helix","qf_docs"],["Obrączka z numerem próby","qi_saga_trader1_1_1"]],
+  saga_trader4_3:[["Lista niewydanych racji z Ecru","qi_saga_trader4_3_0"]],
+  saga_trader5_1:[["Plan anten osiedlowych","qf_photo"],["Zapis nasłuchu HAB-4","qi_saga_trader5_1_1"]],
+  mt_trader6_terminal:[["Rejestr odpraw Wega-7","qf_disk"],["Identyfikator oficera wachtowego","qf_badge"]],
+  saga_trader3_2:[["Kod sterownika filtrów","qf_cipher"],["Kopia nastaw wentylatora","qf_disk"]]
+ };
+ // Części z tutoriala nie mogą zaliczać kilku niezależnych zleceń.
+ const parts={
+  saga_trader3_2:{part_gasket:"Uszczelka filtra Prometeusza"},
+  saga_trader3_3:{part_injector:"Wtryskiwacz sondy Helix"},
+  saga_trader6_1:{manual:"Instrukcja patrolu zachodniego"},
+  saga_trader7_3:{part_gasket:"Uszczelka komory Thorne’a"},
+  saga_trader8_3:{part_injector:"Wtryskiwacz zamka górniczego",part_coil:"Cewka zamka górniczego"}
+ };
+ for(const q of QUESTS){
+  for(const [old,name] of Object.entries(parts[q.id]||{})){
+   const id="qi_"+q.id+"_"+old;
+   const r=q.req.find(r=>r.id===old||r.id===id);
+   if(!r||!MAPS[q.task?.map]?.nodes[q.task.node])continue;
+   ITEMS[id]={...ITEMS[old],name,base:old,legacy41:old,stack:r.qty};
+   r.id=id;
+   q.desc=q.desc.replace(ITEMS[old].name,name);
+   q.questItems??=[];
+   if(!q.questItems.some(i=>i.id===id))q.questItems.push({id,qty:r.qty,map:q.task.map,node:q.task.node});
+  }
+  for(const [n,qi] of (q.questItems||[]).entries()){
+   const it=ITEMS[qi.id];
+   if(!it?.quest)continue;
+   const theme=themes[q.id]?.[n];
+   if(theme&&!it.legacy41){
+    q.desc=q.desc.replace(it.name,theme[0]);
+    [it.name,it.base]=theme;
+   }
+   it.owner41=q.id;
+   if(typeof ITEM_ICONS!=="undefined")ITEM_ICONS[qi.id]=ITEM_ICONS[it.base]||ITEM_ICONS.qf_docs;
+  }
  }
 }

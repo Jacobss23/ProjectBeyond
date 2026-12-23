@@ -7,13 +7,14 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Chakra+Petch:ital,wght@0,400;0,600;0,700;1,400&family=Karla:ital,wght@0,300..800;1,300..800&family=Orbitron:wght@500;700;900&family=Share+Tech+Mono&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Chakra+Petch:ital,wght@0,400;0,600;0,700;1,400&family=Karla:ital,wght@0,300..800;1,300..800&family=Orbitron:wght@500;700;900&family=Share+Tech+Mono&display=optional"
       rel="stylesheet"
     />
     <link rel="stylesheet" href="css/style.css" />
-  <link rel="stylesheet" href="css/deck.css"><link rel="stylesheet" href="css/inspect.css"><link rel="stylesheet" href="css/market16.css"></head>
+  <link rel="stylesheet" href="css/deck.css"><link rel="stylesheet" href="css/inspect.css"><link rel="stylesheet" href="css/market16.css"><link rel="stylesheet" href="css/ui24.css">
+</head>
 
-  <body>
+  <body class="hub24">
     <div id="transition-overlay"></div>
 
     <div id="game-container" class="wide xl">
@@ -27,30 +28,29 @@
             <span class="term-pulse-dot"></span>
             <h2 id="hub-title" style="margin:0;">Schron Pokładowy</h2>
           </div>
-          <span class="term-badge">BAZA OPERACYJNA // BEZPIECZNA</span>
+          <span class="term-badge"><span id="ship27">WŁASNY STATEK</span></span>
         </div>
 
         <div class="hub-top hub-top-row">
           <div class="art portrait">[Portret postaci]</div>
           <div id="hub-status" class="panel"></div>
-          <div id="anatomy-panel" class="panel" style="padding:8px 10px;"></div>
         </div>
 
         <div class="hub-grid">
           <button id="btn-hub-raid" onclick="goToRaidScreen()" title="Wyprawa na mapę: wybierz lokację i wejdź do rajdu.">Wyrusz na Rajd</button>
           <div class="hub-row-inv" style="display: flex; gap: 8px; align-items: stretch; min-width: 0;">
-            <button id="btn-hub-inv" onclick="goTo('hub-inv')" title="Ekwipunek, magazyn i plecak do rajdu." style="flex: 4 1 0; min-width: 0;">Ekwipunek & Magazyn</button>
+            <button id="btn-hub-inv" onclick="goTo('hub-inv')" title="Ekwipunek, magazyn i plecak do rajdu." style="flex: 4 1 0; min-width: 0;">Ekwipunek i magazyn</button>
             <button id="btn-hub-docs" onclick="goTo('hub-docs')" style="flex: 1 1 0; min-width: 0; font-size: 0.8em; padding-left: 4px; padding-right: 4px;">Dokumentacja</button>
           </div>
-          <button onclick="goTo('hub-forge')">Ulepszanie broni</button>
           <button id="btn-hub-trader" onclick="goTo('hub-trader')" title="Kupuj i sprzedawaj u handlarzy.">Handlarze</button>
           <div class="hub-row-quests" style="display: flex; gap: 8px; align-items: stretch; min-width: 0;">
             <button id="btn-hub-quests" onclick="goTo('hub-quests')" title="Zlecenia od handlarzy i ich nagrody." style="flex: 4 1 0; min-width: 0;">Misje Handlarzy</button>
             <button id="btn-hub-log" onclick="goTo('hub-log')" title="Historia ostatnich rajdów." style="flex: 1 1 0; min-width: 0; font-size: 0.8em; padding-left: 4px; padding-right: 4px;">Dziennik ekspedycji</button>
           </div>
-          <button id="deckBtn" onclick="deckOpen()" aria-haspopup="dialog">Terminal i moduły</button>
-          <button id="btn-hub-skills" onclick="goTo('hub-skills')" title="Poziomy umiejętności i ich bonusy.">Umiejętności</button>
+          <button id="deckBtn" onclick="deckOpen()" aria-haspopup="dialog">Terminal i Moduły</button>
+          <button onclick="goTo('hub-forge')">Ulepszanie broni</button>
           <button id="btn-hub-rest" onclick="rest()" title="Regeneracja zdrowia i sił przed rajdem.">Odpocznij</button>
+          <button id="btn-hub-skills" onclick="goTo('hub-skills')" title="Poziomy umiejętności i ich bonusy.">Umiejętności</button>
           <div class="hub-row-menu" style="display: flex; gap: 8px; align-items: stretch; min-width: 0;">
             <button onclick="window.location.href = 'index.html'" class="back-btn" style="flex: 4 1 0; min-width: 0; margin: 0;">Menu Główne</button>
             <button class="sm ghost" onclick="restartBaseTour()" title="Odtwórz przewodnik po schronie" style="flex: 1 1 0; min-width: 0; font-size: 0.8em; padding-left: 4px; padding-right: 4px; margin: 0;">Poradnik</button>
@@ -64,6 +64,7 @@
           <h2 style="margin:0;">Zlecenia i Misje Handlarzy</h2>
           <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
             <div id="quest-tier-filter" class="btn-row" style="flex-wrap:wrap;">
+              <button id="qfilter-offers" class="sm ghost" aria-pressed="false" onclick="filterQuestStatus('offers')">Gotowe do przyjęcia</button>
               <button id="qfilter-ready" class="sm ghost" onclick="filterQuestStatus('ready')" style="color:#4ade80;">Gotowe do oddania</button>
               <button id="qfilter-active" class="sm" onclick="filterQuestStatus('active')">Wszystkie</button><button id="qfilter-main" class="sm ghost" onclick="filterQuestStatus('main')">Główne</button><button id="qfilter-side" class="sm ghost" onclick="filterQuestStatus('side')">Poboczne</button><button id="qfilter-running" class="sm ghost" onclick="filterQuestStatus('running')">W trakcie</button>
             </div>
@@ -161,11 +162,12 @@
 
       <!-- === EKRAN: HANDLARZE (SKLEP + ZLECENIA W HANDLU) === -->
       <div id="hub-trader" class="screen hidden">
-<button class="sm" onclick="deckOpen('Poczta')">Poczta i decyzje</button>
-        <h2>Handlarze Kolonialni</h2>
+<nav class="trade25" aria-label="Handlarze"><button class="sm" onclick="deckOpen('Poczta')">Poczta i decyzje</button>
+        <button class="sm" onclick="openTraderTree('hub-trader')">Kontakty</button>
+<button class="sm" onclick="const on=document.getElementById('hub-trader').classList.toggle('selling23');this.textContent=on?'← Wróć do sklepu':'Sprzedaj z magazynu';workshop17=null;renderGunsmith();refreshGrids()">Sprzedaj z magazynu</button></nav>
         <div id="trader-tabs" class="btn-row" style="margin-bottom:8px; flex-wrap:wrap;"></div>
         <div id="trader-desc" class="hint" style="margin-bottom:6px;"></div>
-        <button class="sm ghost" onclick="openTraderTree('hub-trader')" style="margin-bottom:8px;">Drzewo handlarzy</button>
+        
         <details class="orders16"><summary>Misje i zlecenia tego handlarza</summary><h3 id="trader-quests-title"></h3><div class="trader-quests-list"></div></details>
         <div id="trader-credits" style="font-weight:bold; color:#38bdf8; margin-bottom:10px;"></div>
         <div class="inv-layout">
@@ -173,9 +175,9 @@
             <div id="stock17"></div>
           </div>
           <div class="panel scroll">
-            <h3>Sprzedaj (z magazynu)</h3>
+            <aside><h3>Sprzedaż z magazynu</h3>
             <div id="sell-info" class="item-info"></div>
-            <div id="sell-grid"></div>
+            </aside><div class="sellscroll26"><div id="sell-grid"></div></div>
           </div>
         </div>
 
@@ -262,15 +264,17 @@
     <script src="js/appearance.js"></script>
     <script src="js/cutscene.js"></script>
     <script src="js/grid.js"></script>
+    <script src="js/pulse23.js"></script>
     <script src="js/save.js"></script>
     <script src="js/ui.js"></script>
     <script src="js/dialogue.js"></script>
     <script src="data/dialogues_main.js"></script>
     <script src="js/daynight.js"></script>
-    <dialog id="deck11" aria-label="Terminal i moduły schronu"></dialog><script src="js/deck.js"></script><script src="js/inspect.js"></script><script src="js/contracts16.js"></script><script src="js/hideout.js"></script>
+    <dialog id="deck11" aria-label="Terminal i moduły schronu"></dialog><script src="js/deck.js"></script><script src="js/inspect.js"></script><script src="js/contracts16.js"></script><script src="js/shop24.js"></script><script src="js/hideout.js"></script>
   <dialog id="kits19"></dialog><script src="js/kits19.js"></script>
   <script src="js/navback.js"></script>
   <script src="js/cachebtn.js"></script>
-  <div id="build-version" aria-hidden="true">v.1.106.22</div>
+  <div id="build-version" aria-hidden="true">v.1.106.45</div>
+<script src="js/drop24.js"></script>
 </body>
 </html>

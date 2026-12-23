@@ -1,3 +1,166 @@
+## v.1.106.45 – Wyrobiska Prometeusza
+
+- Górnik losuje 2–4 różne pozycje podstawowego łupu. Cztery profile wyposażenia i niższe wagi rzeczy z poprzedniego górnika w raidzie ograniczają powtórki. Zachowano ograniczenia poziomu mapy i osobne premie. Kriokolos zachowuje swoją tabelę.
+- Prometeusz ma skalne podłoże, tory, wagoniki, kruszarki, światła robocze i żyły dopasowane do złóż. Podłoże jest buforowane dla bieżącego pokoju.
+- Małe pokoje 2D mają 1512 × 882 px. Zachowano reguły hałasu i starć dużych sal oraz wymiary większych pomieszczeń.
+- Testy Node z atrapą canvas obejmują 13 map i 1000 losowań łupu na Prometeuszu.
+
+## v.1.106.44 – Prometeusz i czytelność raidu
+
+- Górnik ma 44 bazowe HP zamiast 74. W 2D zamach trwa 0,67 s i blokuje kierunek. Zwykłe trafienia nie przerywają go. Po ciosie następuje 0,74 s przerwy. Tarcza ma nadal dwa segmenty.
+- Kopalnie Prometeusz mają wyciek gazu, odliczanie, gazową mgłę i obrażenia uwzględniające odporność na toksyny. Czas zagrożenia pozostał taki jak dla burzy.
+- Wszystkie pokoje w 2D mają oba wymiary większe o 20%. Wycięcia mają obramowanie wyłącznie od strony dostępnej podłogi.
+- Łup na ziemi wyróżniają świecące ramki i ruchome znaczniki. Znaczniki nad ciałami i zrzutami znikają po opróżnieniu.
+- Testy w Node z atrapą canvas obejmują wejścia na 13 mapach i kierunkowy cios górnika.
+
+## v.1.106.43 – Walka w zwarciu i przestrzeń raidu 2D
+
+- Górnik ma 74 zamiast 110 bazowych HP i dwa segmenty osłony bez przerwy między trafieniami. Zamachy mają sygnał dźwiękowy i kierunek. Atak można przerwać. Szarże kończą się chwilowym ogłuszeniem przy kolizji.
+- V odpycha najbliższy cel przed postacią z odległości do 78 px, z odnowieniem 2,6 s i krótką zadyszką. Przy szybie pierwszeństwo ma wejście. Cofanie się podczas strzelania zwiększa rozrzut o 8%.
+- Krótkie patrole, zachowania w spoczynku, obchodzenie z boku i reakcje na rany. Zarażony może raz przy 25% HP lub mniej przejść w wariant Wypaczony (1%, powrót do 80% maksymalnego HP, bez nowej tarczy). Kolce i świecące pęknięcia wyróżniają warianty.
+- Przejście 240 ms, schemat fragmentu sąsiedniego pokoju, ramy przejść, iluminatory na statku i mostku, zmienne przeszkody. Wspólna geometria mapy i pokoju. Większe komory z centralnym rdzeniem na Tytanie, Wedze-7 i Wedze IV.
+- Jeden udany pościg na raid, 15% przy kwalifikującym się przejściu, bez mieszania frakcji. Jedno losowanie zwarcia w odległym sektorze na raid (3%). Zdarzenie jest sygnalizowane w dzienniku i iskrami na miejscu.
+- Testy Node z atrapą canvas. Nie oceniano płynności na sprzęcie gracza.
+
+## v.1.106.42 – Oznaczenie częściowej dostawy
+
+- Mały bursztynowy wykrzyknik oznacza aktywną misję z przedmiotem fabularnym do przekazania i co najmniej jednym niespełnionym warunkiem. Symbol pojawia się na liście i karcie misji, przy handlarzach, w grupach map i na przycisku Misje Handlarzy. Pełną gotowość w menu oznacza ✓.
+- Bez zmian w walce, mapach i formacie zapisu.
+
+## v.1.106.41 – Wcześniejsze przekazywanie przedmiotów fabularnych
+
+- W aktywnym zadaniu przy wyniesionym przedmiocie fabularnym można wybrać „Oddaj”. Zwykłe zasoby i nagrody są rozliczane tylko przy zamknięciu misji. Pozostałe przedmioty fabularne można nadal oddać na końcu.
+- questCarry zachowuje łączny postęp ewakuacji. questGiven41 przechowuje liczbę już przekazanych sztuk według identyfikatora zadania i przedmiotu. Obie pozycje są czyszczone przy odbiorze nagrody.
+- Sześć osobnych wariantów części i instrukcji pojawia się przy celach przypisanych misji. Zachowano już zaliczone sztuki ze starszych zapisów. Zwykłe części do naprawy statku na Marsie pozostały bez zmian.
+- 15 znalezisk dopasowano do fabuły ośmiu misji, w tym Helix, ZETA-7, Ecru i Wega-7. Pięć nowych wzorów SVG. Nazwa misji w podpowiedzi na siatce.
+
+## v.1.106.40 – Ecru, oferty misji i kolory ekwipunku
+
+- Kolor kategorii wypełnia kafelek. Lewy pasek ma 3 px. Zachowano wykrzyknik i efekty wewnętrzne.
+- „Gotowe do przyjęcia” na tablicy i w panelu handlarza pokazuje dostępne rozmowy główne i oferty poboczne, także przy włączonym pokazywaniu ukończonych.
+- Zachowano kronikę Wegi IV (2331) i transportu na Ziemię (2343). Przepisano dokumenty Neptuna i Helix, list z Ecru, wpisy o Chórze, fragmenty zadań, dialog Vane, radio i nagranie w kaplicy. Na Tau Ceti zakażenia dotyczą niemal wyłącznie zwierząt. Tożsamość i motywy zwierzchników Chóru pozostają tajemnicą do finału.
+
+## v.1.106.39 – Portret na statku
+
+- Popiersie SVG w panelu statusu zastępuje widok z góry. Zachowano klasę hub-portrait-cv, proporcje grafiki oraz opcje kreatora.
+- Wygląd zależy od hełmu, pancerza, plecaka i wybranej broni z modyfikacjami. Przy pustym slocie pokazana jest kolejna dostępna broń. Nazwy sprzętu można odczytać po najechaniu.
+- Grafika odświeża się po zmianie wyglądu lub wyposażenia. Bez zmian w zapisie i w widoku raidu.
+
+## v.1.106.38 – Czytelniejsza siatka przedmiotów
+
+- Wspólne grafitowe tło i cienki kolorowy pasek kategorii. Usunięte zewnętrzne poświaty oraz pasy na kafelkach. Zaznaczenie ma wewnętrzny obrys.
+- Karty dostępu i ulepszeń pulsują wewnątrz kafelka. Rzadkie kosztowności mają przesunięty w czasie połysk. Efekty respektują ograniczenie ruchu.
+- W prawym górnym rogu przedmiotów fabularnych widnieje wykrzyknik. Wszystkie 115 identyfikatorów korzysta z 16 wielokolorowych ikon SVG, również warianty zależne od misji.
+
+## v.1.106.37 – 11 nowych przedmiotów
+
+- Pierwsze trzy bronie dostępne u Karrasa od tieru 0. Profile SVG w inspekcji, ikony dla wszystkich przedmiotów. Cenne znaleziska korzystają z puli vWeight.
+- Pistolet Kos K-9 · 185 kr (wartość bazowa)
+- PM Iskra-9 · 405 kr (wartość bazowa)
+- Strzelba Dok-12 · 345 kr (wartość bazowa)
+- Żeton pierwszego promu · 350 kr (wartość bazowa)
+- Matryca nokturnu · 980 kr (wartość bazowa)
+- Platynowe planetarium · 2350 kr (wartość bazowa)
+- Plecak kuriera D-7 · 310 kr (wartość bazowa)
+- Folia opatrunkowa · 64 kr (wartość bazowa)
+- Szyna pneumatyczna · 85 kr (wartość bazowa)
+- Chipsy jabłkowe z kopuły · 16 kr (wartość bazowa)
+- Herbata Mgła · 20 kr (wartość bazowa)
+
+## v.1.106.36 – L'orage Burgmüllera zamiast Liszta
+
+- Cytat i synteza „L'orage” są teraz Burgmüllera, op. 109 nr 13 (Allegro ♩=152), zgodnie z partyturą. Wcześniejszy Orage Liszta usunięty z radia.
+- Synteza odtwarza przybliżony rytm szesnastek w prawej ręce i basowe ósemki z partytury. Nie jest to pełna transkrypcja.
+
+## v.1.106.35 – Orage w radiu i odpoczynek z odbiornika
+
+- Dodany cytat i synteza Liszta, Orage (Lata pielgrzymstwa cz. I, nr 5). Tytuł „L'orage” bywa też Burgmüllera i Steibelta, wybrana jest wersja Liszta. Melodia przybliżona z pamięci.
+- W zakładce Radio przycisk „Odpocznij”. Po odpoczynku okno zostaje otwarte, a radio gra dalej.
+
+## v.1.106.34 – Synteza do cytatów Lucii
+
+- Dodane cytaty: Liszt Liebestraum nr 3, Scherzo b-moll op. 31 Chopina, Koncert nr 2 Rachmaninowa. Ballada g-moll już była na liście.
+- Przycisk 96.8 gra syntezę pasującą do wylosowanego cytatu (`PIECE_TRACKS`, `playPiece28`). Cytaty bez własnej ścieżki (nokturn, preludium, etiuda, polonez, mazurek, walc itd.) nadal grają preludium Bacha (`lucia28`).
+- Motywy w `PIECE_TRACKS` są przybliżone z pamięci, nie transkrypcją. Do poprawy po odsłuchu.
+
+## v.1.106.33 – Cytaty Lucii o Chopinie
+
+- Odbiornik 96.8 (Lucia / Nokturn) pokazuje losowy cytat o muzyce Chopina zamiast Preludium Bacha. Lista `CHOPIN_LINES` w js/deck.js.
+- Cytat losowany jest przy każdym wyjściu na rajd (startRaid) i po odpoczynku w schronie (rest). Zapisany w `save.chopinLine`.
+- Dźwięk przy przycisku nadal jest preludium Bacha (`lucia28`). Do zmiany osobno.
+
+## v.1.106.32 – Start raidu bez błędu TDZ
+
+- Naprawiony błąd `Cannot access 'ENEMY_VALUABLE_MAX_VALUE' before initialization`. `initRaid()` wywoływany jest na początku raid.js i w pokoju z ukrytymi skrytkami (np. Posterunek Chóru) losuje łup przez `pickEnemyValuable`, zanim stała zostanie zadeklarowana. Stałe VARIANT_* i ENEMY_VALUABLE_MAX_VALUE przeniesione na początek raid.js.
+
+## v.1.106.31 – Panele rajdu naprawdę się chowają
+
+- Reguły ukrywania plecaka i nagłówka w css/style.css miały niższą specyficzność niż reguły pokazujące panel. Klasa `peek-right-off` była ustawiana, ale panel zostawał na ekranie. Reguły pokazujące rozbite na osobne selektory, a ukrywanie nagłówka ma własną regułę.
+- Testy wersji 1.106.30 sprawdzały tylko klasę na `body`, dlatego nie wykryły błędu. Test sprawdza teraz transformację i widoczność panelu.
+
+## v.1.106.30 – Plecak nie wraca pod kursorem
+
+- Po schowaniu plecaka (dystans, strzał, 6 s bezczynności) panel nie otwiera się ponownie, dopóki kursor nie opuści jego strefy. Wcześniej kursor leżący na plecaku otwierał go od razu po każdym ruchu myszy.
+- Ruch myszy nad plecakiem nie zeruje licznika dystansu. Zeruje go dopiero kliknięcie lub klawisz w panelu.
+- Kliknięcie zakładki PLECAK lub POKÓJ · TERMINAL zdejmuje blokadę ponownego otwarcia.
+
+## v.1.106.29 – Nasłuch i przewijanie
+
+- Reset pozycji strony tylko przy przejściu między ekranami. Sklep zachowuje pozycję i rozwinięte parametry. Przy wyborze misji od początku czytamy tylko nowy opis.
+- Przycisk „Terminal i Moduły” ma stałą nazwę.
+- Promień i intensywność poświaty oraz grubość i krycie łuków wzrosły o 15%. Zasięg interakcji bez zmian.
+- W dużych pokojach (big lub szerokość od 1400) kroki, strzały, walka wręcz i przeszukiwanie mają lokalny zasięg. Osłony zmniejszają go o połowę. Wróg pamięta kierunek hałasu przez 3 s, po wykryciu obraca się za graczem. Alarm sejfu pozostaje ogólny.
+
+## v.1.106.28 – Załogi i sygnały
+
+- Własny statek gracza jest domem na orbicie. Exodus Prime to odrębny statek-planeta zamieszkany przez miliony ludzi. Lokalizacje kontaktów pobierane są z danych handlarzy.
+- Osobne grupy ludzi i zakażonych w pokojach. Helix oraz Bastion Kryształowy mają zakażoną faunę, bez zombie. Ecru to Posterunek Chóru, obsadzony wyłącznie przez ludzi Chóru. Głos ma sześciu strażników w fazie ochronnej. Na Tau Ceti wyłączono zjawy broni.
+- 154 i 161. Krótkie wymiany zdań i potyczki par ludzkich frakcji na czterech mapach. Powiększenie dotyczy wybranych pomieszczeń. Zachowano przejścia.
+- 163, 166–169 i 171 w 2D. Dryf na trzech mapach orbitalnych przez 9 s. Ukryte wnęki za płytą z bursztynową kreską, otwierane X. Animacje upadku, alarm po nieudanym otwarciu sejfu, sześć nagrań tekstowych, opcjonalne SOS z wypłatą 180 kr po ewakuacji. Szansa 1,2% na nowy kwalifikujący się pokój, najwyżej raz na rajd.
+- 174–176, 185 i 190. Iluminator w kajucie, wiadomości od odblokowanych kontaktów (30% po co najmniej dwóch rajdach od ostatniej), 96,8 MHz z fortepianową miniaturą na motywach Bacha, depesze po rajdach i drobne interakcje w siedmiu modułach bez premii. Istniejący czarny rynek pozostaje w zakładce Rynek.
+- Testy Node z symulowanym DOM. Sprawdzono losowania na 13 mapach, otwieranie wnęk i zakończenie fazy ochronnej Głosu. Obraz i dźwięk wymagają sprawdzenia w grze.
+
+## v.1.106.27 – Dom na Exodus Prime
+
+- Nowy układ menu. Wspólny pasek kondycji pokazuje średnią jedzenia i wody jak na HUD rajdu. Pokład pokazuje datę zapisu, a w kajucie zmieniają się detale po wyprawach.
+- Przełącznik Handlarze / Mapy zachowuje misję i filtry. Misje obejmujące kilka map mogą pojawić się w kilku grupach. Animacje respektują ograniczenie ruchu.
+- Radio 91,6 MHz. Cisza w kaplicy otrzymała fragment nasłuchu i odpowiedź dyspozytorki po wykonaniu zadania.
+- Witalność daje 1 XP za 5 HP utraconych w przeżytych trafieniach, maksymalnie 14 na rajd. Bez XP za głód i odwodnienie. Odpoczynek przywracający HP daje 2 XP raz między wyprawami. Istniejące poziomy i XP pozostają.
+- Testy Node obejmują zmianę grupowania, kondycję, kajutę i limit XP. Bez pomiarów w przeglądarce.
+
+## v.1.106.26 – handel, ochrona i nawigacja
+
+- Sprzedaż obok siatki, większe portrety i tła. X sprzedaje sztukę, Shift+X cały stos. Nadal obowiązują rezerwy i blokady przedmiotów.
+- Zaznaczanie zmienia klasy bez przebudowy siatki. Ograniczono filtry ikon, zarezerwowano miejsce na pasek przewijania i wyłączono późną podmianę fontów.
+- Na planszy 2D kursor zastępuje celownik. Interfejs zachowuje wskaźnik.
+- Założony hełm i pancerz dają razem P punktów. Redukcja pocisków to min(60%, P/(18+P)), dla ciosów 75% tej wartości. Minimum 1 obrażenia przy dodatnim trafieniu. Środowisko, dym i ataki skryptowe omijają ochronę. Niebieski komunikat pokazuje pochłoniętą część trafienia.
+- Tablica zleceń według handlarzy, szczegóły jednej misji. Mapy według trudności i miejsca startu.
+- Terminal → Ocalały zawiera szczegóły statusu, anatomię, statystyki i dostawy. Radio → 107,6 MHz zawiera ofertę orbitalną. Bez migracji zapisu.
+- Testy logiki w Node. CLS i płynność przewijania wymagają pomiaru w przeglądarce.
+
+## v.1.106.25 – Lucia, handel i panele rajdu
+
+- Portret SVG Lucii bazuje na 1.106.12. Zmienione rysy, włosy, oczy, piegi, dłoń i jabłko. Wspólna grafika dla profilu, handlu i rozmów.
+- Pasek handlarzy grupuje Pocztę i Kontakty. Sprzedaż jest po prawej, a przy małej szerokości zajmuje oddzielny wiersz.
+- W 2D dolny HUD ma skalę 91%, tło o kryciu 44% i osobną nazwę pokoju. Plecak oraz terminal wysuwają się nad planszą. Przejście 240 ms z obsługą ograniczenia ruchu. Usunięto przeliczanie skali planszy zależne od rozmiaru paneli. Kliknięcie terminala nie inicjuje strzału.
+- Testy Node z symulowanym DOM oraz kontrola renderu SVG. Płynność na sprzęcie gracza wymaga oceny w grze.
+
+## v.1.106.24 – płynność schronu, listy i cele mieszane
+- Usunięto globalny obserwator zmian klas uruchamiający rekursywny pomiar geometrii oraz reset zoomu. Schron ma jeden główny obszar przewijania bez perspektywy i nakładki CRT; długie oferty wykorzystują content-visibility. Nie zmieniano renderera raidu.
+- Własne listy rozwijane w stylu filtrów misji, również dla dynamicznych opcji; ukryty select zachowuje zgodność z istniejącymi zdarzeniami. Obsługa klawiatury, zamykanie poza listą i przy przewijaniu.
+- 25 misji otrzymało częściowe wymagania wyniesienia pospolitych zasobów, niezależne od ilości oddawanej. Przykład q2_t5_2: wynieś 3 szmaty, oddaj 6; pozostałe cele zachowane. Liczniki, warunki oddania, dostawy i dzienniki używają contractRaidQty. Ukończone misje nie są resetowane.
+- Sklep: osiem kolorów kategorii, etykiety i filtry. Zachowany układ zakupów.
+- Test: składnia wszystkich JS, dane 172 misji, 25 zmienionych misji, poprawność źródeł i dostaw przy pełnym magazynie przed/po osiągnięciu celu. Brak pomiaru FPS i testu wizualnego w przeglądarce.
+
+## v.1.106.23 – zlecenia radiowe i eksploracja
+
+- Radio 91.6 MHz. Pięć zleceń na istniejących stanowiskach. Jedno aktywne, bezkarna rezygnacja, 240–400 kr po ewakuacji. Zapis w save.radio23.
+- W 2D fizyczny kontakt pocisków bossów bez dodatkowego rzutu na trafienie. Unik redukuje obrażenia. Przy zapasie do 5 nabojów w plecaku po 3 s pojawia się paczka 15–22 sztuk do wybranej broni. Automatyczny odbiór, nadmiar zostaje. Szybsze pociski gracza, mniejsze uskoki, krótsza ochrona zwykłych tarcz. Przebijanie gablot, drewna i cienkiego metalu zależy od grubości i kąta.
+- Warunki pokoju losowane na rajd. Zalanie spowalnia w wodzie, barykady dodają osłony przy wolnym miejscu, posterunek i opuszczony pokój zmieniają liczebność grup. 1,8% kwalifikujących się grup rozpoczyna potyczkę. Ludzie mogą mieć latarkę i dodatkowy łup ze skrzyń (24%). Ranni wycofują się na 1,6 s.
+- Kliknięcie minimapy powiększa plan. 8% szansy na próbę połączenia dwóch pokoi przez szyb, jeśli istnieje bezpieczna para. V przy kratce.
+- U handlarzy osobna sprzedaż, SVG stanowisk, skup +50% do 6 sztuk na handlarza co 2 rajdy. Opcjonalny drobiazg w schronie co 4 rajdy.
+- Testy skryptowe Node z symulowanym DOM. Do weryfikacji wizualnej w przeglądarce.
+ 
 ## v.1.106.22 – stanowiska misji
 
 - 43 ze 172 domyślnych zleceń mają stanowiska. Odczyt bloków 10, przewody 11 (łączenie lub odcinanie), zamki 10, sekwencje 7, kalibracja 5. Z pięciu pobocznych dostaw usunięto minigrę, zachowując pozostałe wymagania i nagrody. Własne nadpisania z panelu admina mogą zmienić te proporcje.
@@ -236,7 +399,7 @@ Symulacja warunków oddania 171 zadań z dostarczonymi przedmiotami i spełniony
 # HANDOFF – Project Whisper
 
 ## STAN PROJEKTU (aktualny)
-- Wersja: 1.106.1. Format: 1.<duża>[.<mała>]. Duża zmiana podnosi drugą cyfrę i zeruje małą. Mała zmiana podnosi trzecią. Nazwa zipa = nazwa folderu. Wersja jest w każdym html (`build-version`).
+- Wersja: 1.106.36. Format: 1.<temat>.<numer>. Ten sam temat podnosi ostatnią cyfrę. Nowy temat dostaje nową środkową cyfrę i numer od 1. Nazwa zipa = nazwa folderu. Wersja jest w każdym html (`build-version`).
 - Uruchomienie: statyczny serwer (np. `python3 -m http.server`) z katalogu projektu; start w `index.html`.
 - Główne systemy: schron (hideout.js), rajd OG (raid.js), rajd 2D (view2d.js, combat2d.js, loot2d.js), wiki (wiki.js), kreator (player.js, appearance.js), dane (data/*.js, dane w items.js, enemies.js, maps.js, traders.js, lore.js).
 - Ikony przedmiotów: js/icons.js, ITEM_ICONS. Wszystkie przedmioty poza questowymi mają SVG z 3–6 kolorami (1.99.16). Przy dodawaniu przedmiotu dopisz ikonę, bo bez niej gra pokazuje tekst zamiast grafiki.

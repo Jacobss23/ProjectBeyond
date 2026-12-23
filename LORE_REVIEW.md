@@ -34,7 +34,7 @@ Zalecenie: opis generować z wymagań (np. z req), a nie wpisywać liczb ręczni
 - Grupa istnieje tylko w LORE.gangs.choir i jednym tekście z dialogu (dialogues_main.js).
 - Żaden quest nie wspomina o Chórze Szumu. Gracz nie ma skąd się dowiedzieć, kim są.
 - Trzy dokumenty (LORE.docSnippets) są dopisywane jako przedmioty questowe w zadaniach tier 2/late, ale nie są powiązane z żadnym konkretnym questem ani mapą. Nie widać ich w opisie.
-- Przywódcy (ostatni z organizacji Szeptu) nie mają ani postaci, ani miejsca w grze.
+- Tożsamość przywódców pozostaje nieznana do finału.
 - Propozycja: 
   - w questach late (saga_trader*_3 i _4) dodać do opisu jedno zdanie o Chórze,
   - przypisać każdy dokument do jednego questa i jednej mapy,

@@ -1,5 +1,11 @@
 // === SEKCJA: STAN RAJDU ===
 const params = new URLSearchParams(window.location.search);
+// Stałe używane już przy starcie raidu (initRaid); muszą być zadeklarowane przed nim
+const VARIANT_VALUABLE_CHANCE = 0.085;
+const VARIANT_VALUABLE_CHANCE_HARD = 0.11;
+const VARIANT_WEAPON_CHANCE = 0.08;
+const VARIANT_WEAPON_DROPS = ["rifle_orbit", "rifle_assault", "sniper_dragoon", "machete"];
+const ENEMY_VALUABLE_MAX_VALUE = 1500;
 
 // Dokumenty spawnują się raz na rajd, na swojej mapie (100%), dopóki gracz ich nie zbierze
 const RAID_DOCS = [
@@ -285,7 +291,7 @@ function spawnQuestItems(nodeId) {
       const key = q.id + ":" + qi.id + ":" + nodeId;
       if (raid.questSpawned[key]) return;
       raid.questSpawned[key] = true;
-      const items = [{ id: qi.id, qty: qi.qty }];
+      const items = [{ id: qi.id, qty: qi.qty-(save.questCarry?.[q.id]?.[qi.id]||0) }];
       if (!(getViewMode() === "2d" && typeof v2lPlaceItems === "function" && v2lPlaceItems(nodeId, items))) addGround(nodeId, items);
     });
   });
@@ -411,16 +417,11 @@ function valuableChance() {
 
 // Wypaczeni (warianty) po śmierci: 8,5% na wartościowy przedmiot (11% przy trudności powyżej 3),
 // 8% na jedną z rzadkich broni (nie najrzadsze): karabin Orbit, karabin ACR-K, snajperka Dragoon, maczeta saperska.
-const VARIANT_VALUABLE_CHANCE = 0.085;
-const VARIANT_VALUABLE_CHANCE_HARD = 0.11;
-const VARIANT_WEAPON_CHANCE = 0.08;
-const VARIANT_WEAPON_DROPS = ["rifle_orbit", "rifle_assault", "sniper_dragoon", "machete"];
 function variantValuableChance() {
   const t = typeof MAP !== "undefined" && MAP && MAP.tier != null ? MAP.tier : 0;
   return t > 3 ? VARIANT_VALUABLE_CHANCE_HARD : VARIANT_VALUABLE_CHANCE;
 }
 // Wartościowy przedmiot z dropu wroga: równa szansa na tani i drogi, do 1500 kr
-const ENEMY_VALUABLE_MAX_VALUE = 1500;
 function pickEnemyValuable() {
   const pool = Object.keys(ITEMS).filter((id) => ITEMS[id].type === "valuable" && ITEMS[id].value <= ENEMY_VALUABLE_MAX_VALUE);
   return pool[Math.floor(Math.random() * pool.length)];
@@ -447,13 +448,22 @@ function rollLoot(tableName, rolls) {
       w: (og && e.id === "ration" ? e.w / 0.6 : e.w) * (ITEMS[e.id] && ITEMS[e.id].rarity === "rare" ? st.rareMult : 1),
     }));
   if (!table.length) return [];
+  const miner=tableName==="miner45";
+  if(miner){
+    const profile=[["ore_titanium","junk_bearing","junk_broken_gauge"],["wires","junk_relay","circuit"],["skinfilm","ration","splint7"],["gas_mask","junk_gasket","junk_cracked_lens"]][randInt(0,3)];
+    for(const entry of table){
+      if(profile.includes(entry.id))entry.w*=2.6;
+      if(raid.lastMiner45?.includes(entry.id))entry.w*=.18;
+    }
+    rolls=Math.min(table.length,randInt(2,rolls));
+  }
   const found = [];
   for (let i = 0; i < rolls; i++) {
     let r = Math.random() * table.reduce((sum,e)=>sum+e.w,0);
     for (const entry of table) {
       r -= entry.w;
       if (r <= 0) {
-        entry.w *= .28; // tylko kopia tabeli dla tej partii łupu
+        if(miner)table.splice(table.indexOf(entry),1);else entry.w *= .28; // tylko kopia tabeli dla tej partii łupu
         let qty = randInt(entry.min, entry.max);
         // Stos procentowy: ile z pełnego stosu (np. [0.33, 0.7])
         if (entry.pct && ITEMS[entry.id] && ITEMS[entry.id].stack) {
@@ -467,6 +477,7 @@ function rollLoot(tableName, rolls) {
       }
     }
   }
+  if(miner)raid.lastMiner45=found.map(o=>o.id);
   return found;
 }
 
@@ -553,15 +564,15 @@ function readItem(inst) {
 function qteFailDamage() {
   const e = raid.enemy;
   const avg = e && e.dmg ? (e.dmg[0] + e.dmg[1]) / 2 : 6;
-  const armor = bestArmor(raid.bag);
   const raw = Math.round(18 + avg * 1.5);
-  return Math.max(3, raw - (armor ? armor.def : 0) - equippedHelmetDef(save));
+  return Math.max(3, mitigate26(raw,true));
 }
 
 // === Zdarzenia pogodowe / tlen ===
 // Tytan: burza (obrażenia). Statki kosmiczne: przerwa w dostawie tlenu (spadek max HP w raidzie). Pozostałe mapy: brak zdarzenia.
 function raidEventKind() {
   const k = params.get("map") || "tutorial";
+  if(k==="titan_mines")return "gas";
   if (k.startsWith("titan_")) return "storm";
   if (["vega", "uran_armory", "tau_f_bastion"].includes(k)) return "oxygen"; // kosmiczne statki/stacje orbitalne
   return null;
@@ -607,7 +618,12 @@ function damage(n, src, glow = "hurt", origin) {
   if (typeof v2dOnDamage === "function" && getViewMode() === "2d") v2dOnDamage(n);
   log(`Tracisz ${n} HP (${src}).`, "danger");
   edgeGlow(glow);
-  if (typeof grantSkillXp === "function") grantSkillXp(save, "witalnosc", 8);
+  if(raid.hp>0 && n>0 && src!=="głód/pragnienie" && !raid.testMode && typeof grantSkillXp==="function"){
+    const flags=raid.flags??={}, prev=flags.vitalDamage27||0;
+    flags.vitalDamage27=Math.min(70,prev+n);
+    const earned=Math.floor(flags.vitalDamage27/5)-Math.floor(prev/5);
+    if(earned>0)grantSkillXp(save,"witalnosc",earned);
+  }
   writeSave(save);
   if (raid.hp === 0) die();
   else if (raid.hp < save.maxHp * 0.5) tip("heal");
@@ -741,8 +757,8 @@ function tick(kind = "move") {
 
   if (getViewMode() === "2d") return true; // w 2D burzę liczy zegar w sekundach (view2d.js)
   if (!MAP.storm) return true;
-  if (raid.moves === MAP.storm) log("Burza uderza! Każda akcja rani.", "danger");
-  if (raid.moves >= MAP.storm) return damage(MAP.stormDmg, "burza", "danger");
+  if (raid.moves === MAP.storm) log(raidEventKind()==="gas"?"Wyciek gazu! Każda akcja rani.":"Burza uderza! Każda akcja rani.", "danger");
+  if (raid.moves >= MAP.storm) return damage(raidEventKind()==="gas"?v2dToxic(MAP.stormDmg):MAP.stormDmg, raidEventKind()==="gas"?"wyciek gazu":"burza", "danger");
   return true;
 }
 
@@ -825,9 +841,9 @@ function enterNode(id) {
     const d = MM_DIRS[slot];
     raid.pos[id] = { x: p.x + d[0], y: p.y + d[1] };
   }
-  raid.node = id;
+  depart43(id,slot);raid.node = id;
   if (typeof v2dApplyRoomSize === "function") v2dApplyRoomSize();
-  if (typeof V2FX !== "undefined") V2FX.fade = 0.35; // przyciemnienie przy zmianie pokoju
+  if (typeof V2FX !== "undefined") V2FX.fade = slide43?0:.2; // przyciemnienie przy zmianie pokoju
   raid.unnoticed = null;
   const node = MAP.nodes[id];
   const first = !raid.visited[id];
@@ -849,7 +865,7 @@ function enterNode(id) {
       }
       raid.enemyRolls[id] = pick;
     }
-    node.enemy = { ...node.enemy, id: raid.enemyRolls[id] };
+    node.enemy = { ...node.enemy, id: local28(raidMapKey(),raid.enemyRolls[id]) };
   }
   if (!node.enemy && Math.random() < 0.15) rollNodeEvent(id);
   mountGround();
@@ -866,7 +882,7 @@ function enterNode(id) {
   }
 
   // Halucynacje z karabinu: w kolejnych 3 ruchach 25% szans na zjawę
-  if (raid.halluMoves > 0) {
+  if (raid.halluMoves > 0 && !raidMapKey().startsWith("tau_")) {
     raid.halluMoves--;
     if (Math.random() < 0.25) {
       if (getViewMode() === "2d" && typeof v2dSpawnPhantom === "function") {
@@ -1678,13 +1694,12 @@ function enemyTurn() {
     return;
   }
   if (Math.random() < e.acc + (e.enraged ? 0.1 : 0)) {
-    const armor = bestArmor(raid.bag);
     const activeEffs = typeof getActiveBodyEffects === "function" ? getActiveBodyEffects(save) : [];
     const bruiseCount = activeEffs.filter((ef) => ef.effId === "siniak").length;
     const dmgMult = 1 + bruiseCount * 0.03;
 
     const domeMult = params.get("map") === "titan_dome" ? 0.8 : 1; // Kopuła Tytana: wrogowie -20% obrażeń
-    const dmg = Math.max(1, Math.round((randInt(e.dmg[0], e.dmg[1]) - ((armor ? armor.def : 0) + equippedHelmetDef(save))) * dmgMult * domeMult * (e.enraged ? 1.3 : 1) * (raid.qteFailed && e.id === "choir_wyznawca" ? 2.6 : 1) * (save.globalBuffs?.znieczulenie > 0 ? 0.7 : 1)));
+    const dmg = Math.max(1, Math.round(mitigate26(randInt(e.dmg[0], e.dmg[1]), !e.ranged) * dmgMult * domeMult * (e.enraged ? 1.3 : 1) * (raid.qteFailed && e.id === "choir_wyznawca" ? 2.6 : 1) * (save.globalBuffs?.znieczulenie > 0 ? 0.7 : 1)));
     log(`${e.name} ${e.verb}.`, "enemy");
 
     // Losowanie trafionej kończyny
@@ -1952,6 +1967,10 @@ function winCombat() {
     extra.push({ id: "choir_key", qty: 1 });
     raid.keyPlaced = true;
     log("Na ciele przeciwnika jest karta dostępu!", "hit");
+  }
+  if(!e.boss&&e.strain==="human"&&Math.random()<.24){
+    const bonus=rollLoot(MAP.nodes[raid.node].loot?.table||"supply",1)[0];
+    if(bonus&&ITEMS[bonus.id]&&!ITEMS[bonus.id].quest&&!ITEMS[bonus.id].keyFor)extra.push(bonus);
   }
   if(bonus19)extra.push(bonus19);
   addGround(raid.node, extra);
@@ -2242,12 +2261,17 @@ function finish(success) {
         save.questCarry[q.id] = save.questCarry[q.id] || {};
         q.req.forEach((r) => {
           if(!contractNeedsRaid(q,r))return;
+          if(ITEMS[r.id]?.owner41 && ITEMS[r.id].owner41!==q.id)return;
           // liczy się tylko to, co ZNALEZIONO w tym rajdzie (nie to, co przyniesiono ze schronu) i co jest w plecaku
           // Pocket safe też się liczy przy udanej ewakuacji (przedmioty z pocket są wyniesione)
           const have = Math.min(countItem(raid.bag, r.id) + countItem(save.pocket, r.id), (raid.found || {})[r.id] || 0);
           if (have > 0) {
             const prev = save.questCarry[q.id][r.id] || 0;
-            save.questCarry[q.id][r.id] = Math.min(r.qty, prev + have);
+            if(ITEMS[r.id]?.owner41===q.id){
+              const transferred=Math.min(countItem(save.pocket,r.id),have,Math.max(0,r.qty-prev));
+              if(transferred)removeById(save.pocket,r.id,transferred);
+            }
+            save.questCarry[q.id][r.id] = Math.min(contractRaidQty(q,r), prev + have);
           }
         });
       });
@@ -2263,6 +2287,8 @@ function finish(success) {
       if (MAP.tutorial) save.tutorialDone = true;
       save.mapsDone = save.mapsDone || {};
       save.mapsDone[params.get("map") || "tutorial"] = true;
+      radioWin23();
+      if(raid.flags.relay28&&!raid.testMode){save.credits+=180;log("Kapsuła odnaleziona · +180 kr","hit")}
       save.taskDone = save.taskDone || {};
       (typeof QUESTS !== "undefined" ? QUESTS : []).forEach((q) => {
         if (q.task && raid.flags[q.id]) save.taskDone[q.id] = true;
@@ -2319,7 +2345,7 @@ function renderEnd(success, tutorialFail, ups) {
     raid.statsSaved = true;
     const st = (save.raidStats = save.raidStats || { raids: 0, kills: 0, extractions: 0 });
     st.raids++; st.kills += raid.kills || 0; if (success) st.extractions++;
-    save.lastRaid = { success: !!success, kills: raid.kills || 0, xp: raid.xp || 0 };
+    save.lastRaid = { map:raidMapKey(),rescue28:!!(success&&raid.flags.relay28),success: !!success, kills: raid.kills || 0, xp: raid.xp || 0 };
     writeSave(save);
   }
   const lines = [`Pokonani wrogowie: ${raid.kills}`];
@@ -2372,8 +2398,8 @@ function render() {
     ? (raid.moves < oxyStartOG() ? `Przerwa w tlenie za: ${oxyStartOG() - raid.moves} tur` : `Tlen: max HP ${raidMaxPct()}%`)
     : getViewMode() === "2d" && typeof v2dStormLabel === "function" ? v2dStormLabel() : MAP.storm
     ? raid.moves >= MAP.storm
-      ? "BURZA"
-      : `Burza za: ${MAP.storm - raid.moves}`
+      ? (raidEventKind()==="gas"?"WYCIEK GAZU":"BURZA")
+      : raidEventKind()==="gas"?"Wyciek gazu za "+(MAP.storm-raid.moves)+" tur": `Burza za: ${MAP.storm - raid.moves}`
     : "";
 
   if (typeof renderAnatomyPanel === "function") {
@@ -2450,7 +2476,7 @@ function renderObjectives() {
         supplies?"Zabierz też materiały do modułu. Bez nich statek nie wystartuje.":
         fixed?"Wybierz Start (ewakuacja), żeby zachować łup.":raid.repairing?"Teraz • "+R.steps[raid.repairing.progress]:"Przeczytaj instrukcję w plecaku i wybierz Napraw silnik.";
       box.innerHTML='<h3>Mars · '+hint+'</h3>';
-      if(getViewMode()==="2d")box.insertAdjacentHTML("beforeend","<div>WASD · ruch　 LPM · strzał　 PPM · walka wręcz　 H · leczenie　 X · szukaj</div>");
+      if(getViewMode()==="2d")box.insertAdjacentHTML("beforeend","<div>WASD · ruch　 LPM · strzał　 PPM · walka wręcz　 V · odepchnięcie / szyb　 H · leczenie　 X · szukaj</div>");
       break;
     }
     for(const to of MAP.nodes[room].exits)if(MAP.nodes[to]&&!seen.has(to))paths.push([...path,to]);
@@ -2829,7 +2855,9 @@ const WIRE_COLORS = [
 ];
 
 function taskQuests() {
-  return typeof QUESTS !== "undefined" ? QUESTS.filter((q) => q.task) : [];
+  const list=QUESTS.filter(q=>q.task);
+  if(save.radio23&&!raid.testMode)list.push(radioQuest23(save.radio23));
+  return list;
 }
 
 // Zadanie czeka na wykonanie (aktywne, niezaliczone) – na danej lokacji rajdu
@@ -2840,7 +2868,7 @@ function pendingTaskAt(nodeId) {
       (q) =>
         q.task.map === mapKey &&
         q.task.node === nodeId &&
-        save.quests[q.id] === "active" &&
+        (save.quests[q.id] === "active"||save.radio23?.id===q.id) &&
         !raid.flags[q.id] &&
         !(save.taskDone || {})[q.id]
     ) || null
@@ -3229,7 +3257,7 @@ function renderMinigame() {
 
 function renderTaskObjectives(box) {
   const mapKey = params.get("map") || "tutorial";
-  const list = taskQuests().filter((q) => q.task.map === mapKey && save.quests[q.id] === "active");
+  const list = taskQuests().filter((q) => q.task.map === mapKey && (save.quests[q.id] === "active"||save.radio23?.id===q.id));
   if (!list.length) return (box.style.display = "none");
   box.style.display = "block";
   box.innerHTML = "<h3>Cele Zleceń</h3>";
@@ -3371,6 +3399,12 @@ if (typeof window !== "undefined") {
     // Terminal (minigra odczytu logów)
     if (raid.terminal) {
       if (code === "Escape") {if(raid.terminal.station22){e.stopImmediatePropagation();exitStation22(!!raid.terminal.finished);}else closeMinigame();}
+      return;
+    }
+    if(code==="KeyV"&&!e.repeat&&is2DActive()){
+      const p=V2D.vent23;
+      if(p&&Math.hypot(V2D.x-p.x,V2D.y-p.y)<72&&r8Clear(p.x,p.y))move(p.to);
+      else shove43();
       return;
     }
     if (code === "KeyT") {
@@ -3529,8 +3563,7 @@ function bossStrike(e, mult) {
     render();
     return;
   }
-  const armor = bestArmor(raid.bag);
-  const dmg = Math.max(1, Math.round((randInt(e.dmg[0], e.dmg[1]) - ((armor ? armor.def : 0) + equippedHelmetDef(save))) * mult * (e.enraged ? 1.3 : 1)));
+  const dmg = Math.max(1, Math.round(mitigate26(randInt(e.dmg[0], e.dmg[1]), !e.ranged) * mult * (e.enraged ? 1.3 : 1)));
   log(`${e.name} ${e.verb}.`, "enemy");
   damage(dmg, e.name);
   render();
@@ -3662,12 +3695,12 @@ function attractPustych() {
   const free = node.exits.filter((ex) => ex && MAP.nodes[ex] && !MAP.nodes[ex].enemy);
   if (!free.length) return;
   const ex = free[Math.floor(Math.random() * free.length)];
-  const ids = ["zombie_walker", "zombie_crawler", "zombie_spitter"];
+  const ids = raidMapKey()==="tau_e_colony"?["choir_wyznawca","choir_spiewak"]:raidMapKey().startsWith("tau_")?["tau_fox","tau_raven"]:["zombie_walker","zombie_crawler","zombie_spitter"];
   MAP.nodes[ex].enemy = { id: ids[Math.floor(Math.random() * ids.length)], chance: 1 };
   raid.cleared[ex] = false;
   raid.nodeShimmers = raid.nodeShimmers || {};
   raid.nodeShimmers[ex] = "node-shimmer-danger";
-  log(`[HAŁAS] Wystrzały usłyszały Pustych. Coś powoli zbliża się z: ${MAP.nodes[ex].name}.`, "danger");
+  log(`[HAŁAS] Słychać ruch od strony sektora ${MAP.nodes[ex].name}.`, "danger");
   render();
 }
 
@@ -3702,22 +3735,11 @@ function fitRaidScreen() {
   raidFitting = true;
   try {
     setStyleIf(scr, "zoom", "1");
-    setClassIf(scr, "raid-compact", false);
+    if(getViewMode()!=="2d")setClassIf(scr, "raid-compact", false);
     const bag = document.querySelector("#inv-wrap .raid-inv-row > .panel:nth-child(2)");
     if (bag) { setStyleIf(bag, "overflowY", ""); setStyleIf(bag, "maxHeight", ""); }
     if (getViewMode() !== "2d") return;
-    const availH = window.innerHeight - 4, availW = window.innerWidth - 4;
-    if(window.innerWidth<=1190 || window.innerHeight<=910){
-      setClassIf(scr,"raid-compact",window.innerHeight<720);
-      return;
-    }
-    // 1. Nie mieści się w wysokości: sejf chowa się za przyciskiem, plecak pokazuje 4 wiersze i przewija resztę
-    if (screenNeededHeight(scr) > availH) setClassIf(scr, "raid-compact", true);
-    // 2. Nadal nie mieści się (wysokość lub szerokość): zmniejszamy cały ekran (min 40%, v1.99.91)
-    const h = screenNeededHeight(scr), w = scr.getBoundingClientRect().width;
-    // v1.99.95: skala także w górę (do 1.3) na dużym ekranie
-    const z = Math.min(availH / h, availW / w);
-    setStyleIf(scr, "zoom", String(Math.min(1.3, Math.max(0.85, Math.floor(z * 100) / 100))));
+    setClassIf(scr,"raid-compact",window.innerHeight<720);
   } finally {
     raidFitting = false;
   }
@@ -3766,106 +3788,39 @@ function renderMinimap() {
     if (!p || cells.has(k(p.x, p.y))) return;
     cells.set(k(p.x, p.y), { x: p.x, y: p.y, kind: "f", id });
   });
-  const all = [...cells.values()];
-  const minX = Math.min(...all.map((c) => c.x)) - 1.5;
-  const maxX = Math.max(...all.map((c) => c.x)) + 1.5;
-  const minY = Math.min(...all.map((c) => c.y)) - 1.5;
-  const maxY = Math.max(...all.map((c) => c.y)) + 1.5;
-  const F = 1.59375; // skala kafelków minimapy: 85% poprzedniej (1.875), reszta okna bez zmian
-  const S = 30 * F;
-  const W = (maxX - minX + 1) * S;
-  const H = (maxY - minY + 1) * S;
-  const sx = (x) => (x - minX) * S + S / 2;
-  const sy = (y) => (y - minY) * S + S / 2;
-
-  let lines = "";
-  visited.forEach((id) => {
-    const p = posOf(id);
-    (MAP.nodes[id]?.exits || []).forEach((ex) => {
-      if (!ex || !raid.visited[ex] || !posOf(ex)) return;
-      const q = posOf(ex);
-      lines += `<line x1="${sx(p.x)}" y1="${sy(p.y)}" x2="${sx(q.x)}" y2="${sy(q.y)}" stroke="#334155" stroke-width="${2 * F}"/>`;
-    });
-  });
-
-  let rects = "";
-  all.forEach((c) => {
-    const cx = sx(c.x), cy = sy(c.y), r = S * 0.36;
-    if (c.kind === "f") {
-      rects += `<rect x="${cx - r}" y="${cy - r}" width="${r * 2}" height="${r * 2}" fill="none" stroke="#64748b" stroke-dasharray="${3 * F} ${2 * F}"/>`;
-      rects += `<text x="${cx}" y="${cy + 4 * F}" text-anchor="middle" font-size="${11 * F}" fill="#64748b">?</text>`;
-    } else {
-      const fill = c.kind === "cur" ? "#d8b4fe" : c.kind === "ext" ? "#065f46" : "#1e3a8a";
-      const stroke = c.kind === "cur" ? "#ffffff" : "#38bdf8";
-      rects += `<rect x="${cx - r}" y="${cy - r}" width="${r * 2}" height="${r * 2}" fill="${fill}" stroke="${stroke}"/>`;
-      if (c.kind === "ext") rects += `<text x="${cx}" y="${cy + 4 * F}" text-anchor="middle" font-size="${11 * F}" fill="#d1fae5">E</text>`;
-    }
-  });
-
-  // Znaczniki na pokojach: dźwignia (D), quest (Q), łup do przeszukania (kropka), przeszukany (✓)
-  all.forEach((c) => {
-    if (c.kind === "f") return;
-    const node = MAP.nodes[c.id];
-    if (!node) return;
-    const cx = sx(c.x), cy = sy(c.y), r = S * 0.36;
-    const searched = !!raid.searched[c.id];
-    let mk = "";
-    if (MAP.evac && MAP.evac.lever && c.id === MAP.evac.lever.node) {
-      const col = raid.evacOpen ? "#22c55e" : "#f97316";
-      mk += `<text x="${cx - r + 4 * F}" y="${cy + r - 3 * F}" font-size="${10 * F}" font-weight="bold" fill="${col}"><title>${raid.evacOpen ? "Dźwignia ewakuacji uruchomiona" : "Dźwignia ewakuacji"}</title>D</text>`;
-    }
-    const hasQuest = (node.guaranteed || []).some(([id]) => ITEMS[id] && ITEMS[id].quest);
-    if (hasQuest && !searched) {
-      mk += `<text x="${cx - r + 4 * F}" y="${cy - r + 10 * F}" font-size="${10 * F}" font-weight="bold" fill="#a78bfa"><title>Quest: przedmiot do znalezienia</title>Q</text>`;
-    }
-    if (node.loot && !searched) {
-      mk += `<circle cx="${cx + r - 4 * F}" cy="${cy - r + 4 * F}" r="${2.5 * F}" fill="#fbbf24"><title>Do przeszukania</title></circle>`;
-    }
-    if (searched) {
-      mk += `<text x="${cx + r - 8 * F}" y="${cy + r - 3 * F}" font-size="${9 * F}" fill="#94a3b8"><title>Przeszukany</title>✓</text>`;
-    }
-    rects += mk;
-  });
-
-  // Klawisze WASD wokół pokoju, w którym stoi gracz
-  let keys = "";
-  const cp = posOf(cur);
-  if (cp) {
-    (MAP.nodes[cur]?.exits || []).forEach((ex, slot) => {
-      if (!ex) return;
-      const d = MM_DIRS[slot];
-      // etykieta klawisza leży na środku połączenia z sąsiadem, na małym tle
-      const tx = sx(cp.x) + d[0] * S * 0.5;
-      const ty = sy(cp.y) + d[1] * S * 0.5;
-      keys += `<rect x="${tx - 6 * F}" y="${ty - 6 * F}" width="${12 * F}" height="${12 * F}" rx="${2 * F}" fill="#0b1020" stroke="#d8b4fe" stroke-width="${0.8 * F}"/>`;
-      keys += `<text x="${tx}" y="${ty + 3.5 * F}" text-anchor="middle" font-size="${9 * F}" font-family="Share Tech Mono, monospace" fill="#d8b4fe">${MM_KEYS[slot]}</text>`;
-    });
+  const vent=raid.vent23||[];
+  const known=vent.some(id=>raid.visited[id]);
+  if(known)for(const id of vent){const p=posOf(id);if(!cells.has(k(p.x,p.y)))cells.set(k(p.x,p.y),{...p,id,kind:"f"})}
+  const all=[...cells.values()];
+  if(!all.length)return;
+  const left=Math.min(...all.map(p=>p.x)),top=Math.min(...all.map(p=>p.y));
+  const w=(Math.max(...all.map(p=>p.x))-left+1)*72,h=(Math.max(...all.map(p=>p.y))-top+1)*72;
+  const x=p=>36+(p.x-left)*72,y=p=>36+(p.y-top)*72;
+  const line=(p,q,attr)=>`<path d="M${x(p)} ${y(p)}L${x(q)} ${y(q)}" ${attr} fill="none"/>`;
+  let svg="";
+  for(const id of visited)for(const ex of MAP.nodes[id].exits||[]){
+    if(ex&&posOf(ex))svg+=line(posOf(id),posOf(ex),id===cur||ex===cur?'stroke="#61d6d3" stroke-width="5"':'stroke="#536e89" stroke-width="4"');
   }
-
-  // Tło minimapy w kolorze lokacji (MAP.tint), przygaszone, żeby nie przeszkadzać w odczycie
-  const hexToRgb = (hex) => {
-    const h = String(hex || "#1e293b").replace("#", "");
-    const full = h.length === 3 ? h.split("").map((c) => c + c).join("") : h.padEnd(6, "0").slice(0, 6);
-    return [0, 2, 4].map((i) => parseInt(full.slice(i, i + 2), 16));
-  };
-  const [tr, tg, tb] = hexToRgb(MAP.tint);
-  const bgTop = `rgba(${tr}, ${tg}, ${tb}, 0.12)`;
-  const bgBottom = `rgba(${Math.round(tr * 0.3)}, ${Math.round(tg * 0.3)}, ${Math.round(tb * 0.3)}, 0.3)`;
-  box.style.background = `linear-gradient(180deg, ${bgTop}, ${bgBottom})`;
-  box.style.borderRadius = "2px";
-  box.style.padding = "6px 0 4px";
-  box.style.overflowX = "auto"; // większa minimapa przewijana w poziomie, bez rozpychania panelu
-  box.style.minWidth = "0";
-  box.style.maxWidth = "100%";
-
+  if(known)svg+=line(posOf(vent[0]),posOf(vent[1]),'stroke="#5cffe3" stroke-width="3" stroke-dasharray="5 4"');
+  for(const p of all){
+    if(!MAP.nodes[p.id])continue;
+    const id=p.id,n=MAP.nodes[id],here=id===cur,seen=!!raid.visited[id],slot=MAP.nodes[cur].exits?.indexOf(id)??-1;
+    const loot=Object.values(raid.v2dLoot?.[id]||{}).some(e=>e.cont?.items?.length)||n.loot&&!raid.searched[id];
+    const quest=pendingTaskAt(id)||(n.guaranteed||[]).some(([i])=>ITEMS[i]?.quest&&!raid.searched[id]);
+    const ink=here?"#63ffe0":n.extract?"#a5f47e":seen?"#9ac7e8":"#71849c";
+    const text=(u,v,str,col,size=17)=>`<text x="${u}" y="${v}" fill="${col}" font-size="${size}" text-anchor="middle" font-weight="bold">${str}</text>`;
+    svg+=`<g transform="translate(${x(p)} ${y(p)})"><path d="${path43(id,n)}" fill="${here?'#13514e':'#101e31'}" stroke="${ink}" stroke-width="${here?4:2}" ${seen?'':'stroke-dasharray="5 3"'}/>`;
+    svg+=text(0,6,here?"●":n.extract?"E":MAP.evac?.lever?.node===id?"D":seen?visited.indexOf(id)+1:"?",ink,20);
+    if(quest)svg+=text(-18,-12,"Q","#f5a1ff");
+    if(known&&vent.includes(id))svg+=text(18,-12,"V","#57ffce");
+    if(seen&&loot)svg+=text(18,21,"•","#ffc352",24);
+    if(slot>=0)svg+=text(-36*MM_DIRS[slot][0],5-36*MM_DIRS[slot][1],MM_KEYS[slot],"#fff",15);
+    svg+="</g>";
+  }
+  box.innerHTML=`<svg role="img" aria-label="Plan sektora" viewBox="0 0 ${w} ${h}">${svg}</svg><strong>${raid.states23?.[cur]||"Plan sektora"}　⤢</strong>`;
+  box.onclick=()=>mapLarge23(box);box.title="Kliknij, aby powiększyć";
   fitRaidScreen();
-  box.innerHTML = `
-    <svg viewBox="0 0 ${W} ${H}" style="width:${W}px;max-width:none;height:auto;display:block;margin:0 auto;overflow:visible;" role="img" aria-label="Minimapa">
-      ${lines}${rects}${keys}
-    </svg>
-    <div class="hint" style="text-align:center;font-size:0.7rem;margin-top:4px;">W góra · A lewo · S dół · D prawo</div>`;
 }
-
 
 // [ukryte, testowe] Pomija Mars: cały łup z mapy do magazynu, zalicza tutorial, pomija 5 zabitych (odblokowuje Rusznikarza) bez reputacji
 function testSkipMars() {

@@ -42,8 +42,8 @@ function r8Plan(id,node,W,H,out,key,rnd){
  const market=key==='market';
  const styles={
  market:['KIOSK • 07','lada','regał','stoisko'],medical:['TRIAŻ','stół operacyjny','szafka','łóżko'],server:['DATA / IO','konsola','szafa serwerowa','terminal'],garden:['HYDRO','koryto hydroponiczne','roślina','zbiornik wody'],lab:['BIO LAB','stół','lodówka','konsola'],chapel:['KRYPTA','ławka','świecznik','ołtarz'],kitchen:['KANTYNA','lada','lodówka','kuchenka'],security:['OCHRONA','biurko','stojak na broń','skrzynka amunicji'],office:['ARCHIWUM','biurko','kabinet na dokumenty','terminal'],home:['KWATERA','kanapa','łóżko','szafka'],storage:['CARGO','kontener','skrzynia','beczka'],ice:['KRIO','lodowy blok','kriosłup','kriokapsuła'],industrial:['SERWIS','stół','szafka narzędziowa','generator']};
- const open=/pustyn|wydm|dolin|lądowisk|pole lod|wąwóz|kanion|krater|równin|jezior/i.test(node.name);
- const count=market?4:W>=1400?2+Math.floor(rnd()*2):open?0:1;
+ const open=raidMapKey()==="titan_mines"&&/szyb|grota|krypta/i.test(node.name)||/pustyn|wydm|dolin|lądowisk|pole lod|wąwóz|kanion|krater|równin|jezior/i.test(node.name);
+ const count=market?4:open&&raidMapKey()==="titan_mines"?0:W>=1400&&W!==1512?2+Math.floor(rnd()*2):open?0:1;
  const areas=[], built=[];
  const order=rnd()<.5?[0,3,1,2]:[1,2,0,3];
  for(let i=0;i<count;i++){
@@ -51,6 +51,7 @@ function r8Plan(id,node,W,H,out,key,rnd){
    const w=Math.min(Math.floor(W*.35),market?420:270+Math.floor(rnd()*116));
    const h=Math.min(Math.floor(H*.34),market?280:200+Math.floor(rnd()*70));
    const x=right?W-w-66:66,y=bottom?H-h-50:50;
+   if(shape43(id,node).some(([a,b,u,v])=>r8Overlap({x,y,w,h},{x:a*W,y:b*H,w:u*W,h:v*H},20)))continue;
    const [label,a,b,d]=market?[styles.market,['MED / 02','lada','szafka','stojak kroplówki'],['ARM / 09','lada','stojak na broń','skrzynka amunicji'],['BAR • 24','lada','kuchenka','lodówka']][i]:styles[key]||styles.industrial;
    const tint=/MED|TRIAŻ|BIO/.test(label)?'#5eead4':/ARM|OCHRONA/.test(label)?'#fbbf24':market?'#fda4af':'#7dd3fc';
    areas.push({x,y,w,h,tint,label});
@@ -66,6 +67,12 @@ function r8Plan(id,node,W,H,out,key,rnd){
    if(through)wall(right?0:w-14,h-42,14,42);
    const gap=right?54:w-154;
    wall(14,h-14,gap-14,14);wall(gap+100,h-14,w-gap-114,14);
+   if(!through&&i===0&&regular23(id)&&node.loot){
+     const rolls=raid.seals28??={};
+     if((rolls[id]??=Math.random()<.14?"sealed":"none")==="sealed"){
+       put("ściana",gap,h-14,100,14,{wall:true,tint:"#ffd584",bottom,seal28:true,zone:{x,y,w,h}});
+     }
+   }
    put(b,32,24,76,31);put(d,w-100,24,62,38);
    put(a,right?w-116:32,h-85,84,28,{wood:market||key==='chapel'||key==='home'});
    if(market && i===0){
@@ -86,7 +93,7 @@ function r8Plan(id,node,W,H,out,key,rnd){
    }
  }
  // Wyspy wyposażenia, wolne osie przejść i wejścia do wnętrz
- for(let j=0;j<(W>1400?7:3);j++){
+ for(let j=0;j<(W>1400&&W!==1512?7:3);j++){
    const x=Math.floor(W*(.22+rnd()*.56)),y=Math.floor(H*(.18+rnd()*.64));
    const o={x,y,w:70,h:34,type:(styles[key]||styles.industrial)[1+j%3],side:0};
    if(Math.abs(x+35-W/2)<95||Math.abs(y+17-H/2)<75||[...areas,...out,...built].some(r=>r8Overlap(r,o,48)))continue;
@@ -251,7 +258,7 @@ function r8Cover(en){
 }
 function r8Move(en,mx,my,ux,uy){
  if(en.boss||en.dummy||en.phantom)return [mx,my];
- if(en.hp<en.maxHp*.27 && !en.fled){en.fled=true;en.fleeTo=R8.t+1.6;}
+ if(fauna28.has(en.id)&&en.hp<en.maxHp*.27 && !en.fled){en.fled=true;en.fleeTo=R8.t+1.6;}
  if(en.fleeTo>R8.t)return [-ux*97,-uy*97];
  if(en.behaviour==='shooter'){
  if(en.pressure>R8.t && !(en.seek>R8.t)){en.seek=R8.t+5;en.cover=r8Cover(en);}
@@ -271,9 +278,11 @@ function r8Impact(b,o,dt){
  fxSpark(b.x,b.y,wood?'#bf8954':metal?'#ffcb64':'#9baec3',metal?8:4);
  if(!(R8.impact>R8.t)){gunSound(wood?150:metal?1230:245,.12,.038,b.x,metal?4800:940);R8.impact=R8.t+.05;}
  if(b.smoke||b.tiny||b.boss||b.plasma)return false;
- if(wood&&!b.pass&&Math.min(o.w,o.h)<=36){
+ const glass=/gablota|szkło|witryna|okno|szyba/i.test(o.type);
+ const sheet=metal&&/szafka|lada|regał|metal|blach/i.test(o.type);
+ if(!o.wall&&(glass||wood||sheet)&&!b.pass&&Math.min(o.w,o.h)<=(glass?48:wood?36:24)){
  const depth=Math.min(o.w/Math.max(.001,Math.abs(b.vx)),o.h/Math.max(.001,Math.abs(b.vy)))*Math.hypot(b.vx,b.vy);
- if(depth<=48){b.pass=o;b.dmg=Math.max(1,Math.round(b.dmg*.58));return true;}
+ if(depth<=(glass?66:wood?48:32)){b.pass=o;b.dmg=Math.max(1,Math.round(b.dmg*(glass?.82:wood?.58:.42)));return true;}
  }
  if(metal&&!b.bounce&&Math.random()<.08){
  b.x-=b.vx*dt;b.y-=b.vy*dt;
@@ -286,6 +295,7 @@ function r8Fire(aim,kick){
  R8.med=null;R8.flash=.135;R8.heat=Math.min(8,R8.heat+1);
  if(kick>=1.6)gunSound(81,.44,.22,V2D.x,440);
  R8.smoke.push({x:V2D.x+aim.x*26,y:V2D.y+aim.y*26,a:Math.atan2(aim.y,aim.x),t:0,hot:R8.heat>2});
+ if(large29()){hear29(kick>=1.6?860:650);return;}
  for(const en of v2cRoomEnemies())if(en.alive&&Math.hypot(en.x-V2D.x,en.y-V2D.y)<600){
  en.aware=true;en.pressure=R8.t+2;
  }
@@ -312,7 +322,7 @@ function r8Step(x,y,vol){
 }
 function r8Tick(dt){
  if(!dt)return;
- R8.t+=dt;r10Tick(dt);
+ R8.t+=dt;r10Tick(dt);tick28(dt);
  for(const k of ['flash','rush','shock','black'])R8[k]=Math.max(0,(R8[k]||0)-dt);
  R8.heat=Math.max(0,R8.heat-dt*3);
  R8.smoke=R8.smoke.filter(p=>(p.t+=dt)<.95);
@@ -388,8 +398,9 @@ function r8Bonus(store,cands){
 }
 function r8Search(e,near){
  if(R8.med)R8.med=null;
- if(e.locked&&!countItem(raid.bag,'lockpick_set')){r8Notice('Sejf • potrzebujesz zestawu wytrychów');return;}
+ if(e.locked&&!countItem(raid.bag,'lockpick_set')){if(!e.alarm28)alarm28(e);else r8Notice('Sejf • potrzebujesz zestawu wytrychów');return;}
  if(e.looted)return v2lOpen(near.key);
+ if(large29())hear29(e.locked?310:175);
  lootPanel19(e,true);
  const skill=Math.min(15,save.skills?.przeszukiwanie?.level||0);
  const step=(.51-skill*.019),delay=(e.locked?1.8:0)+step;
@@ -427,6 +438,11 @@ function r8Floor(c){
  c.fillStyle='#19242c';for(const a of [-6,2])c.fillRect(x-17,y+a,10,4);
  }
  if(!e.cont.items.length)continue;
+ if(o.corpse||o.drop){
+  c.save();c.translate(x,y-23+2*Math.sin(R8.t*3));c.lineWidth=2.5;
+  c.strokeStyle="#ffe498";c.shadowColor="#ffba45";c.shadowBlur=8;
+  c.beginPath();c.moveTo(-6,-5);c.lineTo(0,0);c.lineTo(6,-5);c.stroke();c.restore();
+ }
  const items=e.cont.items;
  const goal=items.some(i=>ITEMS[i.id]?.quest);
  const medical=items.some(i=>{const it=ITEMS[i.id];return it?.heal||it?.cures||it?.buff==='bleedStop'});
@@ -441,8 +457,15 @@ function r8Floor(c){
  c.strokeRect(o.x-1,o.y-1,o.w+2,o.h+2);
  }
  const g=raid.ground?.[raid.node];
- if(g?.items)g.items.slice(0,8).forEach((item,i)=>{
- const x=(item.gx??V2D.RW/2)+i%4*22,y=(item.gy??V2D.RH/2)+Math.floor(i/4)*21;
+ if(g?.items)g.items.forEach((item,i)=>{
+ const x0=item.gx??V2D.RW/2,y0=item.gy??(V2D.RH/2+(hub43(MAP.nodes[raid.node])?195:0));
+ const x=x0+(x0>V2D.RW/2?-1:1)*(i%4)*32,y=y0+(y0>V2D.RH/2?-1:1)*Math.floor(i/4)*36;
+ const color=ITEMS[item.id]?.quest?"#ff92eb":ITEMS[item.id]?.heal?"#67ffc5":"#ffe195";
+ c.save();c.translate(x,y);
+ const pulse=Math.sin(R8.t*3+i);
+ c.shadowBlur=10+3*pulse;c.shadowColor=color;c.fillStyle="#07101e";c.strokeStyle=color;c.lineWidth=1.8;
+ c.beginPath();c.roundRect(-13,-13,26,26,6);c.fill();c.stroke();
+ c.beginPath();c.moveTo(-5,-23+2*pulse);c.lineTo(0,-18+2*pulse);c.lineTo(5,-23+2*pulse);c.stroke();c.restore();
  c.fillStyle='#152338';c.fillRect(x-9,y-9,19,19);
  c.fillStyle='#ffc45d';const it=ITEMS[item.id];
  if(it?.heal){c.fillStyle='#4adeaa';c.fillRect(x-2,y-6,4,12);c.fillRect(x-6,y-2,12,4);}
@@ -453,6 +476,7 @@ function r8Floor(c){
  c.restore();
 }
 function r8Hud(c,W,H){
+ hud28(c,W,H);
  r10Hud(c,W,H);
  c.save();c.textAlign='center';c.font='bold 12px monospace';
  if(R8.shock>0){c.fillStyle='rgba(200,225,230,'+R8.shock*.54+')';c.fillRect(0,0,W,H);}

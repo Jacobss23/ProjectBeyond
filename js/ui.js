@@ -11,7 +11,7 @@ function showScreen(screenId) {
     const prev = document.querySelector(".screen.active");
     if (prev === next) return;
     prev?.classList.remove("active", "fade-out");
-    next.classList.add("active");
+    next.classList.add("active"); resetScreenScroll29();
     next.style.animation = "none";
     if (typeof next.animate === "function" && !window.matchMedia("(prefers-reduced-motion: reduce)").matches)
       next.animate([{opacity:.78},{opacity:1}], {duration:115,easing:"ease-out"});
@@ -31,7 +31,7 @@ function showScreen(screenId) {
 
     setTimeout(() => {
       currentScreen.classList.remove("active", "fade-out");
-      nextScreen.classList.add("active");
+      nextScreen.classList.add("active"); resetScreenScroll29();
 
       setTimeout(() => {
         overlay.classList.remove("overlay-active");
@@ -39,7 +39,7 @@ function showScreen(screenId) {
       }, 100);
     }, 400);
   } else {
-    nextScreen.classList.add("active");
+    nextScreen.classList.add("active"); resetScreenScroll29();
     isAnimating = false;
   }
 }
@@ -98,6 +98,11 @@ function renderEquipmentSlotsUI(box, isCompact = false) {
   if (!curSave) return;
 
   curSave.equipped = curSave.equipped || { armor: null, ranged: null, ranged2: null, melee: null, activeWeapon: "ranged" };
+  const protection=document.createElement("small"), points=armor26();
+  protection.style.cssText="grid-column:1/-1;color:#92dfee;line-height:1.4";
+  protection.textContent=`Ochrona ${points} · Pociski −${Math.round(resist26(points)*100)}% · Ciosy −${Math.round(resist26(points,true)*100)}%`;
+  protection.title="Pancerz i hełm działają razem. Zagrożenia środowiskowe omijają ochronę.";
+  box.appendChild(protection);
   const hasKabura = typeof hasHolster === "function" ? hasHolster(curSave) : false;
 
   const getItemId = (val) => (typeof val === "object" && val !== null ? val.id : val);
@@ -250,17 +255,8 @@ function notifyUser(msg, isErr = true) {
   t._hide = setTimeout(() => (t.style.opacity = "0"), 2600);
 }
 
-// v.1.99.54: po kliknięciu przycisku widok wraca na samą górę strony (nie zostaje na dole po poprzednim ekranie).
-// Pomijane: okno kontenera i terminal, bo tam użytkownik przewija treść.
-document.addEventListener("click", (e) => {
-  const b = e.target && e.target.closest ? e.target.closest("button") : null;
-  if (!b || b.disabled) return;
-  if (b.closest("#container-panel, #terminal, .term-input-row, [data-keepscroll]")) return;
-  setTimeout(() => {
-    window.scrollTo(0, 0);
-    document.documentElement.scrollTop = 0;
-    document.body.scrollTop = 0;
-    const gc = document.getElementById("game-container");
-    if (gc) gc.scrollTop = 0;
-  }, 0);
-}, true);
+function resetScreenScroll29(){
+  const gc = $("game-container");
+  if(gc) gc.scrollTop=0;
+  if(document.scrollingElement) document.scrollingElement.scrollTop=0;
+}

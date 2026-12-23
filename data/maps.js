@@ -48,6 +48,9 @@ const LOOT = {
     { id: "__valuable__", w: 3, min: 1, max: 1 },
   ],
   wreck: [
+    { id: "dok12", w: 1, min: 1, max: 1 },
+    { id: "applechip", w: 2, min: 1, max: 1 },
+    { id: "misttea", w: 2, min: 1, max: 1 },
     { id: "junk_broken_gauge", w: 4, min: 1, max: 1 },
     { id: "junk_gasket", w: 4, min: 1, max: 1 },
     { id: "junk_relay", w: 4, min: 1, max: 1 },
@@ -89,6 +92,10 @@ const LOOT = {
     { id: "wrench", w: 4, min: 1, max: 1 },
   ],
   supply: [
+    { id: "kest9", w: 2, min: 1, max: 1 },
+    { id: "applechip", w: 5, min: 1, max: 1 },
+    { id: "misttea", w: 5, min: 1, max: 1 },
+    { id: "dock_pack", w: 1, min: 1, max: 1 },
     { id: "junk_bent_fork", w: 2, min: 1, max: 1 },
     { id: "junk_chipped_mug", w: 2, min: 1, max: 1 },
     { id: "titan_ration", w: 15, min: 1, max: 2 },
@@ -107,6 +114,8 @@ const LOOT = {
     { id: "ammo_crate", w: 3, min: 1, max: 1 },
   ],
   medical: [
+    { id: "skinfilm", w: 5, min: 1, max: 1 },
+    { id: "splint7", w: 3, min: 1, max: 1 },
     { id: "junk_cracked_lens", w: 2, min: 1, max: 1 },
     { id: "junk_blister", w: 2, min: 1, max: 1 },
     { id: "nanite_serum", w: 6, min: 1, max: 1 },
@@ -146,6 +155,8 @@ const LOOT = {
     { id: "card_dome", w: 1, min: 1, max: 1 },
   ],
   military: [
+    { id: "iskra9", w: 3, min: 1, max: 1 },
+    { id: "dok12", w: 3, min: 1, max: 1 },
     { id: "junk_insignia", w: 2, min: 1, max: 1 },
     { id: "junk_cracked_lens", w: 2, min: 1, max: 1 },
     { id: "ammo9", w: 22, min: 8, max: 18 },
@@ -222,6 +233,9 @@ const LOOT = {
     { id: "ancient_coin", w: 4, min: 1, max: 1 },
   ],
   raider: [
+    { id: "kest9", w: 3, min: 1, max: 1 },
+    { id: "iskra9", w: 1, min: 1, max: 1 },
+    { id: "dock_pack", w: 1, min: 1, max: 1 },
     { id: "junk_insignia", w: 2, min: 1, max: 1 },
     { id: "junk_expired_pass", w: 2, min: 1, max: 1 },
     { id: "ammo9", w: 30, min: 6, max: 14 },
@@ -252,6 +266,14 @@ const LOOT = {
     { id: "pathogen_clot", w: 15, min: 1, max: 1 },
     { id: "titan_filter", w: 10, min: 1, max: 1 },
   ],
+  miner45: [
+    ["junk_bearing",8],["junk_broken_gauge",6],["junk_gasket",7],["junk_relay",5],
+    ["junk_cracked_lens",4],["junk_expired_pass",3],["junk_chipped_mug",3],
+    ["scrap",5,2],["wires",7,2],["circuit",4],["pathogen_clot",9,2],
+    ["ore_titanium",6],["helium3",2],["titan_fusion_core",4],["skinfilm",5],["splint7",4],
+    ["ration",5],["gas_mask",3],["axe_fire",3],["helmet_tactical",2],
+    ["vest_kevlar",2],["plate_heavy",1],["ammo12",4,7],["card_dome",1]
+  ].map(([id,w,max=1])=>({id,w,min:1,max})),
   titan_brute: [
     { id: "junk_broken_gauge", w: 2, min: 1, max: 1 },
     { id: "junk_gasket", w: 2, min: 1, max: 1 },
@@ -392,7 +414,7 @@ const MAPS = {
     start: "airlock_a",
     storm: 24,
     stormDmg: 5,
-    intro: "[KOPUŁA TYTAN] Księżyc Saturna - Biosfera Nowy Ereb. Miasto pod ciśnieniową kopułą padło ofiarą Szeptu, wirusa, który od sześćdziesięciu lat przeskakuje między układami. Wściekli zarażeni z Szeptu-Furii patrolują korytarze, a dalej błąkają się puści z Szeptu-Pustki. Za 24 tury burza metanowa uszkodzi filtry śluzy.",
+    intro: "[KOPUŁA TYTAN] Księżyc Saturna - Biosfera Nowy Ereb. Miasto pod ciśnieniową kopułą padło ofiarą Szeptu, wirusa odkrytego pod powierzchnią Wegi IV. Wściekli zarażeni z Szeptu-Furii patrolują korytarze, a dalej błąkają się puści z Szeptu-Pustki. Za 24 tury burza metanowa uszkodzi filtry śluzy.",
     nodes: {
       airlock_a: {
         name: "Śluza Sektora A",
@@ -694,7 +716,7 @@ const MAPS = {
     start: "mine_entry",
     storm: 20,
     stormDmg: 6,
-    intro: "[KOPALNIE TYTANA] Głębokie szyby winiarskie pod tektonicznym płaszczem Tytana. Bogate żyły rudy tytana, Helu-3 i rzadkiego Xenonitu. Użyj Głębinowego Chwytaka Plazmowego (Rękawicy Wydobywczej), aby pozyskiwać surowce. Sektor pełen niebezpiecznych zmutowanych górników.",
+    intro: "[KOPALNIE TYTANA] Głębokie szyby wydobywcze pod tektonicznym płaszczem Tytana. Bogate żyły rudy tytana, Helu-3 i rzadkiego Xenonitu. Użyj Głębinowego Chwytaka Plazmowego (Rękawicy Wydobywczej), aby pozyskiwać surowce. Sektor pełen niebezpiecznych zmutowanych górników.",
     nodes: {
       mine_entry: {
         name: "Śluza Wydobywcza Prometeusz",
@@ -1038,7 +1060,7 @@ const MAPS = {
     name: "Tau Ceti e - Ruiny Fabryki Helix",
     tint: "#7c2d12",
     start: "landing",
-    intro: "[TAU CETI e] Na równinie stoją ruiny fabryki Helix, która produkowała kapsuły dla kolonistów. Uciekinierzy z Ziemi próbowali tu odizolować zarazę. Bez skutku.",
+    intro: "[TAU CETI e] Na równinie stoją ruiny fabryki Helix, która produkowała kapsuły dla kolonistów. W skrzydle badawczym szukano leku na Szept. Po zamknięciu placówki w okolicy zaczęto znajdować zakażone zwierzęta.",
     nodes: {
       landing: {
         name: "Lądowisko Pyłowe",
@@ -1106,7 +1128,7 @@ const MAPS = {
     name: "Tau Ceti e - Posterunek Chóru",
     tint: "#713f12",
     start: "pad",
-    intro: "[POSTERUNEK CHÓRU] Dawna osada Ecru zajęta przez Chór Szumu. Bandyci obsadzili każdy budynek, a wyjścia są otwarte, ale każdy pokój ma swoich strażników.",
+    intro: "[POSTERUNEK CHÓRU] Dawna osada Ecru zajęta przez Chór Szumu. Wyznawcy zajęli kaplicę i kontrolują drogi wyjazdowe. Na posterunku spotkasz wyłącznie ludzi Chóru.",
     nodes: {
       pad: {
         name: "Lądowisko Posterunku",
@@ -1343,9 +1365,9 @@ const MAP_SEGMENTS = {
     { id: "seg_v3", poolOnly: true, name: "Mostek Awaryjny", desc: "Panel z mrugającymi kontrolkami. Otwarty dziennik pokładowy leży na pulpicie.", loot: { table: "tech", rolls: 1 } },
   ] },
   tau_e_factory: { attach: "yard", nodes: [
-    { id: "seg_f1", name: "Składzik Farb", desc: "Puszki z farbą, część otwarta. Czerwona plama pokrywa całą podłogę.", loot: { table: "junk", rolls: 1 }, enemy: { id: "zombie_crawler", chance: 0.5 } },
+    { id: "seg_f1", name: "Składzik Farb", desc: "Puszki z farbą, część otwarta. Czerwona plama pokrywa całą podłogę.", loot: { table: "junk", rolls: 1 }, enemy: { id: "szeptoszczur", chance: 0.5 } },
     { id: "seg_f2", name: "Tunel Kablowy", desc: "Wąski tunel pełen przewodów. Iskry przeskakują między nimi co kilka sekund.", loot: { table: "tech", rolls: 1 } },
-    { id: "seg_f3", name: "Stołówka Fabryki", desc: "Stoły nakryte, jakby zmiana dopiero co wyszła na przerwę.", loot: { table: "supply", rolls: 1 }, enemy: { id: "zombie_walker", chance: 0.5 } },
+    { id: "seg_f3", name: "Stołówka Fabryki", desc: "Stoły nakryte, jakby zmiana dopiero co wyszła na przerwę.", loot: { table: "supply", rolls: 1 }, enemy: { id: "tau_fox", chance: 0.5 } },
   ] },
   tau_e_colony: { attach: "pad", nodes: [
     { id: "seg_c1", name: "Kuchnia Obozowa", desc: "Piec wciąż ciepły. Na blacie leżą niedokończone bochenki i skrzynki z amunicją.", loot: { table: "choir_post", rolls: 2 }, enemy: { id: "choir_wyznawca", chance: 0.7, pool: [{ id: "choir_wyznawca", w: 66 }, { id: "choir_spiewak", w: 20 }, { id: "choir_kantor", w: 8 }, { id: "choir_dyrygent", w: 5 }, { id: "choir_glos", w: 1 }] }, },
@@ -1355,7 +1377,7 @@ const MAP_SEGMENTS = {
   tau_f_bastion: { attach: "ridge", nodes: [
     { id: "seg_b1", name: "Stanowisko Radarowe", desc: "Ekrany pokazują pustą orbitę. Na oparciu krzesła wisi czyjaś kurtka.", loot: { table: "tech", rolls: 1 }, enemy: { id: "raider", chance: 0.5 } },
     { id: "seg_b2", name: "Kryształowa Piwnica", desc: "Ściany świecą słabym, pulsującym światłem. Słychać cichy szum.", loot: { table: "military", rolls: 1 } },
-    { id: "seg_b3", name: "Kanał Chłodzenia", desc: "Rura z lodowym osadem. Ciepło z dołu sprawia, że kryształy pękają.", loot: { table: "junk", rolls: 1 }, enemy: { id: "zombie_walker", chance: 0.5 } },
+    { id: "seg_b3", name: "Kanał Chłodzenia", desc: "Rura z lodowym osadem. Ciepło z dołu sprawia, że kryształy pękają.", loot: { table: "junk", rolls: 1 }, enemy: { id: "tau_fox", chance: 0.5 } },
   ] },
   vega_iv_glacier: { attach: "lock_air", nodes: [
     { id: "seg_g1", name: "Magazyn Lodu", desc: "Bloki lodu ułożone w stosy. Pod nimi skrzynie z zapasami.", loot: { table: "supply", rolls: 1 } },

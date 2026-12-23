@@ -4,7 +4,7 @@
 const LORE = {
   virus: {
     name: "Szept",
-    desc: "Wirus, który od sześćdziesięciu lat przeskakuje między układami słonecznymi i galaktykami. Nie zabija od razu: zmienia gatunki, każdy po swojemu. Nie ma jednego lekarstwa, a im dłużej trwa zakażenie, tym mniej zostaje z człowieka.",
+    desc: "Szept odkryto w 2331 roku w głębokim odwiercie na Wedze IV. W 2343 roku próbki dotarły na Ziemię. Po rozszczelnieniu transportu zaczęła się pierwsza fala zakażeń. W Helix na Tau Ceti e szukano leku. Po przerwaniu badań w układzie chorowały niemal wyłącznie zwierzęta.",
   },
   strains: {
     umysl: {
@@ -23,13 +23,13 @@ const LORE = {
   factions: {
     human: "Ludzie, którzy jeszcze nie są zakażeni: szabrownicy, syndykaty i strażnicy. Część z nich zarabia na tym, że pilnuje ruin i kopalń.",
   },
-  // Bandyci. Ich przywódcy to ostatni żyjący ludzie z organizacji, która stworzyła Szept. Prawdę znają tylko dokumenty z zadań Tier 3 i 4.
+  // Stan wiedzy dostępny dla gracza.
   gangs: {
     choir: {
       name: "Chór Szumu",
-      desc: "Kontra Szeptu. Na szept odpowiadają szumem: pieśnią i hałasem zagłuszają to, co szepcze z ciemności. Dziś to przede wszystkim bandyci z ruin i magazynów, którzy napadają na transporty i kradną amunicję.",
-      leaders: "Przywódcy to ostatni żyjący ludzie z organizacji, która stworzyła Szept. Nikt tego nie wie, a dokumenty z zadań Tier 3 i 4 o tym mówią.",
-      hierarchy: "Wyznawca Chóru (najniżej, większość w terenie), Śpiewak Szumu, Kantor Chóru, Dyrygent Szumu (najwyżej, przy przywódcach).",
+      desc: "Kult, którego wyznawcy wierzą, że wspólny śpiew chroni ich przed Szeptem. Odległe kolonie rozpoznają ten sam rytuał. Najpierw na częstotliwości ratunkowej rozlega się pieśń. Potem uzbrojone oddziały odcinają doki i przejmują dostawy. W Ecru odmowa udziału w nabożeństwie kosztuje rodzinę kartki na żywność.",
+      leaders: "Świadkowie rozpoznają dowódców poszczególnych oddziałów. Nikt nie ustalił, kto stoi na czele całego Chóru.",
+      hierarchy: "Rozpoznane stopnie w terenie — Wyznawca, Śpiewak, Kantor i Dyrygent.",
     },
   },
   // Opisy wrogów do wiki (tylko fabuła, bez mechaniki). Klucze = id z data/enemies.js
@@ -46,7 +46,7 @@ const LORE = {
     titan_raider: "Człowiek z syndykatu, który kontroluje wejścia do kopuł. Nie jest zarażony, ale działa na zlecenie tych, którzy na zarazie zarabiają. Dobrze uzbrojony, z przewagą ognia ze strzelby.",
     archive_mother: "Jedna z form Szeptu-Umysłu, która przetrwała w podziemnym archiwum kolonii. Jej odnóża wbite są w pancerz z dawnych ekspedycji, a w jej ciele zachowały się zapisy wszystkich zarażonych. Przy 60% zdrowia wpada w szał.",
     signal_warden: "Strażnik nadajnika, który przez lata emitował sygnał utrzymujący Szept przy życiu. Jego ciało stało się częścią konstrukcji, a walka wymaga odszyfrowania sygnału, zanim zakłóci działanie gracza.",
-    szeptoszczur: "Gryzonie z Tau Ceti E, zarażone Szeptem przez odpadki z fabryk Helix. Są małe, ale stadne i potrafią rozszarpać nogawkę w kilka sekund.",
+    szeptoszczur: "Pierwsze chore gryzonie złapano przy ogrodzeniu Helix. Późniejsze meldunki pochodzą z gospodarstw odległych o setki kilometrów. W stadzie potrafią osaczyć człowieka.",
     ecruwol: "Zwierzę przypominające wilka, zarażone Szeptem-Furią. Wyje, żeby przywołać resztę stada, i rzuca się na ofiarę w dzikim szale.",
     kornik_szumowy: "Owad zarażony Szeptem z mokradeł Tau Ceti E. Osiada na skórze i wkłuwa jad, który podrażnia tkankę, zanim człowiek zauważy ukąszenie.",
     drapowiec: "Pustka w postaci ciężkiego stwora o łbie wzmocnionym kością. Potrafi wyrzucić hak, który przyciąga ofiarę, a potem ładuje wokół siebie koło wyziewu. Nie ma w nim nic, co mogłoby go powstrzymać, tylko odległość.",
@@ -54,16 +54,16 @@ const LORE = {
     vega_guard: "Ochrona stacji Wega-7 zatrudniona przez korporację, która nadal prowadzi badania nad Vega-4X. Strażnicy nie wiedzą, czego pilnują, tylko że nie wolno nikogo wypuścić. Przy wejściu do laboratorium strzelają bez ostrzeżenia.",
     vega_soldier: "Żołnierze orbitalnej placówki, którzy nie wrócili na Ziemię po upadku Wegi IV. Nosią białe pancerze wojskowe i dark visory, jakby cała stacja miała ich chronić przed resztą świata. Dla nich laboratorium jest jedyną rzeczą, za którą warto umrzeć.",
     vega_mini_boss: "Eksperyment K-7 to zakażony okaz z najdłuższej serii badań nad paleowirusem. Przez lata był karmiony, mierzony i modyfikowany, aż jego ciało stało się częścią aparatury podtrzymującej. Kiedy komora pęka, uwalnia nagromadzoną furię i tarczę, którą wytworzyły badania.",
-    choir_glos: "Przywódca Chóru Szumu w terenie. Dowodzi grupami i wyśpiewuje rozkazy. Podobno zna prawdę o pierwszej fali Szeptu, dlatego nie kończy walki, dopóki nie wyśpiewa ostatniej nuty.",
+    choir_glos: "Głos dowodzi strażą posterunku. Ocalali z Ecru pamiętają, jak przed każdym przeszukaniem wyśpiewywał adres domu. Wyznawcy odpowiadali nazwiskiem rodziny.",
     choir_wyznawca: "Najniższy stopień Chóru Szumu. Większość bandy to właśnie wyznawcy. Szepczą modlitwy przed atakiem i rzucają się z nożem, bo wierzą, że cisza wroga jest grzechem.",
     choir_spiewak: "Członek Chóru, który przejął rolę głosu w grupie: wyśpiewuje rozkazy i prowadzi strzelców. Ma karabin i zna miejsca, z których można strzelać bez odpowiedzi.",
     choir_kantor: "Dowódca pododdziału Chóru, odpowiedzialny za dyscyplinę w szeregach. Wydaje komendy i ciągnie wyznawców do walki serią z karabinu.",
-    choir_dyrygent: "Najwyższy stopień w terenie i bezpośredni podwładny przywódców Chóru. Prowadzi chór ciosów i celnych strzałów. Jego obecność zwykle oznacza, że cała grupa jest blisko.",
+    choir_dyrygent: "Najwyższy rozpoznany stopień polowy. Dyrygent wyznacza cele oddziałom Chóru. Jego obecność zwykle oznacza, że w pobliżu jest cała grupa.",
   },
   // Dokumenty znajdowane przy zadaniach Tier 3 i 4 (dopisywane do opisu zadania w applyQuestExtras)
   docSnippets: [
-    "lista nazwisk z pierwszej fali Szeptu. Trzy są przekreślone, a przy czwartym dopisek: \"Chór Szumu przejmuje.\"",
-    "wewnętrzny raport Szeptu: \"Ostatni z nas wie, gdzie ukryto próbki. Chór Szumu nie może ich dostać.\"",
-    "plan ewakuacji personelu Szeptu, podpisany przez kogoś z kierownictwa. Ten ktoś wciąż żyje i dowodzi bandą, którą wszyscy nazywają Chórem Szumu.",
+    "wykaz racji z Ecru. Przy sześciu rodzinach Kantor dopisał „wstrzymać do następnego nabożeństwa”.",
+    "skarga pilota. Gdy nadał sygnał ratunkowy, na obu kanałach usłyszał pieśń Chóru. Po godzinie wyznawcy weszli na pokład.",
+    "kartka z zeszytu dziecka. Na jednej stronie jest tekst pieśni Chóru, na drugiej plan drogi z kuchni do wyjścia serwisowego.",
   ],
 };

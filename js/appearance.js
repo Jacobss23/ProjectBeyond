@@ -258,24 +258,75 @@ function drawPlayerFigure(c, x, y, pr, face, opts) {
 }
 
 // Portret w schronie (.art.portrait): aktualny wygląd postaci z ekwipunkiem
-function renderHubPortrait() {
-  const box = document.querySelector(".art.portrait");
-  if (!box || typeof save === "undefined" || !save) return;
-  let cv = box.querySelector("canvas.hub-portrait-cv");
-  if (!cv) {
-    box.textContent = "";
-    cv = document.createElement("canvas");
-    cv.className = "hub-portrait-cv";
-    cv.width = 300; cv.height = 380;
-    cv.style.cssText = "width:100%;height:100%;display:block;";
-    box.appendChild(cv);
-  }
-  const cx = cv.getContext("2d");
-  cx.clearRect(0, 0, cv.width, cv.height);
-  const g = cx.createLinearGradient(0, 0, 0, cv.height);
-  g.addColorStop(0, "#0b1a2e"); g.addColorStop(1, "#050b14");
-  cx.fillStyle = g; cx.fillRect(0, 0, cv.width, cv.height);
-  drawPlayerFigure(cx, cv.width / 2, cv.height / 2 + 10, 62, { x: 0, y: 1 }, { appearance: appCurrent(), equipped: save.equipped || {} });
+function renderHubPortrait(){
+ const box=document.querySelector("#hub-main .art.portrait");
+ if(!box||typeof save==="undefined"||!save)return;
+ const eq=save.equipped||{},a=appNorm(save.appearance);
+ const id=k=>eq[k]?.id||eq[k];
+ const slot=[eq.activeWeapon,"ranged","ranged2","melee"].find(k=>k&&ITEMS[id(k)]?.type==="weapon");
+ const weapon=id(slot),mods=eq[slot+"Mods"]||{};
+ const gear=["helmet","armor","backpack"].map(id);
+ const key=JSON.stringify([gear,a,weapon,mods]);
+ if(box.dataset?.renderKey===key)return;
+ const names=[...gear,weapon].map(i=>ITEMS[i]?.name).filter(Boolean);
+ box.title=names.join(" · ")||"Kombinezon pokładowy";
+ box.setAttribute("role","img");
+ box.setAttribute("aria-label","Portret postaci · "+box.title);
+ const profile=weapon&&typeof armProfile==="function"?armProfile(weapon,mods)
+   .replaceAll("wiSteel","hub39Steel").replaceAll("wiEdge","hub39Edge")
+   .replaceAll('tabindex="0"','').replace("<svg ",'<svg x="4" y="115" width="172" height="58" '):"";
+ box.innerHTML=crew39(a,...gear,profile);
+ if(box.dataset)box.dataset.renderKey=key;
+}
+
+function crew39(a,helmet,armor,bag,profile){
+ const h=ITEMS[helmet],b=ITEMS[bag],v=ITEMS[armor],plate=v?.def||0;
+ const suit=APP_SUIT_COLORS[a.suit],trim=APP_CAMO_COLORS[a.camo],patch=APP_INSIGNIA_COLORS[a.insignia];
+ const steel=armor==="armor_choir"?"#85689c":plate>=9?"#67849b":plate>=6?"#556575":"#60746e";
+ const hair=[
+ "M57 63L54 43L60 30L68 29L70 23L95 20L114 28L124 44L120 64L113 46L90 43L69 47Z",
+ "M55 71Q44 21 86 19Q132 16 124 76L116 56L109 44L101 37Q89 48 65 51Z",
+ "",
+ "M78 42L77 25L82 26L84 12L89 16L96 9L101 22L105 22L100 44Z",
+ "M56 59Q43 48 53 40Q46 28 62 27Q61 15 77 19Q87 8 99 18Q118 13 117 28Q137 30 124 45L122 62L113 48Q103 51 98 43Q87 51 76 44L64 51Z"
+ ][a.hair];
+ const pair=art=>art+'<g transform="translate(180 0) scale(-1 1)">'+art+'</g>';
+ const packTop=92-(b?.bagRows||0)*2;
+ return `<svg class="hub-portrait-cv" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 170" aria-hidden="true">
+ <defs>
+ <linearGradient id="skin39" x2="1" y2=".35"><stop stop-color="#ffe2b7"/><stop offset=".51" stop-color="#dc9d79"/><stop offset="1" stop-color="#915851"/></linearGradient>
+ <linearGradient id="visor39" x2=".24" y2="1"><stop stop-color="#80dae4"/><stop offset=".34" stop-color="#326582"/><stop offset="1" stop-color="#071829"/></linearGradient>
+ </defs>
+ <g fill="none" stroke="#7cd5ee" opacity=".29"><circle cx="90" cy="79" r="63"/><circle cx="90" cy="79" r="69" stroke-dasharray="1 7"/><path d="M5 74H33M147 74H175M90 2V12"/></g>
+ <g stroke="#071626" stroke-width="2" stroke-linejoin="round">
+ ${b?pair(`<g transform="translate(0 ${packTop})"><path d="M17 74V9L26 0H63V75" fill="#192c40"/><path d="M20 31V11L28 4H53L40 31Z" fill="${b.tint||'#7c9384'}"/><path d="M23 15H46M21 21H44M28 0V29" fill="none"/></g>`):""}
+ <g transform="translate(90 0) scale(${APP_BODY_SCALE[a.body]} 1) translate(-90 0)">
+ <path d="M-5 177L9 128L57 104L64 92H116L123 104L171 128L185 177" fill="${suit}"/>
+ <path fill="#102037" d="M30 176L41 115L64 96L116 96L139 115L150 176"/>
+ <path d="M70 81H110V112L90 126L70 112Z" fill="#905b4b"/>
+ ${pair(`<path d="M37 118L61 98L90 124V136L59 123Z" fill="#40566b"/><path d="M7 139L12 129L36 118L30 140L1 157Z" fill="${trim||suit}"/><path d="M12 131L33 121" stroke="#bce9f5" opacity=".65"/>`)}
+ ${v?`<path fill="${steel}" d="M39 124L90 137L141 124L137 175H43Z"/><path d="M46 133L90 146L134 133L122 163H58Z" fill="#23374a"/>${pair('<path d="M56 120L43 107L13 118L4 142L35 134Z" fill="'+steel+'"/><path d="M16 121L40 112" stroke="#bdced9"/>')}${plate>=9?pair('<path d="M1 151L9 136L34 130L31 146Z" fill="#40576c"/>'):""}${Array.from({length:Math.min(plate,12)},(_,i)=>'<path d="M'+(65+i*4)+' 151v5" stroke="#9ebed3"/>').join("")}`:""}
+ ${b?pair('<path d="M43 111L52 107L70 174H56Z" fill="#142533"/><path d="M48 124L60 121L63 133L51 136Z" fill="#8397a7"/>'):""}
+ ${patch?`<path d="M14 137L29 132L26 143L18 150L12 147Z" fill="${patch}"/><path d="M16 143L21 138L25 140" fill="none"/>`:""}
+ </g>
+ ${!h&&a.hair===1?'<path d="M67 47Q35 56 48 111L60 98L72 66" fill="#573b35"/>':""}
+ <path d="M58 62Q48 56 54 74L62 79L67 91L81 104Q90 108 99 104L113 91L118 79L126 74Q132 56 122 62L121 45Q116 23 90 23Q63 23 59 45Z" fill="url(#skin39)"/>
+ <path d="M90 47L114 45L119 60L112 84L96 101L84 102L100 90L105 75L93 70Z" fill="#65363e" opacity=".27" stroke="none"/>
+ ${pair('<path d="M66 59L72 56L84 60L83 62L72 59Z" fill="#462e2c" stroke="none"/><path d="M68 65L74 63L83 66L74 68Z" fill="#fff3db" stroke="#542f32" stroke-width="1"/><circle cx="76" cy="65" r="2.2" fill="#233949" stroke="none"/>')}
+ <path d="M89 67L85 78L92 79M81 88L91 87L99 88" fill="none" stroke="#723e3b" stroke-width="1.6"/>
+ ${a.face===0?'<path d="M107 53L101 75" stroke="#a25143" stroke-width="1.4"/>':a.face===4?'<path d="M61 73L76 88Q90 78 104 88L118 73L111 92L97 104H82L68 92Z" fill="#38272b" stroke="none"/><path d="M83 89H98" stroke="#c88975"/>':""}
+ ${h?`<path d="M51 67L50 44L58 25L76 16H104L122 25L130 44L129 67L115 54L90 50L65 54Z" fill="#30465b"/>
+ <path d="M54 43L63 27L78 20H102L117 27L126 43L90 38Z" fill="#597488"/>
+ <path d="M78 18H102L98 39H82Z" fill="${h.tint}"/>
+ ${pair('<path d="M49 56L58 50L63 79L53 82L48 75Z" fill="#24374a"/><path d="M53 62V72" stroke="'+h.tint+'"/>')}
+ <path d="M51 51L90 43L129 51L124 57L90 51L56 57Z" fill="#152538"/>
+ ${helmet==="helmet_recon"?'<path d="M126 55L134 13" stroke="#9bc5db"/>':""}`:`<path d="${hair}" fill="#463231" stroke="#291f26"/>`}
+ ${a.face===3||helmet==="helmet_heavy"||helmet==="helmet_night"||helmet==="helmet_sniper"?'<path d="M58 58Q90 50 122 58L117 73L99 76L90 69L81 76L63 73Z" fill="url(#visor39)"/><path d="M67 60L77 59L70 69H65Z" fill="#a5faff" opacity=".5" stroke="none"/>':""}
+ ${helmet==="helmet_night"?pair('<circle cx="75" cy="65" r="9" fill="#19313c"/><circle cx="75" cy="65" r="5" fill="#75ffcd"/>'):""}
+ ${a.face===2||helmet==="helmet_heavy"?'<path d="M63 84L90 71L117 84L103 105H77Z" fill="#263c50"/><path d="M81 87H99M81 92H99M84 97H96" stroke="#81bbce"/>'+pair('<circle cx="69" cy="89" r="9" fill="#456275"/>'):""}
+ </g>
+ <g transform="rotate(-17 90 144)">${profile}</g>
+ </svg>`;
 }
 
 // Ekran "Zmień wygląd" w schronie (przycisk w Ekwipunku i Magazynie)

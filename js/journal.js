@@ -34,9 +34,10 @@ function qjTasks(q, mapKey) {
     const bag=countItem(raid.bag,r.id)+countItem(save.pocket||{items:[]},r.id);
     const held=countItem(save.stash,r.id)+bag;
     const carried=(save.questCarry?.[q.id]?.[r.id]||0)+Math.min(bag,raid.found?.[r.id]||0);
-    const have=contractNeedsRaid(q,r)?Math.min(held,carried):held;
+    const have=held;
+    const target=contractRaidQty(q,r);if(target)tasks.push({text:"Wynieś: "+ITEMS[r.id].name,cur:Math.min(target,carried),need:target,done:carried>=target});
     const where=src?.[0]===mapKey?" · "+MAPS[mapKey].nodes[src[1]].name:"";
-    tasks.push({text:ITEMS[r.id].name+where,cur:Math.min(have,r.qty),need:r.qty,done:have>=r.qty});
+    tasks.push({text:"Oddaj: "+ITEMS[r.id].name+where,cur:Math.min(have,r.qty),need:r.qty,done:have>=r.qty});
   });
   if(q.task?.map===mapKey){
     const done=!!(save.taskDone?.[q.id]||raid.flags?.[q.id]);
@@ -53,8 +54,9 @@ function qjTasks(q, mapKey) {
   }
   (q.questItems || []).forEach((qi) => {
     if (qi.map !== mapKey) return;
-    const done=!!(save.questCarry?.[q.id]?.[qi.id]||countItem(raid.bag,qi.id));
-    tasks.push({text:ITEMS[qi.id].name+" · "+MAPS[mapKey].nodes[qi.node].name,cur:+done,need:1,done});
+    const total=(save.questCarry?.[q.id]?.[qi.id]||0)+countItem(raid.bag,qi.id)+countItem(save.pocket||{items:[]},qi.id);
+    const given=save.questGiven41?.[q.id]?.[qi.id]||0;
+    tasks.push({text:ITEMS[qi.id].name+" · "+(given>=qi.qty?"Oddano":MAPS[mapKey].nodes[qi.node].name),cur:Math.min(total,qi.qty),need:qi.qty,done:total>=qi.qty});
   });
   return tasks;
 }

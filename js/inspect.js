@@ -9,6 +9,9 @@ function armProfile(id,mods={},moving=""){
  const bolt=(x,y)=>c(x,y,4,edge)+r(x-2,y,4,.5,black);
  const part=(name,art)=>`<g tabindex="0" role="img" aria-label="${name}">${art}</g>`;
  const guns={
+ kest9:[393,354,"#63d5ce","K–9","short"],
+ iskra9:[468,395,"#eb995d","ISK","wire"],
+ dok12:[560,430,"#c1ad88","D–12","pump"],
  // koniec lufy, koniec łoża, kolor, znak, osprzęt
  pistol:[411,375,"#ffc465","P–9","short"],
  revolver_magnum:[494,397,"#e19855",".44","short drum"],

@@ -2,6 +2,17 @@
 // Klucz = id przedmiotu z data/items.js. Rysowane kolorem tekstu (currentColor), więc pasują do tonu kafelka.
 // Brak wpisu = kafelek pokazuje skrót nazwy jak dotąd.
 const ITEM_ICONS = {
+  kest9: `<svg viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M2 6H21V10H11L8 19H4L6 10H2Z" fill="#63d5ce" stroke="#63d5ce" stroke-width="1.5"/><path d="M4 8H8M10 11V13H14V10M17 7V9M6 17L7 14" stroke="#182137" stroke-width="1.6"/><path d="M4 8H8M10 11V13H14V10M17 7V9M6 17L7 14" stroke="#fbf4d6" stroke-width=".65" transform="translate(0 -.65)"/></svg>`,
+  iskra9: `<svg viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M2 6H17V8H22V10H17V12H15L17 19H13L11 12H8L6 17H3L5 12H2Z" fill="#eb995d" stroke="#eb995d" stroke-width="1.5"/><path d="M4 8H9M12 8V10M15 8V10M13 14L14 17M19 8V10" stroke="#182137" stroke-width="1.6"/><path d="M4 8H9M12 8V10M15 8V10M13 14L14 17M19 8V10" stroke="#fbf4d6" stroke-width=".65" transform="translate(0 -.65)"/></svg>`,
+  dok12: `<svg viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M1 11L7 8H22V11H18V13H11L7 12L2 16Z" fill="#c1ad88" stroke="#c1ad88" stroke-width="1.5"/><path d="M9 10H22M12 12H17M6 12L3 14M20 8V10" stroke="#182137" stroke-width="1.6"/><path d="M9 10H22M12 12H17M6 12L3 14M20 8V10" stroke="#fbf4d6" stroke-width=".65" transform="translate(0 -.65)"/></svg>`,
+  val_ferry: `<svg viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H16L21 8V16L16 21H8L3 16V8Z" fill="#f1bc53" stroke="#f1bc53" stroke-width="1.5"/><path d="M6 15L12 7L18 15L12 13ZM9 17H15" stroke="#182137" stroke-width="1.6"/><path d="M6 15L12 7L18 15L12 13ZM9 17H15" stroke="#fbf4d6" stroke-width=".65" transform="translate(0 -.65)"/></svg>`,
+  val_nocturne: `<svg viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4H21V20H3Z" fill="#c597fd" stroke="#c597fd" stroke-width="1.5"/><path d="M5 6H19M10 15V10L16 8V14M8 16H10M14 15H16M5 18H19" stroke="#182137" stroke-width="1.6"/><path d="M5 6H19M10 15V10L16 8V14M8 16H10M14 15H16M5 18H19" stroke="#fbf4d6" stroke-width=".65" transform="translate(0 -.65)"/></svg>`,
+  val_orrery: `<svg viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M10 11a2 2 0 1 0 4 0a2 2 0 1 0 -4 0M12 14V19L6 21H18L12 19M2 13C0 7 20 2 22 8S4 20 2 13Z" fill="#83cef1" stroke="#83cef1" stroke-width="1.5"/><path d="M4 13Q12 13 20 8M9 20H15M6 7L8 5" stroke="#182137" stroke-width="1.6"/><path d="M4 13Q12 13 20 8M9 20H15M6 7L8 5" stroke="#fbf4d6" stroke-width=".65" transform="translate(0 -.65)"/></svg>`,
+  dock_pack: `<svg viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M5 5H19L21 20H3ZM9 5V2H15V5" fill="#78b49a" stroke="#78b49a" stroke-width="1.5"/><path d="M6 8H18M6 13H18V18H6ZM9 7V10M15 7V10" stroke="#182137" stroke-width="1.6"/><path d="M6 8H18M6 13H18V18H6ZM9 7V10M15 7V10" stroke="#fbf4d6" stroke-width=".65" transform="translate(0 -.65)"/></svg>`,
+  skinfilm: `<svg viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6H21V18H3Z" fill="#ec7b85" stroke="#ec7b85" stroke-width="1.5"/><path d="M6 8V16M18 8V16M12 9V15M9 12H15" stroke="#182137" stroke-width="1.6"/><path d="M6 8V16M18 8V16M12 9V15M9 12H15" stroke="#fbf4d6" stroke-width=".65" transform="translate(0 -.65)"/></svg>`,
+  splint7: `<svg viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M7 2H17L16 16H20V21H7Z" fill="#91bdff" stroke="#91bdff" stroke-width="1.5"/><path d="M8 6H16M8 12H16M10 15V18H17" stroke="#182137" stroke-width="1.6"/><path d="M8 6H16M8 12H16M10 15V18H17" stroke="#fbf4d6" stroke-width=".65" transform="translate(0 -.65)"/></svg>`,
+  applechip: `<svg viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M4 3H20L18 12L20 21H4L6 12Z" fill="#b9d76a" stroke="#b9d76a" stroke-width="1.5"/><path d="M6 6H18M6 18H18M9 11Q12 8 15 11Q15 16 12 15Q9 16 9 11M12 10L14 8" stroke="#182137" stroke-width="1.6"/><path d="M6 6H18M6 18H18M9 11Q12 8 15 11Q15 16 12 15Q9 16 9 11M12 10L14 8" stroke="#fbf4d6" stroke-width=".65" transform="translate(0 -.65)"/></svg>`,
+  misttea: `<svg viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M9 2H15V6L18 9V21H6V9L9 6Z" fill="#61cde7" stroke="#61cde7" stroke-width="1.5"/><path d="M9 5H15M7 10H17M7 18H17M10 16Q10 12 15 12Q14 16 10 16" stroke="#182137" stroke-width="1.6"/><path d="M9 5H15M7 10H17M7 18H17M10 16Q10 12 15 12Q14 16 10 16" stroke="#fbf4d6" stroke-width=".65" transform="translate(0 -.65)"/></svg>`,
   junk_bearing: `<svg viewBox="0 0 24 24" fill="none" stroke="#b3bfca" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.85"><path d="M12 2a10 10 0 1 0 .1 0M12 8a4 4 0 1 0 .1 0M12 5h.2M12 19h.2M5 12h.2M19 12h.2"/><path d="M4 20h3" stroke="#edac62"/></svg>`,
   junk_relay: `<svg viewBox="0 0 24 24" fill="none" stroke="#b3bfca" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.85"><path d="M4 4h16v13H4zM7 17v4m5-4v4m5-4v4M7 12l4-5 1 6 4-5"/><path d="M4 20h3" stroke="#edac62"/></svg>`,
   junk_gasket: `<svg viewBox="0 0 24 24" fill="none" stroke="#b3bfca" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.85"><path d="M3 9Q4 4 16 4L21 8V17L16 20H7L3 16ZM8 10L13 8L17 11V15H8Z"/><path d="M4 20h3" stroke="#edac62"/></svg>`,
@@ -171,3 +182,33 @@ const ITEM_ICONS = {
   broken_drone: `<svg viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3" fill="#475569" stroke="#94a3b8" stroke-width="1.2"/><path d="M4 6l5 5M20 6l-5 5M4 18l5-5M20 18l-5-5" stroke="#94a3b8" stroke-width="1.4"/><circle cx="4" cy="6" r="2" stroke="#facc15" stroke-width="1.2"/><circle cx="20" cy="18" r="2" stroke="#facc15" stroke-width="1.2"/><circle cx="12" cy="12" r="1" fill="#ef4444" stroke="none"/></svg>`,
   old_phone: `<svg viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="3" width="12" height="18" rx="2.5" fill="#334155" stroke="#64748b" stroke-width="1.4"/><rect x="8" y="6" width="8" height="10" fill="#22c55e" fill-opacity="0.45" stroke="#4ade80" stroke-width="0.8"/><circle cx="12" cy="18.5" r="1" fill="#e2e8f0" stroke="none"/><path d="M9 4l3 4 2-2" stroke="#f97316" stroke-width="0.9"/></svg>`,
 };
+
+// Warianty fabularne dziedziczą rysunek po rodzaju znaleziska.
+{
+ const badge38=(body,detail,light,color="#65d6de")=>
+  `<svg viewBox="0 0 24 24" fill="none" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><path d="${body}" stroke="${color}" fill="#24374e"/><path d="${detail}" stroke="#eff5ff"/><path d="${light}" stroke="#ffbf69" stroke-width="2.2"/></svg>`;
+ Object.assign(ITEM_ICONS,{
+ qi_q0_defense_0:badge38("M3 3H21V21H3Z","M6 12a6 6 0 1 0 12 0a6 6 0 1 0 -12 0M12 5V9M12 15V19M5 12H9M15 12H19","M12 12h.2"),
+ qi_saga_trader1_1_1:badge38("M3 9Q12 2 21 9V16Q12 23 3 16Z","M3 9Q12 16 21 9M6 8Q12 5 18 8","M10 15V17M14 15V17","#d9a5ff"),
+ qi_q1_titan_filter_0:badge38("M2 4H22V20H2Z","M5 8H12V16H19M7 16V12H18V8","M5 16H8M17 8H19"),
+ qi_saga_trader4_3_0:badge38("M4 3H20V21H4Z","M11 8H17M11 12H17M11 16H17","M7 8h.2M7 12h.2M7 16h.2","#92d6a5"),
+ qi_saga_trader5_1_1:badge38("M2 5H22V19H2Z","M5 12H8L10 8L13 16L15 12H19","M5 8h.3M18 16h1"),
+ manual:badge38("M3 4H16L20 8V21H3Z","M7 4V21M10 8H15M10 11H17","M11 16H16M13.5 14V18"),
+ part_gasket:badge38("M2 9L6 5H18L22 9V15L18 19H6L2 15Z","M8 9H16L18 12L16 15H8L6 12Z","M5 8h.2M19 16h.2","#e9a363"),
+ upgrade_card:badge38("M2 5H19L22 8V19H2Z","M3 9H9M5 13H8V16H5Z","M12 14L16 10L20 14M16 11V17"),
+ qf_disk:badge38("M3 3H17L21 7V21H3Z","M7 4V10H16V4M7 20V14H17V20","M13 6V8M10 17H14"),
+ qf_sample:badge38("M6 3H18V7H17V20L15 22H9L7 20V7H6Z","M7 7H17M10 10V14","M10 18H14M12 15V19"),
+ qf_log:badge38("M5 3H20V21H5Z","M3 7H7M3 12H7M3 17H7M10 7H17","M9 14H11L13 11L15 16L17 14","#a996ef"),
+ qf_seal:badge38("M7 13L5 22L12 18L19 22L17 13Z","M5 9a7 7 0 1 0 14 0a7 7 0 1 0 -14 0","M9 9L12 6L15 9L12 12Z","#ed8495"),
+ qf_cipher:badge38("M2 5H22V19H2Z","M5 9H8M5 12H6M9 12H10M5 15H9M14 11V9a2 2 0 0 1 4 0V11","M13 12H19V16H13Z"),
+ qf_core:badge38("M12 2L21 7V17L12 22L3 17V7Z","M3 7L12 12L21 7M12 12V21","M8 7L12 5L16 7L12 9Z","#bda6fa"),
+ qf_photo:badge38("M2 6H19V22H2Z","M6 3H22V18M4 17L9 11L13 16L15 14L17 17H4","M14 10h1"),
+ qf_badge:badge38("M3 6H21V21H3Z","M10 3H14V8H10ZM6 17Q9 13 12 17M14 12H18M14 16H17","M8 12H10"),
+ qf_vial:badge38("M8 2H16V6H15V18a3 3 0 0 1 -6 0V6H8Z","M9 6H15M10 10H12","M12 14V18","#93e3a9"),
+ qf_relay:badge38("M3 12H21V21H3Z","M12 12V6M8 9Q5 6 8 3M16 3Q19 6 16 9M6 16H11","M15 16H17M12 5V6"),
+ qf_docs:badge38("M3 6H16V22H3Z","M7 3H20V18M6 10H13M6 14H11","M9 18H13","#a2b9fc")
+ });
+ for(const [id,it] of Object.entries(ITEMS)){
+  if(it.quest && it.base && !ITEM_ICONS[id])ITEM_ICONS[id]=ITEM_ICONS[it.base]||ITEM_ICONS.qf_docs;
+ }
+}

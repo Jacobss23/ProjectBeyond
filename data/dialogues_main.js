@@ -252,10 +252,10 @@ const MAIN_DIALOGS = {
     "mail": "Skarbiec potwierdził odbiór. Podpisałem się wyjątkowo czytelnie."
   },
   "saga_trader1_1": {
-    "start": "Rano obiecałam chłopakowi z izolatki, że poszukam dla niego leku. W Helix zostały zapisy z chłodni. Od tego zacznę.",
+    "start": "Rano obiecałam chłopakowi z izolatki, że poszukam dla niego leku. W Helix testowali lek na zwierzętach. Mam wyniki z pierwszego tygodnia. Reszty szukaj w rejestrze chłodni.",
     "ask": "Ile ma czasu?",
     "reply": "Wczoraj pytał o przyszły tydzień. Dziś pyta, czy doczeka kolacji.",
-    "end": "Chłodnię zamknięto z zewnątrz. Ktoś płacił za chłodzenie próbek jeszcze długo po zamknięciu fabryki.",
+    "end": "Ostatni wpis jest od weterynarza. Dwa zwierzęta z objawami poza ogrodzeniem. Potem już tylko rachunki za chłodzenie próbek. Ktoś je opłacał przez kolejne trzy lata.",
     "follow": "Znasz nazwisko?",
     "answer": "Mam numer konta. Nazwisko zostawiam Valowi. Teraz muszę zanieść chłopakowi kolację.",
     "mail": "Zjadł wszystko. Nawet tę paskudną marchew."

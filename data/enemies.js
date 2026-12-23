@@ -43,11 +43,11 @@ const ENEMIES = {
   },
   infected_brute_miner: {
     name: "Zmutowany Górnik Kopuły", strain: "furia",
-    hp: 110,
+    hp: 44,
     dmg: [15, 24],
     acc: 0.65,
     xp: 75,
-    loot: "titan_brute",
+    loot: "miner45",
     rolls: 4,
     verb: "uderza zbrojonym świdrem przemysłowym",
     statusOnHit: { type: "zlamanie", chance: 0.2 },

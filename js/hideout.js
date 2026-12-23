@@ -22,6 +22,7 @@ if (!save) {
 
 function init() {
   mountContainers();
+  inbound28();
   if(!save.storyHelp19){
     const offered=QUESTS.filter(q=>q.isMain&&getQuestAvailability(q,save)==="available");
     if(offered.length){
@@ -183,7 +184,7 @@ function mountContainers() {
   sellView = mountGrid($("sell-grid"), save.stash, {
     ...common,
     onSelect: () => renderSellInfo(),
-    onQuickMove: () => {},
+    onQuickMove: (inst) => selectItem(sellView, inst),
   });
 }
 
@@ -271,11 +272,12 @@ function renderHubJournal() {
     const maps = questMapSet(q).map(mapName).join(", ");
     const tasks = [];
     (q.req || []).forEach((r) => {
-      const have = Math.min(questItemHeld(q,r),contractNeedsRaid(q,r)?save.questCarry?.[q.id]?.[r.id]||0:Infinity);
+      const have = questItemHeld(q,r);
+      const target=contractRaidQty(q,r);if(target&&!ITEMS[r.id]?.quest){const got=save.questCarry?.[q.id]?.[r.id]||0;tasks.push({text:`Wyniesiono: ${itemName(r.id)}`,cur:Math.min(got,target),need:target,done:got>=target});}
       const qi = String(r.id).startsWith("qi_");
       const where = qi && q.questItems ? (q.questItems.find((x) => x.id === r.id) || {}).map : null;
       tasks.push({
-        text: qi ? `Znajdź: ${itemName(r.id)}${where ? " (" + mapName(where) + ")" : ""}` : `Zdobądź: ${itemName(r.id)}`,
+        text: qi && (save.questGiven41?.[q.id]?.[r.id]||0)>=r.qty ? "Oddano · "+itemName(r.id) : qi ? `Znajdź: ${itemName(r.id)}${where ? " (" + mapName(where) + ")" : ""}` : `Oddaj: ${itemName(r.id)}`,
         cur: Math.min(have, r.qty), need: r.qty, done: have >= r.qty,
       });
     });
@@ -313,8 +315,8 @@ document.addEventListener("click", (e) => {
   const pending=maps.filter(m=>
     (q.task?.map===m&&!save.taskDone?.[q.id]) ||
     (q.mustExtract===m&&!save.questExtract?.[q.id]) ||
-    q.questItems?.some(i=>i.map===m && !save.questCarry?.[q.id]?.[i.id]) ||
-    q.req.some(r=>CONTRACT_SUPPLY[r.id]?.[0]===m && (questItemHeld(q,r)<r.qty || (contractNeedsRaid(q,r)&&(save.questCarry?.[q.id]?.[r.id]||0)<r.qty))));
+    q.questItems?.some(i=>i.map===m && (save.questCarry?.[q.id]?.[i.id]||0)<i.qty) ||
+    q.req.some(r=>CONTRACT_SUPPLY[r.id]?.[0]===m && (questItemHeld(q,r)<r.qty || (contractNeedsRaid(q,r)&&(save.questCarry?.[q.id]?.[r.id]||0)<contractRaidQty(q,r)))));
   rmapOpenMap(pending.find(m=>!mapLockReason(m))||pending[0]||maps[0]);
 });
 
@@ -370,10 +372,9 @@ function renderAll() {
   const screen = document.querySelector(".screen.active")?.id || "hub-main";
   switch(screen){
     case "hub-main":
-      renderStatus();
+      cabin23();renderStatus();
       renderRaidStats();
-      renderBigOffer();
-      if (typeof renderAnatomyPanel === "function") renderAnatomyPanel($("anatomy-panel"), save);
+
       if (typeof renderHubPortrait === "function") renderHubPortrait();
       renderHydro();
       renderModule();
@@ -386,11 +387,15 @@ function renderAll() {
       $("load-info").textContent = `${usedCells(save.loadout)} / ${save.loadout.w * save.loadout.h}`;
       refreshGrids();
       break;
-    case "hub-trader":
+    case "hub-trader": {
+      const positions=[$("game-container"), $("sell-grid")?.parentElement, $("stock17")]
+        .filter(Boolean).map(el=>[el,el.scrollTop,el.scrollLeft]);
       renderSellInfo();
       renderTrader();
       refreshGrids();
+      for(const [el,y,x] of positions){if(y)el.scrollTop=y;if(x)el.scrollLeft=x;}
       break;
+    }
     case "hub-skills": renderSkills(); break;
     case "hub-quests": renderQuests(); break;
     case "hub-raid": renderRaidList(); renderHubJournal(); break;
@@ -490,24 +495,24 @@ function hideTraitsModal() {
   modal.classList.add("hidden");
 }
 
-function renderRaidStats() {
-  const box = $("hub-status"); if (!box) return;
+function renderRaidStats(box=null) {
   let el = $("raid-stats"); if (el) el.remove();
   el = document.createElement("div"); el.id = "raid-stats";
   el.style.cssText = "margin-top:10px;padding-top:8px;border-top:1px solid rgba(148,163,184,.25);font-size:0.9rem;";
-  box.appendChild(el);
+  box?.appendChild(el);
   const st = save.raidStats || { raids: 0, kills: 0, extractions: 0 }, lr = save.lastRaid;
   const rb = $("btn-hub-raid"); if (rb) rb.textContent = save.hp < save.maxHp * 0.5 ? "Wyrusz na rajd (niskie HP!)" : "Wyrusz na rajd";
   const db = $("btn-hub-docs"); if (db) { const nd = unseenDocs().length; db.textContent = nd ? `❗ Dokumentacja (${nd} nowe)` : "Dokumentacja"; db.classList.toggle("quest-alert", nd > 0); }
-  const qb = $("btn-hub-quests"); if (qb) { const n = QUESTS.filter((q) => save.quests[q.id] === "active" && questReady(q)).length; qb.textContent = n ? `❗ Misje Handlarzy (${n} do oddania)` : "Misje Handlarzy"; qb.classList.toggle("quest-alert", n > 0); }
+  const qb = $("btn-hub-quests"); if (qb) { const n = QUESTS.filter((q) => save.quests[q.id] === "active" && questReady(q)).length; qb.textContent = n ? `✓ Misje Handlarzy (${n} do oddania)` : "Misje Handlarzy"; qb.classList.toggle("quest-alert", n > 0); }
   if(qb){
     const fresh=QUESTS.filter(q=>q.isMain&&save.questNew?.[q.id]&&getQuestAvailability(q,save)==="available").length;
     if(fresh){qb.textContent+=" · Główne do przyjęcia ("+fresh+")";qb.classList.add("quest-alert")}
+    if(QUESTS.some(partial42))mark42(qb);
   }
   el.innerHTML = `<b>Statystyki rajdów:</b> ${st.raids} rajdów · ${st.extractions} ewakuacji · ${st.kills} pokonanych wrogów`
     + (lr ? `<br><small>Ostatni rajd: ${lr.success ? "ewakuacja udana" : "nie przeżyłeś"}, wrogów: ${lr.kills}, XP: ${lr.xp}</small>` : "");
 }
-function renderStatus() {
+function renderStatus(details=null) {
   $("hub-title").textContent = `Schron - ${save.name}`+(deckState().active?"  ✦ "+deckState().active:"");
 
   // Bezpieczne wartości głodu i pragnienia (domyślnie 100/100, max 100)
@@ -567,7 +572,19 @@ function renderStatus() {
     },
   ];
 
-  const box = $("hub-status");
+  const box = details||$("hub-status");
+  if(!details){
+    $("ship27").textContent="TWÓJ STATEK  /  "+gameDateStr();
+    const food=Math.round(save.hunger),water=Math.round(save.thirst),avg=(food+water)/2,next=xpForLevel(save.level);
+    const meter=(label,value,color,pct,cls="")=>`<div class="${cls}" style="--ink:${color}"><small>${label}</small><strong>${value}</strong>${pct==null?"":`<div class="meter27"><i style="width:${Math.max(0,Math.min(100,pct))}%"></i></div>`}</div>`;
+    box.innerHTML=meter("HP",save.hp+" / "+save.maxHp,hpColor,hpRatio)
+      +meter("Kondycja · "+avg.toLocaleString("pl-PL")+"%","Jedzenie "+food+"% · Woda "+water+"%",avg<60?"#ffab84":"#91e1da",avg,"fuel27")
+      +meter("Kredyty",save.credits.toLocaleString("pl-PL")+" kr","#ffd375")
+      +meter("Poziom",save.level,"#c6acff")
+      +meter("XP",save.xp+" / "+next,"#aadfff",100*save.xp/next);
+    box.querySelector(".fuel27").title="Średnia jedzenia i wody. Poniżej 60% tracisz HP w rajdzie.";
+    return;
+  }
   box.innerHTML = "";
 
   lines.forEach((item) => {
@@ -661,6 +678,7 @@ function renderStatus() {
         btnEl.innerHTML = `<span>Szczegóły</span> <span style="font-size:0.7rem;">🔍</span>`;
         btnEl.onclick = (e) => {
           e.preventDefault();
+          if(details) $("deck11").close();
           showTraitsModal();
         };
 
@@ -869,7 +887,7 @@ function useMedicalInHideout(inst, view) {
 }
 
 function renderSellInfo() {
-  const sel = getSelected();
+  const current=getSelected(), sel=current?.view===sellView?current:null;
   const buttons = [];
   if (sel) {
 
@@ -880,10 +898,11 @@ function renderSellInfo() {
       if (it.quest || it.container) buttons.push(btn("Nie na sprzedaż", () => {}, "ghost", true));
       else {
         buttons.push(btn(`Sprzedaj 1 (${sellPrice(sel.inst.id)} kr) [X]`, () => sell(sel.inst, 1)));
-        if (sel.inst.qty > 1) buttons.push(btn(`Cały stos (${sellPrice(sel.inst.id) * sel.inst.qty} kr) [Shift+X]`, () => sell(sel.inst, sel.inst.qty), "ghost"));
+        if (sel.inst.qty > 1) buttons.push(btn(`Cały stos (${quote23(sel.inst.id,sel.inst.qty)} kr) [Shift+X]`, () => sell(sel.inst, sel.inst.qty), "ghost"));
       }
 
   }
+  if(!sel){$("sell-info").textContent="Wybierz przedmiot. X sprzedaje sztukę, Shift+X cały stos.";return;}
   infoInto($("sell-info"), sel, buttons);
 }
 
@@ -968,7 +987,7 @@ function showTraderTree(wrap, backFn, backLabel) {
     const lock = traderGateReason(n.id);
     const tier = getTraderTier(save, n.id);
     const short = tr.name.split(" - ")[0];
-    const status = lock ? "🔒 zablokowany" : `Tier ${tier} · dostępny`;
+    const status = lock ? "🔒 zablokowany" : `Tier ${tier} · dostępny` + (QUESTS.some(q=>q.traderId===n.id&&partial42(q))?"  !":"");
     return `<g class="tt-node ${lock ? "locked" : "open"}" data-trader-node="${n.id}" tabindex="0" transform="translate(${L.x - W / 2},${L.y - H / 2})">
       <rect width="${W}" height="${H}" rx="6" style="stroke:${tr.color}"/>
       <text x="${W / 2}" y="22" text-anchor="middle" class="tt-name">${short}</text>
@@ -1098,7 +1117,7 @@ function renderTrader() {
     const isCur = t.id === curTrader;
     const tLvl = typeof getTraderTier === "function" ? getTraderTier(save, t.id) : 0;
     const b = document.createElement("button");
-    b.textContent = `${t.name} [TIER ${tLvl}]`;
+    b.textContent=t.name.split(" - ")[0].replace(/^(Kwatermistrz|Sierżant|Inżynier|Kapitan|Szturmowiec|Profesor) /,"");b.title=t.name+" · Tier "+tLvl;
     b.className = `sm ${isCur ? "" : "ghost"}`;
     b.style.borderColor = t.color || "#38bdf8";
     if (isCur) {
@@ -1108,6 +1127,7 @@ function renderTrader() {
     } else {
       b.style.color = t.color || "#38bdf8";
     }
+    if(QUESTS.some(q=>q.traderId===t.id&&partial42(q)))mark42(b);
     b.onclick = () => selectTrader(t.id);
     tabs.appendChild(b);
   });
@@ -1125,10 +1145,11 @@ function renderTrader() {
   descEl.removeAttribute("style");
   descEl.innerHTML = `
     <div class="tpc-card" style="--tc:${col}">
-      ${deckPortrait(tr.id)}
+      ${booth23(tr.id)}
       <div class="tpc-meta">
         <div class="tpc-name">${shortName}</div>
         <div class="tpc-role">${role}</div>
+        <div class="wanted23">${demandLeft23()?"Skup +50%":"Limit premii wyczerpany"} · ${ITEMS[demand23()].name} · ${quote23(demand23(),1)} kr/szt. · pozostało ${demandLeft23()}/6 · zmiana ${save.raids%2?"po rajdzie":"po 2 rajdach"}</div>
         <div class="tpc-loc">${TPC_PIN}${tr.location || "lokalizacja nieznana"}</div>
       </div>
       <button class="tpc-open" id="tpc-open" type="button">Profil</button>
@@ -1187,7 +1208,7 @@ function renderTraderPriceList(stock) {
     box.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;flex-wrap:wrap;">`
       + `<b id="trader-pl-title"></b>`
       + `<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">`
-      + `<select id="shop-kind" aria-label="Kategoria"><option value="all">Wszystko</option><option value="weapon">Broń</option><option value="ammo">Amunicja</option><option value="wear">Wyposażenie</option><option value="consumable">Użytkowe</option><option value="other">Pozostałe</option></select><input id="trader-search" type="search" placeholder="Szukaj…  /" style="width:130px;font-size:0.85rem;">`
+      + `<select id="shop-kind" aria-label="Kategoria"><option value="all">Wszystko</option><option value="weapon">Broń</option><option value="ammo">Amunicja</option><option value="wear">Wyposażenie</option><option value="medical">Leczenie</option><option value="food">Prowiant</option><option value="electronics">Elektronika</option><option value="quest">Fabularne</option><option value="other">Pozostałe</option></select><input id="trader-search" type="search" placeholder="Szukaj…  /" style="width:130px;font-size:0.85rem;">`
       + `<select id="trader-sort" style="font-size:0.85rem;"><option value="price-asc">Cena ↑</option><option value="price-desc">Cena ↓</option><option value="name">Nazwa A–Z</option></select>`
       + `<label style="font-size:0.85rem;cursor:pointer;"><input type="checkbox" id="trader-affordable-chk"> tylko na co mnie stać</label></div></div>`
       + `<div id="trader-pl-body"></div>`;
@@ -1212,8 +1233,7 @@ function fillTraderPriceRows() {
   $("trader-pl-title").textContent = `Oferta (${uniq.length})`;
   const q = traderSearch.trim().toLowerCase();
   let rows = uniq.filter(id=>{
-    const t=ITEMS[id].type;
-    const k=["armor","helmet","backpack","mod"].includes(t)?"wear":["weapon","ammo","consumable"].includes(t)?t:"other";
+    const k=shopCategory24(id);
     return shop17.kind==="all"||shop17.kind===k;
   }).map((id) => {
     const price = buyPrice(id), ok = save.credits >= price;
@@ -1223,12 +1243,14 @@ function fillTraderPriceRows() {
   else if (traderSort === "name") rows.sort((a, b) => a.name.localeCompare(b.name, "pl"));
   else rows.sort((a, b) => a.price - b.price);
   $("trader-pl-title").textContent="Oferta · "+rows.length+" / "+uniq.length;
+  const expanded=new Set(Array.from(body.querySelectorAll(".offer17 details[open]"),d=>d.closest(".offer17").dataset.id));
+  const offerTop=body.scrollTop;
   body.innerHTML = rows.map(({id,name,price,have})=>{
     const weapon=ITEMS[id].type==="weapon";
     const icon=ITEM_ICONS[id]||name.slice(0,2);
-    return `<article class="offer17" data-id="${id}">
+    return `<article class="offer17" data-id="${id}" data-kind="${shopCategory24(id)}">
       <div class="art17" aria-hidden="true">${icon}</div>
-      <div><strong>${name}</strong><div class="unit17">${price} kr / szt. · Masz ${have}</div>
+      <div><strong>${name}</strong><div class="unit17">${shopCategoryLabel24(id)} · ${price} kr / szt. · Masz ${have}</div>
       ${weapon?'<button class="sm ghost" data-inspect>Inspekcja</button>':''}</div>
       <div class="pay17">
         <button aria-label="Zmniejsz ilość" data-less>−</button>
@@ -1236,9 +1258,10 @@ function fillTraderPriceRows() {
         <button aria-label="Zwiększ ilość" data-more>+</button>
         <button data-buy></button>
       </div>
-      <details><summary>Parametry</summary>${itemStats(id).join("<br>")}</details>
+      <details ${expanded.has(id)?"open":""}><summary>Parametry</summary>${itemStats(id).join("<br>")}</details>
     </article>`;
   }).join("")||"Brak ofert dla tych filtrów.";
+  if(offerTop)body.scrollTop=offerTop;
   body.querySelectorAll(".offer17").forEach(row=>{
     const id=row.dataset.id, price=buyPrice(id);
     const get=s=>row.querySelector(s), field=get("input"), buy=get("[data-buy]");
@@ -1319,6 +1342,7 @@ function barterTrade(trId, idx) {
   renderTrader();
 }
 
+let traderOffers40=false;
 function renderTraderQuestsInShop(tr) {
   // Panel i dziennik korzystają z tych samych warunków dostępności.
   const box = document.querySelector("#hub-trader .trader-quests-list");
@@ -1336,24 +1360,28 @@ function renderTraderQuestsInShop(tr) {
   const topRow = document.createElement("div");
   topRow.className = "btn-row";
   topRow.style.marginBottom = "8px";
-  topRow.appendChild(makeCompletedToggle());
+  const offers=btn("Gotowe do przyjęcia",()=>{
+    traderOffers40=!traderOffers40;
+    renderTraderQuestsInShop(tr);
+  },traderOffers40?"sm":"sm ghost");
+  offers.setAttribute("aria-pressed",String(traderOffers40));
+  topRow.appendChild(offers);
+  if(!traderOffers40)topRow.appendChild(makeCompletedToggle());
   box.appendChild(topRow);
 
   const visibleQuests = QUESTS.filter((q) => q.traderId === tr.id).filter((q) => {
     const st = save.quests[q.id] || "available";
+    if(traderOffers40)return getQuestAvailability(q,save)==="available";
     if (st === "completed") return showCompletedQuests;
     return st === "active" || getQuestAvailability(q,save)==="available";
   });
 
   if (!visibleQuests.length) {
-    box.insertAdjacentHTML("beforeend", `<p class="hint">Brak aktywnych zleceń u tego handlarza (Tier ${tLvl}).</p>`);
+    box.insertAdjacentHTML("beforeend", `<p class="hint">Brak zleceń dla tego widoku (Tier ${tLvl}).</p>`);
     return;
   }
 
-  visibleQuests.forEach((q) => {
-    const status = save.quests[q.id] || "available";
-    box.appendChild(createQuestCard(q, tr, status));
-  });
+  board26(box,visibleQuests);
 }
 
 // Sortowanie magazynu: układa przedmioty od największych, po typie; łączy stacki.
@@ -1582,7 +1610,7 @@ const buyPrice = (id, seller=trader()) => {
   const mult = deckRate(seller.id) * seller.buyMult * marketMult(seller.id) * (commLvl >= 3 ? 0.9 : 1.0);
   return Math.ceil(ITEMS[id].value * mult);
 };
-const sellPrice = (id) => Math.floor(ITEMS[id].value * (ITEMS[id].sellMod ?? 1) * trader().sellMult);
+const sellPrice = id=>quote23(id,1);
 
 function selectTrader(id) {
   curTrader = id;
@@ -1615,7 +1643,12 @@ function sell(inst, qty) {
   if (inst.inner && inst.inner.items.length) return say("Najpierw opróżnij kontener.", "warn");
   const id = inst.id;
   if(countItem(save.stash,id)-qty<deckHold(id))return say("Rezerwa modułu. Zwolnij ją na pokładzie.","warn");
-  const gain = sellPrice(id) * qty;
+  if(!save.stash.items.includes(inst)||!(qty>0&&qty<=inst.qty))return;
+  const gain=quote23(id,qty);
+  if(id===demand23()){
+    const used=6-demandLeft23();
+    (save.sale23??={})[curTrader]={period:Math.floor((save.raids||0)/2),qty:used+qty};
+  }
   consumeInst(save.stash, inst, qty);
   save.credits += gain;
   say(`Sprzedano handlarzowi: ${ITEMS[id].name} x${qty} (+${gain} kr). Saldo: ${save.credits} kr.`, "hit");
@@ -1682,7 +1715,7 @@ function renderSkills() {
     desc.className = "hint";
     desc.style.margin = "4px 0";
     const hints={
-      sila:["Trafiaj w walce wręcz",3],wytrzymalosc:["Ewakuuj się",.6],witalnosc:["Przetrwaj obrażenia lub odpocznij",3],
+      sila:["Trafiaj w walce wręcz",3],wytrzymalosc:["Ewakuuj się",.6],witalnosc:["1 XP za każde 5 utraconych HP (do 14 XP na rajd, bez głodu i pragnienia). Leczący odpoczynek +2 XP raz między rajdami",3],
       przeszukiwanie:["Przeszukuj pojemniki",2.5],percepcja:["Odkrywaj zawartość nowych pojemników",3.5/15],
       bronPalna:["Trafiaj z broni palnej",2],medycyna:["Lecz obrażenia",4],inzynieria:["Wytwarzaj i rozwijaj moduły",3],
       metabolizm:["Jedz, pij lub zbieraj plony",3],przetrwanie:["Przetrwaj zagrożenia lub ewakuuj się",1.5]
@@ -1958,13 +1991,13 @@ function systemBadgeSvg(sysId, name, labelY) {
 }
 
 // Oferta orbitalna (implant): od poziomu 5*(zakupy+1); cena 3000*(zakupy+1); nie da się odrzucić, czeka aż ją kupisz
-function renderBigOffer() {
+function renderBigOffer(host) {
   document.querySelectorAll(".big-offer").forEach((n) => n.remove());
-  const host = $("hub-status");
+
   const lvl = save.level || 1;
   const bought = save.bigOffersBought || 0;
   const need = 5 * (bought + 1);
-  if (!host || lvl < need) return;
+  if(lvl<need){host.append("Następna transmisja od poziomu "+need+".");return;}
   const cost = 3000 * (bought + 1);
   const box = document.createElement("div");
   box.className = "big-offer";
@@ -1982,7 +2015,7 @@ function renderBigOffer() {
     save.bigOffersBought = bought + 1;
     writeSave(save);
     say("Implant regeneracji tkanki: +10 maks. HP na stałe.", "hit");
-    renderAll();
+    renderAll(); deckOpen("Radio");
   };
   box.append(t, buy);
   host.appendChild(box);
@@ -2203,12 +2236,12 @@ const PLANET_INFO = {
   uran: { name: "Uran", desc: "Lodowy olbrzym na krańcu układu. Nadajniki obronne wciąż nadają ostrzeżenia, ale od lat nikt nie odpowiada.", maps: ["uran_armory"] },
   titan: { name: "Tytan", desc: "Księżyc Saturna. Kopuły, archiwa i kopalnie pod lodem. To tu zaczęła się walka o ostatnie zasoby kolonii.", maps: ["titan_dome", "titan_archive", "titan_mines"] },
   neptun: { name: "Neptun", desc: "Najdalsza planeta układu, ciemna i zimna. Zarejestrowano tu sygnały o nietypowej strukturze, których nie udało się rozszyfrować.", maps: ["neptun_relay"] },
-  exodus: { name: "Exodus Prime", desc: "Statek-planeta, ostatnia szansa ludzkości na ucieczkę z zarażonych układów. Na razie nie ma tu żadnych lokacji.", maps: [] },
+  exodus: { name: "Exodus Prime", desc: "Statek-planeta zamieszkany przez kilka milionów ludzi, ostatnia szansa ludzkości na ucieczkę z zarażonych układów. Na razie nie ma tu żadnych lokacji.", maps: [] },
   wega1: { name: "Wega I", desc: "Rozgrzany do czerwoności glob najbliżej gwiazdy. Sondy odebrały tu sygnały, których nie da się wyjaśnić.", maps: ["vega"] },
   wega2: { name: "Wega II", desc: "Skalista, martwa planeta. W 2343 roku stąd wystartował transport, który przywiózł Szept na Ziemię. Na orbicie dryfują szczątki transportowców, które wracały z zarażonych kolonii.", maps: [] },
   wega3: { name: "Wega III", desc: "Wilgotny świat z dziwnie bujną zielenią. Badacze pracujący tu zauważyli zmiany w zachowaniu zwierząt.", maps: [] },
   wega4: { name: "Wega IV", desc: "Lodowy glob, pod którego powierzchnią pracuje stara fabryka syntezy paliw. Szept zakorzenił się tu w laboratorium Wegi-7, zanim w 2343 roku wysłano transport na Ziemię.", maps: ["vega_iv_glacier"] },
-  tau_e: { name: "Tau Ceti e", desc: "Atmosfera zbliżona do ziemskiej, nieszkodliwa dla ludzi. Ruiny fabryki Helix i posterunek Chóru Szumu w dawnej osadzie Ecru. Uciekinierzy z Ziemi próbowali tu odizolować zarazę, bez skutku. W całym układzie Tau Ceti wirusa jest bardzo mało, a zarażone są głównie zwierzęta.", maps: ["tau_e_factory", "tau_e_colony"] },
+  tau_e: { name: "Tau Ceti e", desc: "Atmosfera zbliżona do ziemskiej, nieszkodliwa dla ludzi. Ruiny fabryki Helix i posterunek Chóru Szumu w dawnej osadzie Ecru. W Helix badano lek na Szept. Po przerwaniu badań zakażenia wykryto wśród dzikich zwierząt. Przypadki u ludzi są w układzie Tau Ceti wyjątkowo rzadkie.", maps: ["tau_e_factory", "tau_e_colony"] },
   tau_f: { name: "Tau Ceti f", desc: "Kryształowa planeta z bastionem anty-statkowym. Zestrzeliwuje każdą jednostkę wylatującą z zainfekowanych układów.", maps: ["tau_f_bastion"] },
   tau_g: { name: "Tau Ceti g", desc: "Gorący świat w gęstych chmurach. Sondy tracą łączność przy zejściu, więc nikt nie wie, co jest pod spodem.", maps: [] },
   tau_h: { name: "Tau Ceti h", desc: "Zimny, odległy świat na skraju układu. Jego orbitę zaśmiecają szczątki po zniszczonych statkach.", maps: [] },
@@ -2699,6 +2732,7 @@ function repeatLoadout() {
 }
 
 function rest() {
+  const beforeRest=save.hp;
   if (typeof naturalHealBody === "function") {
     naturalHealBody(save, 300);
   } else {
@@ -2710,11 +2744,14 @@ function rest() {
   }
 
   save.hp=Math.min(save.maxHp,save.hp+Math.floor(save.maxHp*deckComfort()/500));
-  grantSkillXp(save, "witalnosc", 10);
+  if(save.hp>beforeRest && save.lastVitalRest27!==(save.raids||0)){
+    save.lastVitalRest27=save.raids||0;grantSkillXp(save,"witalnosc",2);
+  }
   // Odpoczynek naładowuje jedzenie i picie do 35/50 na pasku (= 70 w skali 0-100). Wyżej nie obniża.
   save.hunger = Math.max(save.hunger ?? 100, 70);
   save.thirst = Math.max(save.thirst ?? 100, 70);
   markTour("rested");
+  rollChopinLine();
   say(`Odpoczywasz w schronie (5 minut). Regeneracja HP i leczenie obrażeń ciała (${save.hp} / ${save.maxHp} HP).`, "hit");
   edgeGlow("heal");
   persist();
@@ -2738,6 +2775,7 @@ function startRaid(mapId) {
   }
   // Oczekujący start: rajd zamieni go na activeRaid przy pierwszym wejściu na stronę rajdu
   save.raidStart = mapId;
+  rollChopinLine();
   writeSave(save);
   try {
     sessionStorage.removeItem("raidSnap");
@@ -2873,9 +2911,10 @@ function getQuestAvailability(q, s) {
 
 function filterQuestStatus(status) {
   questFilterStatus = status;
-  ["ready", "active","main","side","running"].forEach((st) => {
+  ["offers","ready", "active","main","side","running"].forEach((st) => {
     const b = $(`qfilter-${st}`);
     if (b) {
+      b.setAttribute("aria-pressed",String(st===status));
       if (st === status) b.classList.remove("ghost");
       else b.classList.add("ghost");
     }
@@ -2904,6 +2943,7 @@ function createQuestCard(q, tr, status) {
     titleH.textContent=(chain.findIndex(x=>x.id===q.id)+1)+" / "+chain.length+" · "+q.title;
   }
 
+  if(partial42(q))mark42(titleH);
   const badge = document.createElement("span");
   badge.className = "term-badge";
   badge.style.borderColor = tr.color || "#38bdf8";
@@ -2929,7 +2969,7 @@ function createQuestCard(q, tr, status) {
   if (q.task && q.task.map) addGoal(q.task.map, !!(save.taskDone || {})[q.id]);
   for(const r of q.req){
     const src=CONTRACT_SUPPLY[r.id];
-    if(src&&contractNeedsRaid(q,r))addGoal(src[0],questItemHeld(q,r)>=r.qty&&(!contractNeedsRaid(q,r)||(carriedMap[r.id]||0)>=r.qty));
+    if(src&&contractNeedsRaid(q,r))addGoal(src[0],questItemHeld(q,r)>=r.qty&&(!contractNeedsRaid(q,r)||(carriedMap[r.id]||0)>=contractRaidQty(q,r)));
   }
   const reqMaps = Object.keys(mapGoals);
   if (reqMaps.length) {
@@ -2982,15 +3022,21 @@ function createQuestCard(q, tr, status) {
 
   const carriedNow = (save.questCarry || {})[q.id] || {};
   const reqLines = q.req.map((r) => {
-    // Tylko przedmioty fabularne (z ikonką Q) mają bursztynowy kolor; zwykłe przedmioty bez zmian
+    if(status==="active"&&ITEMS[r.id]?.quest && ITEMS[r.id].owner41===q.id){
+      const have=Math.min(r.qty,questItemHeld(q,r)),given=save.questGiven41?.[q.id]?.[r.id]||0;
+      const pending=have-given;
+      const label=given>=r.qty?"✓ Oddano":given?"Oddano "+given+"/"+r.qty+" · Wyniesiono":"Wyniesiono";
+      return `<div class="handoff41"><span aria-hidden="true">${ITEM_ICONS[r.id]||""}</span><b>${ITEMS[r.id].name}</b><span>${label} ${have}/${r.qty}</span>${pending>0?'<button class="sm" data-give41="'+r.id+'">Oddaj'+(pending>1?' ×'+pending:'')+'</button>':''}</div>`;
+    }
     const plainName = ITEMS[r.id]?.name || r.id;
     const itemName = ITEMS[r.id]?.quest ? `<span style="color:#f59e0b; font-weight:bold;">${plainName}</span>` : plainName;
     if (contractNeedsRaid(q,r)) {
-      const got = Math.min(r.qty, carriedNow[r.id] || 0);
+      const target=contractRaidQty(q,r);
+      const got = Math.min(target, carriedNow[r.id] || 0);
       const held=questItemHeld(q,r);
-      const metC = got >= r.qty && held>=r.qty;
-      if (!metC) allReqsMet = false;
-      return `<span style="color:${metC ? '#4ade80' : '#f87171'}">${metC ? '[OK]' : '[BRAK]'} Wyniesiono · ${itemName} ${got}/${r.qty}${ITEMS[r.id]?.quest?"":" · w posiadaniu "+held+"/"+r.qty}</span>`;
+      const metC = got >= target;
+      if (!metC || held<r.qty) allReqsMet = false;
+      return `<span style="color:${metC ? '#4ade80' : '#f87171'}">${metC ? '[OK]' : '[BRAK]'} Wyniesiono · ${itemName} ${got}/${target}${ITEMS[r.id]?.quest?"":"</span><br><span style=\"color:"+(held>=r.qty?"#4ade80":"#f87171")+"\">Oddaj · "+itemName+" "+held+"/"+r.qty}</span>`;
     }
     const have = questItemHeld(q,r);
     const isMet = have >= r.qty;
@@ -3031,6 +3077,7 @@ function createQuestCard(q, tr, status) {
   }
   for(const r of q.req){
     const src=CONTRACT_SUPPLY[r.id], qi=q.questItems?.find(i=>i.id===r.id);
+    if(qi&&(save.questGiven41?.[q.id]?.[r.id]||0)>=r.qty)continue;
     if(!src&&!qi||!qi&&questItemHeld(q,r)>=r.qty&&!contractNeedsRaid(q,r))continue;
     const [mid,nid]=src||[qi.map,qi.node];
     reqLines.push((qi?"Cel · ":"Źródło · ")+ITEMS[r.id].name+" → "+MAPS[mid].name+" · "+MAPS[mid].nodes[nid].name);
@@ -3040,6 +3087,10 @@ function createQuestCard(q, tr, status) {
     if(reason&&!mapGoals[mid])reqLines.push(MAPS[mid].name+" · "+reason);
   }
   reqBox.innerHTML = `<strong>Wymagane zasoby:</strong><div style="display:flex; flex-direction:column; gap:3px; margin-top:4px;">` + reqLines.map((l) => `<div>${l}</div>`).join("") + `</div>`;
+
+  reqBox.querySelectorAll("[data-give41]").forEach(b=>{
+    b.onclick=()=>giveStory41(q.id,b.dataset.give41);
+  });
 
   // Nagroda
   const rewardBox = document.createElement("div");
@@ -3120,6 +3171,7 @@ function renderQuests() {
 
   const slot = $("qchk-slot");
   if (slot) {
+    slot.hidden=questFilterStatus==="offers";
     slot.innerHTML = "";
     slot.appendChild(makeCompletedToggle());
   }
@@ -3129,6 +3181,7 @@ function renderQuests() {
     if(questFilterStatus==="main"&&!q.isMain||questFilterStatus==="side"&&q.isMain||questFilterStatus==="running"&&save.quests[q.id]!=="active")return false;
     if (questLocFilter !== "all" && !questMapSet(q).includes(questLocFilter)) return false;
     const avail = getQuestAvailability(q, save);
+    if (questFilterStatus==="offers") return avail==="available";
     if (avail.startsWith("locked")) return false;
 
     const status = save.quests[q.id] || "available";
@@ -3145,11 +3198,7 @@ function renderQuests() {
   }
 
   list.sort((a,b)=>Number(!!b.isMain)-Number(!!a.isMain)||Number(save.quests[b.id]==="active")-Number(save.quests[a.id]==="active"));
-  list.forEach((q) => {
-    const tr = TRADERS.find((t) => t.id === q.traderId) || { name: "Handlarz", color: "#38bdf8" };
-    const status = save.quests[q.id] || "available";
-    box.appendChild(createQuestCard(q, tr, status));
-  });
+  board26(box,list);
 }
 
 // Zabójstwa wymagane przez zlecenie: cel (q.kill) i/lub liczba zabójstw w hełmie (q.killsWithHelmet)
@@ -3159,6 +3208,22 @@ function killTargetLabel(q) {
 }
 
 // Jedyne źródło prawdy o gotowości do oddania (zgodne z turnInQuest i mainBlocker)
+function partial42(q){
+  return save.quests?.[q.id]==="active" && q.req.some(r=>
+    ITEMS[r.id]?.quest && ITEMS[r.id].owner41===q.id &&
+    Math.min(r.qty,save.questCarry?.[q.id]?.[r.id]||0)>(save.questGiven41?.[q.id]?.[r.id]||0)
+  ) && !questReady(q);
+}
+function mark42(el){
+  const badge=document.createElement("span");
+  badge.className="partial42";
+  badge.textContent="!";
+  badge.title="Możesz już oddać przedmiot fabularny. Pozostały inne cele misji.";
+  badge.setAttribute("role","img");
+  badge.setAttribute("aria-label",badge.title);
+  el.appendChild(badge);
+}
+
 function questReady(q) {
   if (mainBlocker(q) !== null) return false;
   return true;
@@ -3167,6 +3232,27 @@ function questReady(q) {
 function questKillsDone(q) {
   if (q.kill && !(save.kills || {})[q.kill]) return false;
   if (q.killsWithHelmet && (save.helmetKills || 0) < q.killsWithHelmet.count) return false;
+  return true;
+}
+
+// questCarry to łączna liczba wyniesionych sztuk. Pokwitowanie blokuje ich ponowne oddanie.
+function giveStory41(questId,itemId){
+  const q=QUESTS.find(x=>x.id===questId),it=ITEMS[itemId];
+  if(!q||save.quests?.[questId]!=="active"||!it?.quest||it.owner41!==questId)return false;
+  const r=q.req.find(x=>x.id===itemId);
+  if(!r||!q.questItems?.some(x=>x.id===itemId))return false;
+  const have=Math.min(r.qty,save.questCarry?.[questId]?.[itemId]||0);
+  const old=save.questGiven41?.[questId]?.[itemId]||0;
+  if(have<=old)return false;
+  const row=(save.questGiven41??={})[questId]??={};
+  row[itemId]=have;
+  try{writeSave(save)}catch(e){
+    row[itemId]=old;
+    notifyUser("Nie udało się zapisać przekazania.",true);
+    return false;
+  }
+  renderAll();
+  notifyUser("Oddano · "+it.name+" ×"+(have-old),false);
   return true;
 }
 
@@ -3190,7 +3276,7 @@ function turnInQuest(questId,result) {
   const needsCarry = q.req.some(r=>contractNeedsRaid(q,r));
   if (needsCarry) {
     const carried = (save.questCarry || {})[q.id] || {};
-    const okCarry = q.req.every((r) => !contractNeedsRaid(q,r)||(carried[r.id] || 0) >= r.qty);
+    const okCarry = q.req.every((r) => !contractNeedsRaid(q,r)||(carried[r.id] || 0) >= contractRaidQty(q,r));
     if (!okCarry) {
       return notifyUser("Najpierw ewakuuj się z wymaganymi przedmiotami (zobacz wymagania zlecenia).", true);
     }
@@ -3202,8 +3288,7 @@ function turnInQuest(questId,result) {
 
   q.req.forEach((r) => {
     if (ITEMS[r.id]?.quest) {
-      // zużycie z wyniesionych przedmiotów fabularnych (nie z magazynu)
-      save.questCarry[q.id][r.id] = (save.questCarry[q.id][r.id] || 0) - r.qty;
+      // Resztę fabularnych przekazujemy razem z misją. Poniżej usuwamy cały rejestr tej misji.
       return;
     }
     let needed = r.qty;
@@ -3239,6 +3324,7 @@ function turnInQuest(questId,result) {
   save.quests[questId] = "completed";
   if (q.isMain) advanceGameDate(7); // każde zakończone zadanie główne: +7 dni
   if (save.questCarry) delete save.questCarry[questId];
+  if (save.questGiven41) delete save.questGiven41[questId];
   if (save.questExtract) delete save.questExtract[questId];
   save.completedQuests = save.completedQuests || [];
   if (!save.completedQuests.includes(questId)) save.completedQuests.push(questId);
@@ -3435,10 +3521,10 @@ function crewBrief(q,pending=false){
   }
   const carry=[],deliver=[];
   for(const r of q.req){
-    const raidOnly=contractNeedsRaid(q,r);
-    const have=Math.min(questItemHeld(q,r),raidOnly?held[r.id]||0:Infinity);
-    const n=r.qty-(pending?have:0);
-    if(n>0)(raidOnly?carry:deliver).push(ITEMS[r.id].name+' ×'+n);
+    const n=r.qty-(pending?questItemHeld(q,r):0);
+    const c=contractRaidQty(q,r)-(pending?(held[r.id]||0):0);
+    if(c>0)carry.push(ITEMS[r.id].name+" ×"+c);
+    if(n>0&&!ITEMS[r.id]?.quest)deliver.push(ITEMS[r.id].name+" ×"+n);
   }
   if(carry.length)lines.push('Do wyniesienia z rajdu • '+carry.join(', '));
   if(deliver.length)lines.push('Do oddania z dowolnego źródła • '+deliver.join(', '));
@@ -3495,7 +3581,7 @@ function mainBlocker(q) {
   if(q.mustExtract&&!save.questExtract?.[q.id])return "Ewakuuj się z lokacji "+MAPS[q.mustExtract].name+".";
   if (q.req.some(r=>contractNeedsRaid(q,r))) {
     const carried = (save.questCarry || {})[q.id] || {};
-    if (!q.req.every((r) => !contractNeedsRaid(q,r)||(carried[r.id] || 0) >= r.qty)) return "Ewakuuj się z wymaganymi przedmiotami.";
+    if (!q.req.every((r) => !contractNeedsRaid(q,r)||(carried[r.id] || 0) >= contractRaidQty(q,r))) return "Ewakuuj się z wymaganymi przedmiotami.";
   }
   if (!q.req.every((r) => questItemHeld(q, r) >= r.qty)) return "Zbierz wymagane przedmioty.";
   return null;
@@ -3579,7 +3665,8 @@ function connectTrader(tr) {
 function questProgress(q) {
   const carried = (save.questCarry || {})[q.id] || {};
   return q.req.reduce((sum, r) => {
-    const have = Math.min(contractNeedsRaid(q,r)?carried[r.id]||0:Infinity,questItemHeld(q,r));
+    const have = Math.min(r.qty,questItemHeld(q,r));
+    if(contractNeedsRaid(q,r)&&(carried[r.id]||0)<contractRaidQty(q,r))return sum+Math.min(have,r.qty-1);
     return sum + Math.min(r.qty, have);
   }, 0);
 }
@@ -3643,7 +3730,7 @@ function tourModuleSum() {
 const BASE_TOUR_STEPS = [
   {
     target: "hub-status",
-    text: "Witaj w schronie. Tu wracasz po rajdach. Na górze widzisz zdrowie, kredyty i stan bazy. Przejdź krótkie zadania, żeby poznać każdy dział.",
+    text: "Witaj w schronie. Tu wracasz po rajdach. Na górze widzisz zdrowie, zapasy jedzenia i wody, kredyty oraz postęp poziomu. Więcej informacji znajdziesz w terminalu w zakładce Ocalały. Przejdź krótkie zadania, żeby poznać każdy dział.",
     task: null,
   },
   {
@@ -3895,7 +3982,10 @@ function showProgression(wrap){
  }).sort((a,b)=>Number(!!a.reason)-Number(!!b.reason)||(a.m.tier||0)-(b.m.tier||0));
  const count=routes.filter(r=>!r.reason).length;
  rmapSetView(wrap,{title:`Progresja map · dostępne ${count}/${routes.length}`,back:{label:"Wróć",fn:()=>showGalaxies(wrap)},
- body:`<div class="grid21 routes21">${routes.map(({id,m,origin,reason})=>`<button data-map="${origin||id}" class="${reason?'locked21':''}"><small>${reason?'Blokada':origin?'Tranzyt':'Dostępna'} · ${m.tutorial?'Trening':'Trudność '+(m.tier??1)+'/4'}${save.mapsDone?.[id]||m.tutorial&&save.tutorialDone?' · ✓':''}</small><strong>${m.name}</strong>${origin?'Przez '+MAPS[origin].name+'. ':''}${reason||(!origin?'Bezpośredni lot':'')}</button>`).join("")}</div>`,
+ body:[...new Set(routes.map(rank26))].sort((a,b)=>a-b).map(n=>{
+   const group=routes.filter(r=>rank26(r)===n);
+   return `<section class="path26"><h3>${n?'Strefa '+n+' · trudność '+n+'/4':'Trening'} <small>${group.filter(r=>!r.reason).length} / ${group.length} dostępnych</small></h3><div class="grid21 routes21">${group.map(({id,m,origin,reason})=>`<button data-map="${origin||id}" class="${reason?'locked21':''}"><small>${reason?'Blokada':origin?'Tranzyt':'Dostępna'} · ${m.tutorial?'Trening':'Trudność '+(m.tier??1)+'/4'}${save.mapsDone?.[id]||m.tutorial&&save.tutorialDone?' · ✓':''}</small><strong>${m.name}</strong>${origin?'↳ Start · '+MAPS[origin].name+' → ':''}${reason||(!origin?'Bezpośredni lot':'')}</button>`).join("")}</div></section>`
+ }).join(""),
  detail:"✓ Udana ewakuacja lub zaliczony trening. Wybierz kartę, by sprawdzić miejsce startu."});
  wrap.querySelectorAll("[data-map]").forEach(el=>el.addEventListener("click",()=>{$("rmap-detail").scrollIntoView({block:"nearest"})}));
 }
@@ -4101,16 +4191,16 @@ document.addEventListener("keydown", (e) => {
   }
   // Sprzedaż w sklepie: X sprzedaje 1 sztukę zaznaczonego przedmiotu z magazynu, Shift+X cały stos
   if (e.target && /INPUT|TEXTAREA/.test(e.target.tagName)) return;
-  if (!e.key || e.key.toLowerCase() !== "x" || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.repeat || workshop17 || document.querySelector("dialog[open]") || !e.key || e.key.toLowerCase() !== "x" || e.ctrlKey || e.metaKey || e.altKey) return;
   const hub = document.getElementById("hub-trader");
   if (!hub || !hub.classList.contains("active")) return;
   const sel = typeof getSelected === "function" ? getSelected() : null;
-  if (!sel || sel.view !== sellView) return;
+  if (!$("hub-trader").classList.contains("selling23")||!sel || sel.view !== sellView) return;
   const it = ITEMS[sel.inst.id];
   if (!it || it.quest || it.container) return; // kontenery i przedmioty fabularne: brak sprzedaży
   e.preventDefault();
   if (e.shiftKey) {
-    if (sel.inst.qty > 1) sell(sel.inst, sel.inst.qty);
+    sell(sel.inst, sel.inst.qty);
   } else {
     sell(sel.inst, 1);
   }
@@ -4120,62 +4210,12 @@ document.addEventListener("keydown", (e) => {
 // Gdy treść ekranu jest wyższa niż okno, cały ekran jest proporcjonalnie zmniejszany (zoom).
 // Prawdziwa dolna krawędź treści: elementy ucięte przez przewijany przodek się nie liczą
 // Tani pomiar: dzieci do 6. poziomu, bez getComputedStyle (wcześniej każdy element = kosztowny odczyt stylu)
-function screenNeededHeight(scr) {
-  let need = Math.max(scr.scrollHeight, scr.getBoundingClientRect().height);
-  const walk = (node, depth) => {
-    if (depth > 6) return;
-    for (const el of node.children) {
-      const r = el.getBoundingClientRect();
-      if (r.height > 0 && r.bottom > need) need = r.bottom;
-      walk(el, depth + 1);
-    }
-  };
-  walk(scr, 1);
-  return need;
-}
-var hubFitting = false;
-let hubFitTimer = null;
-// Zmniejsza ekran tylko wtedy, gdy jego naturalna wysokość (scrollHeight) nie mieści się w oknie.
-// Nie mierzy treści ukrytej w przewijaniu, więc nie kurczy ekranu bez potrzeby.
 function fitHubScreen() {
-  const scr = document.getElementById("game-container");
-  if (!scr) return;
-  hubFitting = true;
-  try {
-    // zapis stylu tylko przy zmianie (każdy zapis = przeliczenie układu)
-    if (scr.style.zoom !== "1" && scr.style.zoom !== "") scr.style.zoom = "1";
-    // v1.99.91: skala dopasowana do wysokości I szerokości okna (przeglądarka przy 200–300% ma mało px CSS)
-    const availH = window.innerHeight - 8, availW = window.innerWidth - 8;
-    const needH = screenNeededHeight(scr), needW = scr.getBoundingClientRect().width;
-    // v.1.99.97: duży ekran (wysokość >= 900): skala z szerokości, wysokość tylko do 15% zapasu (lekkie przewijanie w schronie)
-    if (availH >= 900 && availW >= 1180) {
-      const zb = Math.min(1.3, availW / needW); // v.1.99.100: skala z szerokości; wysoka lista (zlecenia) przewija się w schronie, tekst nie maleje
-      const zc2 = Math.max(0.4, Math.floor(zb * 100) / 100);
-      if (scr.style.zoom !== String(zc2)) scr.style.zoom = String(zc2);
-      const capD = `${Math.floor(availH / zc2)}px`;
-      if (scr.style.maxHeight !== capD) scr.style.maxHeight = capD;
-      scr.style.overflowY = "auto";
-      return;
-    }
-    // Długie listy mają własne przewijanie. Wysokość nie zmniejsza pisma.
-    scr.style.zoom="1";
-    scr.style.maxHeight=availH+"px";
-    scr.style.overflowY="auto";
-  } finally {
-    hubFitting = false;
-  }
+ const scr=$("game-container");if(!scr)return;
+ scr.style.zoom="1";scr.style.maxHeight="";scr.style.overflowY="";
 }
-function fitHubSoon() {
-  if (hubFitTimer) return; // ograniczanie częstości (bez resetowania przy ciągłych zmianach)
-  hubFitTimer = setTimeout(() => { hubFitTimer = null; fitHubScreen(); }, 60);
-}
-window.addEventListener("resize", fitHubSoon);
-if (typeof MutationObserver !== "undefined") {
-  // tylko klasy (bez childList); w trakcie dopasowania ignorowany
-  new MutationObserver(() => { if (!hubFitting) fitHubSoon(); }).observe(document.body, { subtree: true, attributes: true, attributeFilter: ["class"] });
-}
-document.addEventListener("DOMContentLoaded", fitHubSoon);
-fitHubSoon();
+window.addEventListener("resize",fitHubScreen,{passive:true});
+fitHubScreen();
 
 
 // v.1.99.102: Rusznikarz – ulepszanie broni (750 kr), naprawa zniszczonej (1000 kr), karta ulepszenia (darmowe ulepszenie)
@@ -4523,4 +4563,70 @@ function forge21(){
   b.append(btn(title,()=>armService(w,id),"sm",!!reason));
   if(reason)b.append(reason);
  }else b.append("Osprzęt jest dostępny dla broni palnej.");
+}
+
+function rank26({m}){return m.tutorial?0:m.tier||1}
+const boardState26={};
+function board26(box,list){
+ if(!list.length)return;
+ const state=boardState26[box.id||"shop"]??={};
+ const root=document.createElement("div"),tabs=document.createElement("div"),index=document.createElement("div"),detail=document.createElement("div");
+ root.className="board26";tabs.className="tabs26";index.className="index26";detail.className="detail26";
+ root.append(tabs,index,detail);box.appendChild(root);
+ const maps=new Map(list.map(q=>{
+   const ids=questMapSet(q).filter(id=>MAPS[id]);
+   return [q,ids.length?ids:["any"]];
+ }));
+ const keys=q=>state.maps?maps.get(q):[q.traderId];
+ const groups=[...new Set(list.flatMap(keys))];
+ const members=id=>list.filter(q=>keys(q).includes(id));
+ const bar=document.createElement("div");bar.className="switchbar27";
+ const toggle=btn("",()=>{
+   state.maps=!state.maps;
+   const current=list.find(q=>q.id===state.quest)||list[0];
+   state.id=keys(current)[0];
+   root.remove();board26(box,list);box.querySelector(".board26")?.classList.add("swapped27");
+   box.querySelector(".switch27")?.focus({preventScroll:true});
+ },"switch27");
+ toggle.innerHTML="<span>Handlarze</span><span>Mapy</span>";
+ toggle.setAttribute("role","switch");toggle.setAttribute("aria-label","Grupuj według map");
+ toggle.setAttribute("aria-checked",String(!!state.maps));
+ const caption=document.createElement("small");
+ caption.textContent="Misje "+list.length+" · Do oddania "+list.filter(ready27).length;
+ function ready27(q){return save.quests[q.id]==="active"&&questReady(q)}
+ bar.append(toggle,caption);root.prepend(bar);
+ const tr=id=>TRADERS.find(t=>t.id===id)||{name:"Handlarz"};
+ const status=q=>save.quests[q.id]||"available";
+ const ready=ready27;
+ if(!groups.includes(state.id))state.id=groups[0];
+ function show(q){
+   state.quest=q.id;
+   for(const b of index.children)b.setAttribute("aria-pressed",String(b.dataset.q===String(q.id)));
+   detail.replaceChildren(createQuestCard(q,tr(q.traderId),status(q)));
+   detail.scrollTop=0;
+ }
+ function choose(id){
+   state.id=id;
+   for(const b of tabs.children)b.setAttribute("aria-pressed",String(b.dataset.tr===id));
+   index.replaceChildren();
+   const quests=members(id).sort((a,b)=>Number(ready(b))-Number(ready(a))||Number(status(b)==="active")-Number(status(a)==="active"));
+   for(const q of quests){
+     const b=btn(q.title,()=>show(q));b.dataset.q=q.id;
+     const tag=document.createElement("small");
+     tag.textContent=(state.maps?tr(q.traderId).name.split(" - ")[0]+" · ":"")+(q.isMain?"Główna":"Poboczna")+" · "+(ready(q)?"Do oddania":({active:"W toku",completed:"Ukończona"}[status(q)]||"Do przyjęcia"));
+     if(ready(q))tag.style.color="#71edbf";
+     if(partial42(q))mark42(tag);
+     b.prepend(tag);index.appendChild(b);
+   }
+   show(quests.find(q=>q.id===state.quest)||quests[0]);
+   index.scrollTop=index.querySelector('[aria-pressed="true"]')?.offsetTop||0;
+ }
+ for(const id of groups){
+   const qs=members(id),count=qs.filter(ready).length;
+   const label=state.maps?(MAPS[id]?.name||"Dowolna mapa"):tr(id).name.split(" - ")[0];
+   const b=btn(label+" · "+qs.length+(count?"  ✓ "+count:""),()=>choose(id));
+   if(qs.some(partial42))mark42(b);
+   b.dataset.tr=id;tabs.appendChild(b);
+ }
+ choose(state.id);
 }

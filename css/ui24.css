@@ -1,0 +1,111 @@
+.native24{display:none!important}.custom24{min-width:0;max-width:100%;width:auto;white-space:normal;text-align:left;overflow-wrap:anywhere}.popup24.gdrop-menu{display:block;position:fixed;right:auto;bottom:auto;z-index:2147483647;overscroll-behavior:contain;animation:none}.popup24 .gdrop-item:focus-visible{outline:2px solid #7dd3fc;outline-offset:-2px}
+body.hub24{perspective:none;overflow:hidden;height:100dvh}body.hub24::before{display:none}body.hub24 #game-container{max-height:calc(100dvh - 8px);overflow:auto;overscroll-behavior:contain;scroll-behavior:auto;box-shadow:0 0 16px #0008}body.hub24 .screen.active{overflow:visible;transform:none;animation:none}body.hub24 .offer17{content-visibility:auto;contain-intrinsic-size:auto 110px}body.hub24 .offer17 .art17 svg{filter:none}body.hub24 .offer17{border-left:3px solid var(--kind,#929ba8)}body.hub24 .art17{border-color:var(--kind,#929ba8);background:linear-gradient(140deg,color-mix(in srgb,var(--kind,#929ba8) 15%,#101b28),#0b131e)}
+.offer17[data-kind=weapon]{--kind:#d66b64}.offer17[data-kind=ammo]{--kind:#d6ac59}.offer17[data-kind=medical]{--kind:#62b88a}.offer17[data-kind=wear]{--kind:#649bd0}.offer17[data-kind=food]{--kind:#c9915e}.offer17[data-kind=electronics]{--kind:#a58ad9}.offer17[data-kind=quest]{--kind:#d284bc}
+
+/* 1.106.26 */
+body.hub24 #game-container,.sellscroll26,.panel.scroll:has(#stash-grid){scrollbar-gutter:stable}
+#hub-main .hub-top-row{grid-template-columns:clamp(128px,15vw,180px) minmax(0,1fr);align-items:stretch}
+#hub-status{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;align-content:center;font-variant-numeric:tabular-nums}
+#hub-status>div{border-left:2px solid #335378;padding:5px 10px;overflow-wrap:anywhere}
+#hub-status small,.index26 small{display:block;color:#9eb9d1;font:600 .78rem/1.5 system-ui;letter-spacing:.04em;margin-bottom:3px}
+#trader-desc .booth23{width:min(100%,clamp(238px,24vw,365px));aspect-ratio:2.2}
+#trader-desc .tpc-card{flex-wrap:wrap}
+#trader-desc .tpc-meta{flex:1 1 200px}
+#hub-trader.selling23 .inv-layout>.panel.scroll:has(#sell-grid){display:grid;grid-template-columns:minmax(210px,275px) minmax(0,max-content);gap:14px;justify-content:center;align-items:start;max-height:none;overflow:visible;width:fit-content!important;max-width:100%;margin:auto;flex:0 1 auto!important}
+.sellscroll26,#hub-trader.selling23 aside{max-height:58dvh;overflow:auto;min-width:0;overscroll-behavior:contain}
+#hub-trader #sell-info{min-width:0;max-width:none;overflow-wrap:anywhere}
+#sell-info .btn-row{flex-direction:column;align-items:stretch}
+#sell-info button{white-space:normal;width:100%;margin:0}
+#sell-grid,#stash-grid{isolation:isolate}
+:is(#sell-grid,#stash-grid) .item,:is(#sell-grid,#stash-grid) .item *{animation:none!important;transition:none!important;filter:none!important;backdrop-filter:none!important}
+:is(#sell-grid,#stash-grid) .item:not(:hover):not(.selected){box-shadow:none!important;text-shadow:none!important}
+:is(#sell-grid,#stash-grid) .it-icon{content-visibility:auto;contain:layout paint}
+.panel.scroll:has(#stash-grid),.sellscroll26{contain:paint;scroll-behavior:auto!important;backdrop-filter:none!important}
+.board26{display:grid;grid-template-columns:minmax(195px,31%) minmax(0,1fr);gap:12px;padding:12px;background:linear-gradient(115deg,#102337,#080f1c);border:1px solid #2e506b;border-radius:10px;min-width:0}
+.tabs26{display:flex;flex-wrap:wrap;gap:6px;grid-column:1/-1}
+.tabs26:empty{display:none}
+.index26,.detail26{max-height:51dvh;overflow:auto;position:relative;min-width:0;scrollbar-gutter:stable}
+.orders16 .board26>:is(.index26,.detail26){max-height:36dvh}
+.orders16[open] .trader-quests-list{max-height:none;grid-template-columns:minmax(0,1fr)}
+.board26 :is(.tabs26,.index26) button{font:600 .9rem/1.35 system-ui;letter-spacing:0;text-transform:none;text-align:left;background:#0a1422;border:1px solid #28465c;padding:8px 11px;margin:0;width:auto;white-space:normal;overflow-wrap:anywhere}
+.board26 .index26 button{width:100%;margin-bottom:5px}
+.board26 :is(.index26,.tabs26) button:is([aria-pressed=true],:hover){background:#153552;border-color:#55c2eb;box-shadow:inset 3px 0 #72dafa;color:#fff}
+.path26{border-left:2px solid #386884;padding:0 0 18px 18px;margin-left:9px}
+.path26 h3{margin:0 0 9px;color:#a6e3ff;font-size:1rem}
+.path26 h3:before{content:"";display:inline-block;width:10px;height:10px;border-radius:50%;background:#79dafa;box-shadow:0 0 10px #52bcff;margin:0 14px 0 -24px}
+.path26 small{color:#98b2ca;margin-left:6px}
+.path26 .routes21 button{width:100%;white-space:normal;overflow-wrap:anywhere;line-height:1.35}
+.path26 .routes21 .locked21{background:#171c28;border-style:dashed}
+@media(max-width:740px){
+ #hub-main .hub-top-row,.board26,#hub-trader.selling23 .inv-layout>.panel.scroll:has(#sell-grid){grid-template-columns:minmax(0,1fr)}
+ #hub-status{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .board26 .index26,.orders16 .board26 .index26{max-height:21dvh}
+ #hub-trader.selling23 aside{max-height:30dvh}
+}
+
+/* 1.106.27 — pokład */
+#hub-main .hub-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px 14px}
+#hub-main .hub-grid button{margin:0;white-space:normal;overflow-wrap:anywhere;line-height:1.28;min-height:46px;transition:background-color .18s,border-color .18s,box-shadow .18s}
+#hub-main .hub-grid button:hover{border-color:#76dfeb;box-shadow:inset 3px 0 #7ae1ef,0 0 12px #61cfff16}
+#hub-main :is(#btn-hub-docs,#btn-hub-log){flex:2 1 0!important;min-width:min(42%,130px)!important}
+#hub-main .hub-row-menu{grid-column:1/-1}
+#hub-main .hub-row-menu button{min-height:36px;flex:1 1 0!important}
+#hub-main #btn-hub-raid{background:linear-gradient(108deg,#13465c,#0b2338);border-color:#49aabd;color:#dbfaff}
+#hub-main #deckBtn{background:linear-gradient(106deg,#103737,#0c212f);color:#89efd2;border-color:#337977}
+#hub-main #hub-status{position:relative;isolation:isolate;overflow:hidden;grid-template-columns:1.1fr .8fr 1.5fr;gap:12px 5px;padding:clamp(12px,2vw,26px);background:linear-gradient(115deg,#081828,#091321 70%,#1d334c);border-color:#284660}
+#hub-status .fuel27{grid-column:span 2}
+#hub-status>div{border-color:var(--ink);color:var(--ink);text-shadow:0 1px 5px #030816}
+#hub-status strong{font:650 clamp(.96rem,1.22vw,1.28rem)/1.4 "Chakra Petch",system-ui}
+#hub-status small{text-transform:uppercase;letter-spacing:.11em}
+.meter27{height:5px;border-radius:4px;overflow:hidden;background:#48647b54;margin-top:8px}
+.meter27 i{display:block;height:100%;background:var(--ink);border-radius:4px;transform-origin:left}
+.fuel27 .meter27 i{background:linear-gradient(90deg,#96d48d,#49b9dc)}
+#hub-status:before,#hub-status:after{content:"";position:absolute;z-index:-1;pointer-events:none}
+#hub-status:after{width:75%;aspect-ratio:1;border-radius:50%;top:53%;right:-31%;background:radial-gradient(ellipse at 35% 20%,#2d627c38,#071425 54%);box-shadow:0 -1px 2px #a5eaff99,0 -5px 25px #50adfe33,inset 0 9px 22px #65bef855}
+#hub-status:before{inset:-40px;background:radial-gradient(1px 1px at 20% 27%,#e0f9ff,transparent) 0 0/79px 71px,radial-gradient(1.4px 1.4px at 65% 62%,#83cfff,transparent) 0 0/131px 107px;opacity:.55}
+#ship27{letter-spacing:.1em;font-variant-numeric:tabular-nums}
+.switchbar27{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;grid-column:1/-1;color:#9eb9d1}
+.board26 button.switch27{display:grid;grid-template-columns:1fr 1fr;width:min(100%,264px);padding:4px;margin:0;position:relative;border:1px solid #335571;background:#06111e;border-radius:24px;isolation:isolate}
+.switch27 span{padding:6px;color:#90aec5;font:600 .85rem/1.2 system-ui;letter-spacing:.03em;text-transform:none}
+.switch27[aria-checked=true] span:last-child,.switch27[aria-checked=false] span:first-child{color:#d9fffa}
+.switch27:before{content:"";position:absolute;inset:4px auto 4px 4px;width:calc(50% - 4px);border-radius:20px;background:#19545e;box-shadow:inset 0 0 0 1px #54cec4;z-index:-1;transform-origin:center}
+.switch27[aria-checked=true]:before{transform:translateX(100%)}
+.board26 .tabs26 button{border-radius:6px;padding:7px 10px}
+.board26 .tabs26{padding-bottom:10px;border-bottom:1px solid #30445c}
+.ecru27{padding:12px 16px;margin:10px 0;color:#a8e1db;border-left:2px solid #50b6ad;line-height:1.55;background:#12313a75}
+@media(min-width:741px){#hub-main .hub-top-row{grid-template-columns:156px minmax(0,1fr)}}
+@media(max-width:740px){#hub-main .hub-grid{grid-template-columns:minmax(0,1fr)}#hub-main #hub-status{grid-template-columns:1fr 1fr}#hub-status .fuel27{grid-row:1}#hub-status>div:last-child{grid-column:span 2}}
+@keyframes drift27{to{transform:translate3d(35px,15px,0)}}
+@keyframes enter27{from{opacity:.42;transform:translateY(5px)}}
+@keyframes fill27{from{transform:scaleX(0)}}
+@keyframes slide27{from{transform:translateX(0)}to{transform:translateX(100%)}}
+@media(prefers-reduced-motion:no-preference){
+ #hub-main.active #hub-status:before{animation:drift27 42s linear infinite alternate}
+ #hub-main.active .meter27 i{animation:fill27 .48s ease-out}
+ #hub-main.active .hub-grid>*,.board26 .index26 button,.board26 .detail26>*,#deck11[open] .deckBody>section,.ecru27{animation:enter27 .21s ease-out}
+ #hub-main.active .hub-grid>:nth-child(n+5){animation-duration:.36s}
+ .board26 .tabs26 button,.board26 .index26 button{transition:background .16s,border-color .16s}
+ .board26.swapped27 .switch27:before{animation:slide27 .22s ease-out}
+ .board26.swapped27 .switch27[aria-checked=false]:before{animation-direction:reverse}
+}
+.deckCabin .note27{font-style:italic;line-height:1.45;color:#abd4d6;border-left:2px solid #488b92;padding-left:10px}
+
+#hub-main .hub-top-row{display:grid;gap:10px}
+#hub-main .art.portrait{
+ position:relative;width:100%;height:auto;min-height:154px;padding:0;overflow:hidden;
+ border:1px solid #284660;border-radius:var(--radius,8px);
+ background:radial-gradient(ellipse at 48% 46%,#234965,#081828 75%),#091321;
+}
+#hub-main .hub-portrait-cv{display:block;position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+@media(min-width:741px){#hub-main .hub-top-row{grid-template-columns:clamp(162px,13vw,208px) minmax(0,1fr)}}
+@media(max-width:740px){#hub-main .hub-top-row{grid-template-columns:minmax(0,1fr)}}
+.handoff41{display:flex;align-items:center;gap:5px 9px;flex-wrap:wrap;background:#112437;border-left:2px solid #ffb268;padding:6px 9px;border-radius:4px;color:#99e7ce}
+.handoff41 b{color:#ffd297;flex:1 1 125px;overflow-wrap:anywhere}
+.handoff41 svg{display:block;width:24px;height:24px}
+.handoff41 button.sm{margin:0;width:auto;border-color:#68cbb8;color:#adffed;padding:6px 12px}
+#hub-main .partial42,.board26 .partial42,#trader-tabs .partial42{
+ display:inline-grid;place-items:center;vertical-align:middle;margin-inline-start:.42em;
+ width:14px;height:14px;border:1px solid #ffc777a8;border-radius:50%;
+ font:800 11px/1 system-ui;letter-spacing:0;color:#ffcf80;background:#322618;
+ text-shadow:none;flex:none
+}

@@ -18,11 +18,12 @@
   function shown() { return !!(pin.top || hover.top || pin.right || hover.right); }
 
   function apply() {
-    const wasOpen = shown();
+    const wasOpen = !body.classList.contains("peek-top-off") || !body.classList.contains("peek-right-off");
     body.classList.toggle("peek-top-off", !(pin.top || hover.top));
     body.classList.toggle("peek-right-off", !(pin.right || hover.right));
     if (!wasOpen && shown()) walked = 0; // nowo otwarte: licznik odległości od zera
-    setTimeout(() => { if (typeof fitRaidScreenSoon === "function") fitRaidScreenSoon(); }, 340);
+    document.getElementById("telemetry25").inert=!(pin.top||hover.top);
+    document.querySelector(".raid-right").inert=!(pin.right||hover.right);
     armIdle();
   }
 
@@ -47,10 +48,13 @@
   }
   requestAnimationFrame(walkTick);
 
+  // Po schowaniu panele nie wracają, dopóki kursor nie opuści ich strefy (inaczej kursor leżący na plecaku otwierał go z powrotem)
+  let suppressed = false;
   function hideAll() {
-    if (locked) return;
+    if (locked || !shown()) return;
     pin.top = pin.right = false;
     hover.top = hover.right = false;
+    suppressed = true;
     apply();
   }
 
@@ -67,7 +71,7 @@
 
   // Dotknięcie paneli (plecak, wyposażenie, nagłówek, terminal) odnawia czas bezczynności
   function touchedPanel(t) {
-    return !!(t && t.closest && t.closest(".raid-right, .raid-head, #log, .peek-tab"));
+    return !!(t && t.closest && t.closest(".raid-right, #telemetry25, #log, .peek-tab"));
   }
   document.addEventListener("pointerdown", (e) => { if (touchedPanel(e.target)) resetWalk(); });
   document.addEventListener("keydown", (e) => { if (touchedPanel(e.target)) resetWalk(); });
@@ -82,23 +86,23 @@
     if (e.target.closest && e.target.closest("#raid-screen")) hideAll();
   });
 
-  document.addEventListener("mousemove", (e) => {
-    const head = document.querySelector(".raid-head");
-    const right = document.querySelector(".raid-right");
-    const hb = head ? head.getBoundingClientRect() : null;
-    const rb = right ? right.getBoundingClientRect() : null;
-    const topEdge = hb && hb.height > 0 ? hb.bottom + 10 : 10;
-    const nowTop = e.clientY <= topEdge;
-    const rightEdge = rb && rb.width > 0 ? rb.left - 24 : window.innerWidth - 10;
-    const nowRight = e.clientX >= rightEdge;
-    if (nowTop !== hover.top || nowRight !== hover.right) {
-      hover.top = nowTop; hover.right = nowRight; apply();
-    }
-  });
-  document.addEventListener("mouseleave", () => { hover.top = false; hover.right = false; apply(); });
+  let leaveTimer;
+  document.addEventListener("mousemove", e=>{
+    const overTop=!!e.target.closest?.("#telemetry25,#peek-top");
+    const overRight=!!e.target.closest?.(".raid-right,#peek-right");
+    const top=overTop||(!overRight&&e.clientY<=10);
+    const right=overRight||(!overTop&&e.clientX>=innerWidth-10);
+    if(suppressed){ if(!top&&!right) suppressed=false; else return; }
+    if(!top&&!right&&leaveTimer)return;
+    clearTimeout(leaveTimer);leaveTimer=null;
+    if(top===hover.top&&right===hover.right)return;
+    const commit=()=>{leaveTimer=null;hover.top=top;hover.right=right;apply()};
+    if(top||right)commit();else leaveTimer=setTimeout(commit,135);
+  },{passive:true});
+  document.addEventListener("mouseleave", () => { clearTimeout(leaveTimer);leaveTimer=null;suppressed=false;hover.top = false; hover.right = false; apply(); });
 
-  document.getElementById("peek-top").addEventListener("click", () => { pin.top = !pin.top; apply(); });
-  document.getElementById("peek-right").addEventListener("click", () => { pin.right = !pin.right; apply(); });
+  document.getElementById("peek-top").addEventListener("click", () => { pin.top = !pin.top; suppressed = false; apply(); });
+  document.getElementById("peek-right").addEventListener("click", () => { pin.right = !pin.right; suppressed = false; apply(); });
 
   apply();
 })();

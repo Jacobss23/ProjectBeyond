@@ -15,8 +15,9 @@ function r10Spot(min,avoid=[]){
  }
 }
 function r10Patrol(a,b){
+ if(!canPatrol28())return;
  const room=V2C.rooms[raid.node]??={enemies:[]};
- const id=raidMapKey()==='tau_f_bastion'?'choir_kantor':'vega_soldier',e=ENEMIES[id];
+ const id=['tau_e_colony','tau_f_bastion'].includes(raidMapKey())?'choir_kantor':'vega_soldier',e=ENEMIES[id];
  const scale=diffMultFor(MAP.tier)||1,hp=Math.round(e.hp*scale*1.45);
  for(const p of [a,b])room.enemies.push({...p,id,name:'Elita • '+e.name,hp,maxHp:hp,r:13,elite:true,
   dmg:v2dScaleDmg(e.dmg.map(d=>Math.round(d*scale))),acc:e.acc,behaviour:'shooter',mech:{...V2C_MECH[id]},
@@ -65,7 +66,7 @@ function r10Tick(dt){
  if(s.node===MAP.start||node.extract||node.keyLock||ENEMIES[node.enemy?.id||node.enemy]?.boss||v2cRoomEnemies().some(e=>e.boss))return;
  if(s.age<.5||t<(R10.next||0))return;
  R10.next=t+.6;
- if(s.patrol&&s.age>=4){
+ if(s.patrol&&s.age>=4&&canPatrol28()){
    const a=r10Spot(380,[s.patient,s.box]),b=a&&r10Spot(350,[a,s.patient,s.box]);
    if(a&&b){r10Patrol(a,b);s.patrol=false;R10.next=t+3.1;}
  }else if(s.drop){
@@ -110,7 +111,7 @@ function r10Model(c,en,t,bob,br,col){
  const choir=/choir/.test(en.id),animal=/tau_fox|szczur|ecruwol|kornik|drapowiec/.test(en.id);
  const heavy=/brute|heavy/.test(en.id),ranged=en.behaviour==='shooter',step=Math.sin(11*t+en.x*.08)*(en.aware?2.3:.45);
  const dark='#09141e',accent=en.flash>0?'#fff':en.elite?'#ffbf57':col;
- c.save();c.translate(en.x,en.y+bob*.45);c.rotate(Math.atan2(V2D.y-en.y,V2D.x-en.x));
+ c.save();c.translate(en.x,en.y+bob*.45);c.rotate(en.face29 ?? idleAngle29(en));
  const scale=br/10*(heavy?1.14:1);c.scale(scale,scale*(1+(en.squash||0)));
  c.lineJoin='round';c.lineWidth=1.1;c.strokeStyle=dark;
  function plate(color,...a){
@@ -170,23 +171,29 @@ function r10Hud(c,W,H){
  const energy=Math.round(((save.hunger??100)+(save.thirst??100))/2);
  function box(color,x,y,w,h){c.fillStyle=color;c.fillRect(x,y,w,h);}
  function label(color,text,x,y,max=250){c.fillStyle=color;c.fillText(text,x,y,max);}
- c.save();c.translate(W/2-145,H-40);
- box('#04101bdf',0,-23,290,22);c.textAlign='center';c.font='bold 13px sans-serif';
+ c.save();
+ const hudScale=Math.min(.91,(W-12)/290);
+ c.translate(W/2,H-7);c.scale(hudScale,hudScale);c.translate(-145,-33);
+ c.shadowColor="#000";c.shadowBlur=2;
+ c.textAlign='center';c.font='bold 13px sans-serif';
  label('#e3eff7',MAP.nodes[raid.node]?.name||raid.node,145,-8,278);
  c.textAlign='left';c.font='bold 11px monospace';
- box('#04101bd9',0,0,290,33);
+ c.shadowBlur=0;
+ c.fillStyle='rgba(2,12,23,.44)';c.strokeStyle='rgba(160,218,248,.26)';
+ c.beginPath();if(c.roundRect)c.roundRect(0,0,290,33,8);else c.rect(0,0,290,33);c.fill();c.stroke();
+ box('#a2cde950',134,7,1,19);c.shadowBlur=2;
  for(const [i,name,value,k,color] of [[0,'HP',raid.hp,raid.hp/raidMaxHp(),'#67e2bc'],[1,'KON',energy,energy/100,'#9cc9fa']]){
    const u=10+64*i;label(k<.3?'#ff8277':color,name+' '+value,u,16,56);
    box('#344256',u,22,55,3);box(k<.3?'#ff6558':color,u,22,55*k,3);
  }
- const ink='#adbece';
+ const ink='#e1ecf5';
  if(w.ammo){
    const l=w.category==='pistol'?15:25;
    box(ink,142,12,l,5);box(ink,144,17,4,6);box(ink,142+l,13,5,2);
    if(l>15){box(ink,154,17,4,5);box(ink,150,9,7,2);}
  }else if(w.name==='Pięści'){for(let i=0;i<4;i++)box(ink,146+i*4,11+i%2,3,10);}
  else{box(ink,142,16,9,3);box(ink,152,13,14,6);box(ink,166,13,4,3);}
- label(ink,w.name,177,20,78);label(ammo===0?'#ff7169':typeof ammo==='number'&&ammo<=5?'#ffcb59':'#fff',ammo,260,20,27);c.restore();
+ label(ink,w.name,177,20,78);c.font='bold 13px monospace';label(ammo===0?'#ff7169':typeof ammo==='number'&&ammo<=5?'#ffcb59':'#fff',ammo,260,20,27);c.restore();
  c.textAlign='center';
  if(r10Near(raid.events10?.patient))label('#ffe5ab','[Shift+H] Podaj bandaż',Math.min(W-64,Math.max(64,x)),Math.max(22,y-45));
  const hit=R10.hit;
@@ -216,4 +223,9 @@ function r10Hud(c,W,H){
    c.restore();
  }
  c.restore();
+}
+
+function canPatrol28(){
+ const id=MAP.nodes[raid.node]?.enemy?.id;
+ return (!id||ENEMIES[id]?.strain==="human")&&!(V2C.rooms[raid.node]?.enemies||[]).some(e=>!e.human);
 }
