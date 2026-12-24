@@ -9,6 +9,12 @@ function armProfile(id,mods={},moving=""){
  const bolt=(x,y)=>c(x,y,4,edge)+r(x-2,y,4,.5,black);
  const part=(name,art)=>`<g tabindex="0" role="img" aria-label="${name}">${art}</g>`;
  const guns={
+ gun48_5:[579, 518, "#6bffff", "LUX", "cell heavy reflex"],
+ gun48_4:[710, 504, "#ffc864", "PRX", "scope bipod"],
+ gun48_3:[606, 492, "#89bffa", "BOR", "ring"],
+ gun48_2:[484, 411, "#ce9efb", "Z9", "wire reflex"],
+ gun48_1:[510, 408, "#e4a775", "K12", "pump wire"],
+ gun48_0:[418, 360, "#89dabc", "P6", "short"],
  kest9:[393,354,"#63d5ce","K–9","short"],
  iskra9:[468,395,"#eb995d","ISK","wire"],
  dok12:[560,430,"#c1ad88","D–12","pump"],

@@ -456,6 +456,11 @@ function bestArmor(cont) {
 }
 
 // Akcelerator AX (slot Akcelerator): tylko do broni palnej o niskim tierze (wartość < 1500)
+function axCompatible49(s){
+ const slot=s?.equipped?.ranged;
+ const w=ITEMS[slot?.id||slot];
+ return !!w?.ammo && (w.value||0)<1500;
+}
 function activeAccelerator(w) {
   const m = typeof save !== "undefined" && save && save.equipped ? save.equipped.mod : null;
   const id = m ? (typeof m === "string" ? m : m.id) : null;
@@ -612,9 +617,7 @@ function equipItem(s, itemId, slot, fromCont, inst) {
   if (slot === "backpack" && it.type === "backpack") valid = true;
   if (slot === "helmet" && it.type === "helmet") valid = true;
   if (slot === "mod" && it.type === "mod") { // akcelerator tylko przy założonej broni palnej o niskim tierze
-    const rid = s.equipped.ranged ? (typeof s.equipped.ranged === "string" ? s.equipped.ranged : s.equipped.ranged.id) : null;
-    const rw = rid && ITEMS[rid];
-    valid = !!(rw && rw.ammo && (rw.value || 0) < 1500);
+    valid = axCompatible49(s);
   }
 
   if (!valid) return false;

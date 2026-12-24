@@ -41,7 +41,7 @@ function qjTasks(q, mapKey) {
   });
   if(q.task?.map===mapKey){
     const done=!!(save.taskDone?.[q.id]||raid.flags?.[q.id]);
-    tasks.push({text:q.task.label+" · "+MAPS[mapKey].nodes[q.task.node].name,cur:+done,need:1,done});
+    tasks.push({text:(done?"": "[T] ")+q.task.label+" · "+MAPS[mapKey].nodes[q.task.node].name,cur:+done,need:1,done});
   }
   if (q.mustExtract === mapKey) {
     const done = !!(save.questExtract || {})[q.id];
@@ -70,34 +70,50 @@ let qjOpen = false;
 function renderQJournal() {
   const body = document.getElementById("qj-body");
   if (!body || typeof save === "undefined" || !save || !raid) return;
-  const mapKey = params.get("map") || raid.map || "tutorial";
+  const mapKey = raidMapKey();
   const mapEl = document.getElementById("qj-map");
   if (mapEl) mapEl.textContent = (MAPS[mapKey] && MAPS[mapKey].name) || mapKey;
   const entries = (typeof QUESTS !== "undefined" ? QUESTS : [])
     .filter((q) => save.quests && save.quests[q.id] === "active")
     .map((q) => ({ q, tasks: qjTasks(q, mapKey) }))
     .filter((e) => e.tasks.length);
+  if(save.radio23&&!raid.testMode){
+    const q=radioQuest23(save.radio23);
+    if(q.task.map===mapKey)entries.unshift({q,tasks:qjTasks(q,mapKey)});
+  }
+  let hint="";
+  if(MAP.tutorial&&MAP.repair){
+    const {route,rows}=marsJournal47();
+    hint=route;
+    entries.unshift({q:{title:"Uruchom statek"},tasks:rows.map(([text,done])=>({text,done,cur:+done,need:1}))});
+  }
+  const room=MAP.nodes[raid.node].name;
+  for(const e of entries){
+    e.here=e.tasks.some(t=>!t.done&&t.text.endsWith(" · "+room));
+    e.done=e.tasks.filter(t=>t.done).length;
+  }
+  entries.sort((a,b)=>Number(b.here)-Number(a.here)||Number(a.done===a.tasks.length)-Number(b.done===b.tasks.length));
   if (!entries.length) {
     qjSet(body, '<div class="qj-empty">Brak zadań do wykonania na tej mapie.</div>');
     return;
   }
-  qjSet(body, entries.map((e, i) => `
-    <section class="qj-quest" style="animation-delay:${i * 70}ms">
-      <div class="qj-qtitle">${e.q.title}</div>
-      <div class="qj-qsrc">${qjTraderName(e.q)}${e.q.isMain ? " · GŁÓWNE" : ""}</div>
-      ${e.tasks.map((t) => `
-        <div class="qj-task ${t.done ? "done" : ""}">
-          <span class="qj-box">${t.done ? "✓" : ""}</span>
-          <span class="qj-ttext">${t.text}</span>
-          <span class="qj-prog">${t.need > 1 ? `${t.cur}/${t.need}` : ""}</span>
-        </div>`).join("")}
+  const esc=v=>String(v).replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;");
+  const left=entries.reduce((n,e)=>n+e.tasks.length-e.done,0);
+  qjSet(body,`<div class="where47">${esc(room)} <b>Pozostało: ${left}</b></div>`+
+    (hint?`<p class="route47">${esc(hint)}</p>`:"")+entries.map(e=>`
+    <section class="card47 ${e.here?"here47":""}">
+      <small>${e.here?"TU · ":""}${esc(qjTraderName(e.q)|| (e.q.task?"Radio":"Mars"))}${e.q.isMain?" · Główne":""}</small>
+      <strong>${esc(e.q.title)}</strong>
+      <progress value="${e.done}" max="${e.tasks.length}"></progress>
+      ${e.tasks.map(t=>`<div class="line47 ${t.done?"ok47":""}"><b>${t.done?"✓":"○"}</b><span>${esc(t.text)}</span><b>${t.need>1?t.cur+"/"+t.need:""}</b></div>`).join("")}
+      ${e.q.task&&raid.flags?.[e.q.id]&&!save.taskDone?.[e.q.id]?"<small>Ewakuuj się, by zachować postęp.</small>":""}
     </section>`).join(""));
 }
 // Przebudowa listy tylko przy zmianie treści (co 800 ms odświeżania nie miga)
 function qjSet(body, html) {
   if (body.dataset.sig === html) return;
   body.dataset.sig = html;
-  body.innerHTML = html;
+  const y=body.scrollTop;body.innerHTML=html;body.scrollTop=y;
 }
 
 function toggleQJournal(force) {
@@ -105,6 +121,7 @@ function toggleQJournal(force) {
   const btn = document.getElementById("qj-toggle");
   if (!panel) return;
   qjOpen = typeof force === "boolean" ? force : !qjOpen;
+  fx47(qjOpen?"open":"close");
   panel.classList.toggle("open", qjOpen);
   panel.setAttribute("aria-hidden", String(!qjOpen));
   if (btn) btn.classList.toggle("active", qjOpen);
@@ -112,6 +129,7 @@ function toggleQJournal(force) {
 }
 
 document.addEventListener("keydown", (e) => {
+  if(e.repeat)return;
   if (e.target && (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA")) return;
   if (e.key === "j" || e.key === "J") toggleQJournal();
   if (e.key === "Escape" && qjOpen) toggleQJournal(false);

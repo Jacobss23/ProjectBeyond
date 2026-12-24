@@ -53,14 +53,31 @@ function v2lEnsureRoom(nodeId, obs) {
     rollHiddenContainerLoot().forEach((r) => addToContainer(store[hk].cont, r.id, r.qty, { found: true }));
   }
   raid.found = raid.found || {};
-  found.forEach((r) => {
-    raid.found[r.id] = (raid.found[r.id] || 0) + r.qty;
-    if (!cands.length) { addGround(nodeId, [r]); return; }
-    const o = cands[Math.floor(Math.random() * cands.length)];
-    const key = v2lKey(o);
-    if (!store[key]) store[key] = { cont: newContainer(8, 2, true), o: { type: o.type, x: o.x, y: o.y, w: o.w, h: o.h }, looted: false };
-    addToContainer(store[key].cont, r.id, r.qty, { found: true });
+  // Rozdziel istniejącą pulę na partie, potem uzupełnij drobnymi częściami.
+  const bins=cands.filter(o=>!store[v2lKey(o)]);
+  for(let i=bins.length-1;i>0;i--){const j=randInt(0,i);[bins[i],bins[j]]=[bins[j],bins[i]]}
+  const batch=Math.min(bins.length,Math.ceil(found.length/(MAP.tutorial?1:2.5)));
+  const record=(id,n)=>raid.found[id]=(raid.found[id]||0)+n;
+  found.forEach((r,i)=>{
+    record(r.id,r.qty);
+    if(!batch){addGround(nodeId,[r]);return}
+    const o=bins[i%batch],key=v2lKey(o);
+    const e=store[key]??={cont:newContainer(8,2,true),o:{type:o.type,x:o.x,y:o.y,w:o.w,h:o.h},looted:false};
+    const left=addToContainer(e.cont,r.id,r.qty,{found:true});
+    if(left)addGround(nodeId,[{...r,qty:left}]);
   });
+  if(!MAP.tutorial)for(const o of bins.slice(0,batch)){
+    const c=store[v2lKey(o)].cont;
+    const pool=/terminal|konsola|serwer|generator/.test(o.type)?[0,2,3,6]:/broń|amunicji|kontener/.test(o.type)?[1,5,6,7]:[0,1,2,3,4,5,6,7];
+    const roll=Math.random(),target=roll<.19?1:roll<.72?2:roll<.95?3:4;
+    for(let i=0;i<2&&c.items.length<target;i++){
+      let id="part48_"+pool.splice(randInt(0,pool.length-1),1)[0];
+      const choices=/terminal|konsola|serwer|generator/.test(o.type)?[3,5,6,8]:/broń|amunicji|kontener/.test(o.type)?[1,4,6,9]:[0,1,2,3];
+      const j=Math.random(),alt="part49_"+choices[j<.48?0:j<.8?1:j<.96?2:3];
+      if(Math.random()<.30&&!c.items.some(it=>it.id===alt)&&itemLootTier(ITEMS[alt])<=MAP.tier)id=alt;
+      if(!addToContainer(c,id,1,{found:true}))record(id,1);
+    }
+  }
   r8Bonus(store,cands);
   raid.searched[nodeId] = true;
 }
@@ -130,7 +147,7 @@ function v2lInteract() {
   const near = v2lNearest();
   if (!near) { log("Podejdź do mebla z poświatą, żeby go przeszukać.", "tip"); return true; }
   const e = v2lStore(raid.node)[near.key];
-  if (!e.cont.items.length) { log("Ten mebel jest pusty.", "tip"); return true; }
+  if (!e.cont.items.length) { fx47("empty");log("Ten mebel jest pusty.", "tip"); return true; }
   r8Search(e,near);
   return true;
 }
@@ -164,7 +181,7 @@ function v2lOpen(key) {
   const e = store && store[key];
   if (!e || !e.cont.items.length) return;
   if (!e.looted) { e.looted = true; if (typeof grantSkillXp === "function") { grantSkillXp(save, "przeszukiwanie", 15); grantSkillXp(save,"percepcja",10); } }
-  V2L.open = { key, node: raid.node, o: e.o };
+  fx47("unlock");V2L.open = { key, node: raid.node, o: e.o };
   lootPanel19(e,false);
   V2L.view = mountGrid(V2L.win.querySelector(".v2l-grid"), e.cont, {
     fitRows: true,
@@ -199,8 +216,9 @@ function v2lTakeAll() {
   if (!V2L.open || !V2L.view) return false;
   const store = v2lStore(V2L.open.node);
   const e = store && store[V2L.open.key];
+  const before=e?.cont.items.length;
   if (e) [...e.cont.items].forEach((inst) => quickMove(V2L.view, bagView, inst));
-  const left = e ? e.cont.items.length : 0;
+  const left = e ? e.cont.items.length : 0; if(left<before)fx47("pack");else if(left)fx47("empty");
   if (left) log("Nie wszystko zmieściło się w plecaku.", "warn");
   v2lClose();
   render();

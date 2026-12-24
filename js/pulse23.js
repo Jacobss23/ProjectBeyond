@@ -100,6 +100,7 @@ function combatEvent23(e,room,dt){
  creep23(e,a,43*dt);
  return true;
  }
+ if(e.duel23>0&&Math.hypot(e.x-V2D.x,e.y-V2D.y)<105&&r8Clear(e.x,e.y)){e.duel23=0;e.aware=true;return false}
  if(e.carriesKey||!(e.duel23>0)||room.alerted||e.aware)return false;
  const other=room.enemies.find(t=>t!==e&&!t.carriesKey&&t.alive&&t.duel23>0);
  if(!other)return false;
@@ -107,7 +108,7 @@ function combatEvent23(e,room,dt){
  const dx=other.x-e.x,dy=other.y-e.y;
  if(Math.hypot(dx,dy)>(e.human?360:40)||!r8Clear(e.x,e.y,other.x,other.y))creep23(e,Math.atan2(dy,dx),110*dt);
  else if((e.cool-=dt)<=0){
- e.trace28={x:other.x,y:other.y,until:R8.t+.08};e.cool=.7;other.flash=.14;other.hp-=Math.max(3,Math.round(other.maxHp*.23));
+ e.trace28={x:other.x,y:other.y,until:R8.t+.08};e.cool=.7;other.flash=.14;other.hp-=Math.max(3,Math.round(other.maxHp*(other.id==="unit48_0"?.06:.23)));
  fxSpark(other.x,other.y,"#ffc778",6);gunSound(e.human?170:85,.11,.05,e.x);
  if(other.hp<=0){other.alive=false;other.dying=.5;addToContainer(r8Corpse(other),"bandage",1)}
  }

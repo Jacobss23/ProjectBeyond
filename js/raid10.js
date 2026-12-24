@@ -108,7 +108,7 @@ function r10Pan(axis){
  return R10.focus?R10.focus*Math.max(-68,Math.min(68,(R10.boss[axis]-V2D[axis])*.24)):0;
 }
 function r10Model(c,en,t,bob,br,col){
- const choir=/choir/.test(en.id),animal=/tau_fox|szczur|ecruwol|kornik|drapowiec/.test(en.id);
+ const choir=/choir/.test(en.id),animal=fauna28.has(en.id)||/tau_fox|szczur|ecruwol|kornik|drapowiec/.test(en.id);
  const heavy=/brute|heavy/.test(en.id),ranged=en.behaviour==='shooter',step=Math.sin(11*t+en.x*.08)*(en.aware?2.3:.45);
  const dark='#09141e',accent=en.flash>0?'#fff':en.elite?'#ffbf57':col;
  c.save();c.translate(en.x,en.y+bob*.45);c.rotate(en.face29 ?? idleAngle29(en));
@@ -120,6 +120,9 @@ function r10Model(c,en,t,bob,br,col){
    c.closePath();c.fill();c.stroke();
  }
  function rect(color,x,y,w,h){c.fillStyle=color;c.fillRect(x,y,w,h);}
+ if(en.id==="unit48_0"){rect("#aa3921",-13,-13,15,26);rect("#ffbe65",-12,-11,3,22)}
+ if(en.id==="unit48_4"){rect("#396556",-16,-7,8,14);rect("#8dfde1",-14,-5,2,10)}
+ if(en.id==="unit48_9")for(const sign of [-1,1])plate("#d0b386",3,sign*4,9,sign*12,18,sign*9,8,sign*8);
  if(en.id==='tau_raven'){
    for(const side of [-1,1]){
      c.save();c.scale(1,side*(.8+.24*Math.sin(t*13)));

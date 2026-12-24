@@ -25,9 +25,9 @@ const TRADERS = [
     fixedPrices: { ax1: 350 },
     color: "#f59e0b", // Amber
         stock: {
-      0: ["ammo9", "ammo12", "kest9", "iskra9", "dok12", "pistol", "shotgun", "ax1", "ammo_plasma"],
-      1: ["ammo556", "revolver_magnum", "smg", "weapon_case"],
-      2: ["ammo762", "ammo_magnum", "sniper_dragoon", "plasma_carbine"],
+      0: ["gun48_0","gun48_1","ammo9", "ammo12", "kest9", "iskra9", "dok12", "pistol", "shotgun", "ax1", "ammo_plasma"],
+      1: ["gun48_2","gun48_3","ammo556", "revolver_magnum", "smg", "weapon_case"],
+      2: ["gun48_4","gun48_5","ammo762", "ammo_magnum", "sniper_dragoon", "plasma_carbine"],
     },
   },
   {

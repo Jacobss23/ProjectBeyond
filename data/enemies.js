@@ -1,5 +1,15 @@
 // === SEKCJA: WROGOWIE ===
 const ENEMIES = {
+ unit48_9:{"name": "Zakażony tur bazaltowy", "strain": "furia", "hp": 76, "dmg": [11, 15], "acc": 0.76, "xp": 38, "loot": "zombie", "rolls": 2, "verb": "atakuje", "cue48": 9},
+ unit48_8:{"name": "Zakażony ryś Helix", "strain": "pustka", "hp": 42, "dmg": [8, 12], "acc": 0.76, "xp": 21, "loot": "zombie", "rolls": 2, "verb": "atakuje", "cue48": 8},
+ unit48_7:{"name": "Zakażony skoczek Ecru", "strain": "furia", "hp": 24, "dmg": [4, 8], "acc": 0.76, "xp": 12, "loot": "zombie", "rolls": 2, "verb": "atakuje", "cue48": 7},
+ unit48_6:{"name": "Dezerter ochrony", "strain": "human", "hp": 58, "dmg": [5, 9], "acc": 0.76, "xp": 29, "loot": "raider", "rolls": 2, "verb": "strzela", "cue48": 6},
+ unit48_5:{"name": "Strzelec konwoju", "strain": "human", "hp": 72, "dmg": [10, 14], "acc": 0.76, "xp": 36, "loot": "raider", "rolls": 2, "verb": "strzela", "cue48": 5},
+ unit48_4:{"name": "Wolny ocalały", "strain": "human", "hp": 63, "dmg": [6, 10], "acc": 0.76, "xp": 31, "loot": "raider", "rolls": 2, "verb": "strzela", "cue48": 4},
+ unit48_3:{"name": "Szept • Zrośnięty", "strain": "pustka", "hp": 65, "dmg": [10, 14], "acc": 0.76, "xp": 32, "loot": "zombie", "rolls": 2, "verb": "atakuje", "cue48": 3},
+ unit48_2:{"name": "Szept • Nosiciel", "strain": "umysl", "hp": 47, "dmg": [7, 11], "acc": 0.76, "xp": 23, "loot": "zombie", "rolls": 2, "verb": "pluje", "cue48": 2},
+ unit48_1:{"name": "Szept • Drżący", "strain": "furia", "hp": 32, "dmg": [5, 9], "acc": 0.76, "xp": 16, "loot": "zombie", "rolls": 2, "verb": "atakuje", "cue48": 1},
+ unit48_0:{"name": "Komornik „Młot”", "strain": "human", "hp": 295, "dmg": [11, 15], "acc": 0.76, "xp": 165, "loot": "military", "rolls": 4, "verb": "strzela", "cue48": 0},
   // Podstawowe typy (Mars)
   zombie_walker: { name: "Pusty Szwendacz", strain: "pustka", hp: 32, dmg: [3, 6], acc: 0.6, xp: 12, loot: "zombie", rolls: 1, verb: "drapie i gryzie", statusOnHit: { type: "siniak", chance: 0.25 } },
   zombie_crawler: { name: "Pusty Pełzacz", strain: "pustka", hp: 20, dmg: [2, 5], acc: 0.7, xp: 9, loot: "zombie", rolls: 1, verb: "szarpie za nogi", statusOnHit: { type: "siniak", chance: 0.3 } },

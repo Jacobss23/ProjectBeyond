@@ -6,6 +6,7 @@ const LOOT = {
   ],
   // Posterunek Chóru: dużo amunicji, broni, pancerza, hełmów i plecaków
   choir_post: [
+    {id:"part49_7",w:1.5,min:1,max:1},
     { id: "junk_cassette", w: 2, min: 1, max: 1 },
     // Broń: pistolet to tylko ~1/5 broni (reszta: strzelby, SMG, karabiny, snajperka, broń biała)
     { id: "pistol", w: 4.36, min: 1, max: 1 },
@@ -48,6 +49,10 @@ const LOOT = {
     { id: "__valuable__", w: 3, min: 1, max: 1 },
   ],
   wreck: [
+    {id:"part49_5",w:2,min:1,max:1},
+    {id:"part49_2",w:3,min:1,max:1},
+    {id:"part49_0",w:4,min:1,max:1},
+    {id:"gun48_1",w:2,min:1,max:1},
     { id: "dok12", w: 1, min: 1, max: 1 },
     { id: "applechip", w: 2, min: 1, max: 1 },
     { id: "misttea", w: 2, min: 1, max: 1 },
@@ -73,6 +78,8 @@ const LOOT = {
     { id: "wrench", w: 4, min: 1, max: 1 },
   ],
   junk: [
+    {id:"part49_1",w:3,min:1,max:1},
+    {id:"part49_0",w:4,min:1,max:1},
     { id: "junk_broken_gauge", w: 4, min: 1, max: 1 },
     { id: "junk_chipped_mug", w: 4, min: 1, max: 1 },
     { id: "junk_spool", w: 4, min: 1, max: 1 },
@@ -92,6 +99,10 @@ const LOOT = {
     { id: "wrench", w: 4, min: 1, max: 1 },
   ],
   supply: [
+    {id:"part49_14",w:3,min:1,max:1},
+    {id:"part49_13",w:4,min:1,max:1},
+    {id:"part49_1",w:3,min:1,max:1},
+    {id:"gun48_0",w:2,min:1,max:1},
     { id: "kest9", w: 2, min: 1, max: 1 },
     { id: "applechip", w: 5, min: 1, max: 1 },
     { id: "misttea", w: 5, min: 1, max: 1 },
@@ -114,6 +125,7 @@ const LOOT = {
     { id: "ammo_crate", w: 3, min: 1, max: 1 },
   ],
   medical: [
+    {id:"part49_12",w:3,min:1,max:1},
     { id: "skinfilm", w: 5, min: 1, max: 1 },
     { id: "splint7", w: 3, min: 1, max: 1 },
     { id: "junk_cracked_lens", w: 2, min: 1, max: 1 },
@@ -130,6 +142,11 @@ const LOOT = {
     { id: "diagnostic_scanner", w: 4, min: 1, max: 1 },
   ],
   tech: [
+    {id:"part49_8",w:1.5,min:1,max:1},
+    {id:"part49_6",w:1.5,min:1,max:1},
+    {id:"part49_5",w:2,min:1,max:1},
+    {id:"part49_3",w:2,min:1,max:1},
+    {id:"part49_2",w:3,min:1,max:1},
     { id: "junk_cracked_lens", w: 2, min: 1, max: 1 },
     { id: "junk_cassette", w: 2, min: 1, max: 1 },
     { id: "junk_spool", w: 2, min: 1, max: 1 },
@@ -155,6 +172,11 @@ const LOOT = {
     { id: "card_dome", w: 1, min: 1, max: 1 },
   ],
   military: [
+    {id:"part49_10",w:1,min:1,max:1},
+    {id:"part49_9",w:1.5,min:1,max:1},
+    {id:"part49_6",w:1.5,min:1,max:1},
+    {id:"part49_4",w:2,min:1,max:1},
+    {id:"gun48_3",w:2,min:1,max:1},
     { id: "iskra9", w: 3, min: 1, max: 1 },
     { id: "dok12", w: 3, min: 1, max: 1 },
     { id: "junk_insignia", w: 2, min: 1, max: 1 },
@@ -233,6 +255,8 @@ const LOOT = {
     { id: "ancient_coin", w: 4, min: 1, max: 1 },
   ],
   raider: [
+    {id:"part49_4",w:2,min:1,max:1},
+    {id:"gun48_2",w:2,min:1,max:1},
     { id: "kest9", w: 3, min: 1, max: 1 },
     { id: "iskra9", w: 1, min: 1, max: 1 },
     { id: "dock_pack", w: 1, min: 1, max: 1 },
@@ -291,6 +315,7 @@ const LOOT = {
     { id: "circuit", w: 4, min: 1, max: 1 },
   ],
   titan_military: [
+    {id:"gun48_5",w:2,min:1,max:1},
     { id: "junk_insignia", w: 2, min: 1, max: 1 },
     { id: "junk_expired_pass", w: 2, min: 1, max: 1 },
     { id: "ammo556", w: 25, min: 10, max: 20 },
@@ -306,6 +331,12 @@ const LOOT = {
     { id: "helmet_heavy", w: 1, min: 1, max: 1 },
   ],
   vault_rare: [
+    {id:"part49_11",w:0.5,min:1,max:1},
+    {id:"part49_10",w:1,min:1,max:1},
+    {id:"part49_8",w:1.5,min:1,max:1},
+    {id:"part48_9",w:2,min:1,max:1},
+    {id:"part48_8",w:2,min:1,max:1},
+    {id:"gun48_4",w:2,min:1,max:1},
     { id: "ruby_shard", w: 4, min: 1, max: 1 },
     { id: "ancient_coin", w: 5, min: 1, max: 1 },
     { id: "lunar_pearl", w: 2, min: 1, max: 1 },

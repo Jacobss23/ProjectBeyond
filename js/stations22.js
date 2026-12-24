@@ -75,7 +75,7 @@ function beginStation22(q){
   const p=V2D.port22,dx=p.x-V2D.x,dy=p.y-V2D.y,len=Math.hypot(dx,dy)||1;
   V2D.face={x:dx/len,y:dy/len};V2D.keys={};V2D.vx=V2D.vy=0;
   Object.assign(V2C,{held:false,queued:false,mHeld:false,tap:0});
-  gunSound(260,.16,.06,V2D.x);
+  fx47("attach");
  }
  log("Podłączanie interfejsu • "+q.title,"tip");
  t.state.timers.push(setTimeout(()=>{
@@ -86,7 +86,7 @@ function beginStation22(q){
 }
 function exitStation22(ok=false){
  if(!raid.terminal?.station22)return;
- const d=document.getElementById("station22");d?.remove();
+ fx47(ok===true?"success":"cancel");const d=document.getElementById("station22");d?.remove();
  if(ok===true){
   taskSolved();
   if(V2D.port22?.q.task.node===raid.node){

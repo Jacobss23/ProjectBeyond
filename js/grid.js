@@ -179,10 +179,14 @@ function toContainer(x, w, h, grow) {
   return ensureInner(c);
 }
 
+function rarity49(it){
+ const rank=it.grade49??Math.max(it.rarity==="rare"?4:0,[35,85,180,360,650].filter(v=>it.value>=v).length);
+ return {rank,name:["Pospolity","Niepospolity","Specjalistyczny","Rzadki","Unikatowy","Reliktowy"][rank],color:["#a5afbe","#93dfb8","#69ceee","#afabff","#efa16b","#ffdc74"][rank]};
+}
 function itemStats(id) {
   if (typeof ITEMS === "undefined" || !ITEMS[id]) return [];
   const it = ITEMS[id];
-  const lines = [`Rozmiar: ${baseSize(id).join("x")}`];
+  const lines = [it.quest?"Fabularny":"Rzadkość: "+rarity49(it).name, `Rozmiar: ${baseSize(id).join("x")}`];
   if (it.type === "weapon") {
     lines.push(`Kaliber: ${it.caliber || "—"}`);
     lines.push(`Obrażenia: ${it.dmg[0]}-${it.dmg[1]}, celność: ${Math.round(it.acc * 100)}%`);
@@ -267,6 +271,14 @@ function renderGrid(view) {
     if (w * h === 1 || d.classList.contains("it-narrow")) d.classList.add("it-hovername");
     d.title = (it.quest ? `[PRZEDMIOT FABULARNY // QUEST] ${it.name}` : it.name) + (inst.inner ? ` (w środku: ${inst.inner.items.length})` : "");
 
+    if(!it.quest){
+      const g=rarity49(it);
+      if(it.type==="junk" && g.rank>=2 && !it.keyFor && !it.upgradeCard)d.classList.add("component49");
+      d.title+=" · "+g.name;
+      const mark=document.createElement("span");
+      mark.style.cssText="position:absolute;pointer-events:none;left:2px;top:3px;height:"+ (4+g.rank*2)+"px;width:3px;border-radius:1px;z-index:3;background:"+g.color;
+      d.appendChild(mark);
+    }
     if(it.owner41 && typeof QUESTS!=="undefined")d.title+=" · "+(QUESTS.find(q=>q.id===it.owner41)?.title||it.owner41);
     const icon = typeof ITEM_ICONS !== "undefined" ? ITEM_ICONS[inst.id] : null;
     if (icon) {
@@ -584,7 +596,7 @@ function updateDrag() {
       if (slotId === "melee" && it.type === "weapon" && !it.ammo) valid = true;
       if (slotId === "backpack" && it.type === "backpack") valid = true;
       if (slotId === "helmet" && it.type === "helmet") valid = true;
-      if (slotId === "mod" && it.type === "mod") valid = true;
+      if (slotId === "mod" && it.type === "mod") valid = axCompatible49(curSave);
     }
     eqSlotEl.classList.add(valid ? "hover-ok" : "hover-bad");
     drag.targetEqSlot = { slotId, valid, el: eqSlotEl };

@@ -150,6 +150,8 @@ function v2dFurniture(id, node) {
   const setKey = raidMapKey()==="titan_mines" ? (/baza|sortown/i.test(name)?"storage":"industrial") : rule ? rule[0] : "industrial";
   const rnd = v2dRng(id);
   const [W, H] = v2dRoomSize(node);
+  const out=[];
+  if(node!==MAPS.test_arena.nodes[id])return layout43(id,node,W,H,layout23(id,r8Plan(id,node,W,H,out,setKey,rnd),W,H));
   const big = !!(node && node.big);
   const WL = V2D.WALL, D = V2D.DOOR, hd = D / 2, cx = W / 2, cy = H / 2;
   const e = node.exits || [];
@@ -166,7 +168,7 @@ function v2dFurniture(id, node) {
     avoid.push({ x: cx + 100 - 90, y: cy - 100 - 90, w: 180, h: 180 });
   }
   const hit = (a, b, m = 0) => a.x < b.x + b.w + m && b.x < a.x + a.w + m && a.y < b.y + b.h + m && b.y < a.y + a.h + m;
-  const out = [];
+  /* out initialized above */
   const fits = (r, margin = 10) => r.x >= WL && r.y >= WL && r.x + r.w <= W - WL && r.y + r.h <= H - WL
     && !avoid.some((a) => hit(r, a)) && !out.some((o) => hit(r, o, margin));
   const dims = (type, side) => {
@@ -262,7 +264,7 @@ function v2dFurniture(id, node) {
   [["dziura", 0.45], ["kałuża", 0.4]].forEach(([type, pr]) => {
     if (rnd() < pr) { const r = place(type, 0); if (r) { r.decal = true; out.push(r); } }
   });
-  return layout43(id,node,W,H,layout23(id,r8Plan(id,node,W,H,out,setKey,rnd),W,H));
+  return layout43(id,node,W,H,layout23(id,out,W,H));
 }
 
 // Rysunek mebla w stylu top-down pixel-art: cień, obrys, jasna krawędź, detale. Bez napisów.
@@ -1446,7 +1448,7 @@ function v2dDrawScene(c) {
   c.globalAlpha = 1;
 
   // 1) Podłoga zależna od typu pokoju (biała kafelka, ziemia, stal, drewno, kamień...)
-  if(raidMapKey()==="titan_mines")mineFloor45(c,W,H,WL,node);else v2dPaintFloor(c, W, H, WL);
+  const theme46=Sol46.get();if(theme46)Sol46.floor(c,W,H,theme46);else if(raidMapKey()==="titan_mines")mineFloor45(c,W,H,WL,node);else v2dPaintFloor(c, W, H, WL);
 
   // 2) Wewnętrzny cień ścian: głębia
   const shade = (x0, y0, x1, y1, gx0, gy0, gx1, gy1) => {
@@ -1477,7 +1479,7 @@ function v2dDrawScene(c) {
   const x=(V2D.camX||0)-96,y=(V2D.camY||0)-96;
   const drawVisible=o=>{
     if(o.x+o.w<x||o.y+o.h<y||o.x>x+V2D.W+192||o.y>y+V2D.H+192)return;
-    if(o.kind43)object43(c,o);else if(raidMapKey()!=="titan_mines"||!mineProp45(c,o,node))v2dDrawObj(c,o);
+    if(o.kind43)object43(c,o);else if(theme46){if(!Sol46.prop(c,o,theme46))v2dDrawObj(c,o)}else if(raidMapKey()!=="titan_mines"||!mineProp45(c,o,node))v2dDrawObj(c,o);
   };
   (V2D.decals||[]).forEach(drawVisible);
   V2D.obs.forEach(drawVisible);

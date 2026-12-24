@@ -10,6 +10,16 @@ const V2C = {
 // Zachowanie wroga: rush (biegnie i gryzie), patrol (patroluje, potem biegnie), shooter (trzyma dystans i strzela)
 // Mechanika każdego wroga w 2D: zachowanie + parametry (prędkość, zasięg, cooldown, seria, czas stania)
 const V2C_MECH = {
+ unit48_9:{"beh": "heavy", "speed": 44, "radius": 76, "windup": 1.5, "cd": 3},
+ unit48_8:{"beh": "stalker", "speed": 98, "cool": 1, "cd": 2},
+ unit48_7:{"beh": "runner", "speed": 165, "cool": 0.95},
+ unit48_6:{"beh": "shooter", "range": 265, "shots": 3, "cool": 1.9},
+ unit48_5:{"beh": "shooter", "range": 475, "shots": 1, "cool": 2.1},
+ unit48_4:{"beh": "shooter", "range": 345, "shots": 2, "cool": 1.5},
+ unit48_3:{"beh": "heavy", "speed": 39, "radius": 81, "windup": 1.25, "cd": 2.7},
+ unit48_2:{"beh": "spitter", "range": 220, "stand": 1.4},
+ unit48_1:{"beh": "runner", "speed": 136, "cool": 0.85},
+ unit48_0:{"beh": "shooter", "range": 465, "shots": 4, "cool": 2.3},
   zombie_walker: { beh: "rush", speed: 40, cool: 1.2 },
   zombie_crawler: { beh: "rush", speed: 52, cool: 0.9 },
   zombie_spitter: { beh: "spitter", range: 170, stand: 1.2 },
@@ -203,6 +213,7 @@ function v2dRollCount(big) {
 // Pula typów wrogów mapy: zlecony wróg ma największą wagę, reszta mapy mniejszą
 function v2dEnemyPool(listedId) {
   listedId=local28(raidMapKey(),listedId);
+
   const pool = new Map();
   pool.set(listedId, 6);
   const cur = typeof raid !== "undefined" && raid ? MAP.nodes[raid.node] : null;
@@ -216,7 +227,12 @@ function v2dEnemyPool(listedId) {
     if (!ENEMIES[eid] || ENEMIES[eid].phantom || eid === "zjawa_chor") continue;
     if (!pool.has(eid)) pool.set(eid, 1);
   }
-  return pool28(raidMapKey(),listedId,[...pool.entries()]);
+  const m=raidMapKey();
+  if(!MAP.tutorial&&m!=="test_arena"&&m!=="tau_e_colony"){
+    const ids=m.startsWith("tau_")?[7,8,9]:ENEMIES[listedId]?.strain==="human"?[4,5,6]:[1,2,3];
+    for(const i of ids)pool.set("unit48_"+i,i===4?4:2);
+  }
+  return pool28(m,listedId,[...pool.entries()]);
 }
 
 function v2dTryLive(enemyId) {
@@ -238,8 +254,15 @@ function v2dTryLive(enemyId) {
   const state23=variant23(raid.node);
   if(!e.boss&&state23==="Posterunek")count=Math.min(vegaCap,count+1);
   if(!e.boss&&state23==="Opuszczony"&&!node.poolOnly)count=Math.max(0,count-2);
-  const sides=sides28(mapKey);
-  const duel23=sides&&e.strain==="human"&&count>=2&&!e.boss&&!node.poolOnly&&regular23(raid.node)&&(V2D.RW>=1400&&V2D.RW!==1512)&&Math.random()<.22;
+  const eligible48=!e.boss&&!node.poolOnly&&!MAP.tutorial&&mapKey!=="test_arena"&&!mapKey.startsWith("tau_");
+  const sol48=["ziemia_clinic","jowisz_depths","uran_armory","neptun_relay"].includes(mapKey);
+  const hunter48=eligible48&&sol48&&!raid.hunterRolled48;
+  if(hunter48)raid.hunterRolled48=true;
+  const mini48=hunter48&&Math.random()<.05;
+  const clash48=eligible48&&e.strain!=="human"&&(mini48||Math.random()<.29);
+  if(clash48)count=Math.max(2,count);else if(mini48)count=Math.max(1,count);
+  const sides=clash48?[mini48?"unit48_0":"unit48_4",enemyId]:sides28(mapKey);
+  const duel23=clash48||!mini48&&sides&&e.strain==="human"&&count>=2&&!e.boss&&!node.poolOnly&&regular23(raid.node)&&(V2D.RW>=1400&&V2D.RW!==1512)&&Math.random()<.22;
   const pool = e.boss ? null : v2dEnemyPool(enemyId);
   const poolTot = pool ? pool.reduce((a, [, w]) => a + w, 0) : 0;
   const drawId = () => {
@@ -266,12 +289,12 @@ function v2dTryLive(enemyId) {
       p = { x, y };
     }
     if (!p) continue;
-    const eid = duel23&&i<2?sides[i]:drawId();
+    const eid = mini48&&i===0?"unit48_0":duel23&&i<2?sides[i]:drawId();
     const ed = ENEMIES[eid] || e;
     const melee = !(["shooter", "spitter", "phantom"].includes(V2C_BEHAVIOUR[eid] || "rush"));
     const hp0 = ed.boss ? v2dBossHp(eid) : Math.round(Math.max(12, Math.round(ed.hp * k * 0.5)) * (melee ? 2 : 1) * 1.15 * (eid === "infected_brute_miner" ? 1.1 : 1) * v2dLevelHpMult()); // HP zwykłych wrogów skaluje się do poziomu postaci (v2dLevelMult) // zwykli wrogowie +15% HP (bossy bez zmian); Górnik +10%
     const variant = !ed.boss && ed.strain !== "human" && Math.random() < v2dVariantChance(); // wariant: większy, szybszy (nie biegacz), mocniejszy
-    const sh = eid==="infected_brute_miner"?2:variant ? (Math.random() < 0.5 ? 3 : 5) : 0; // tarcza: liczba trafień (nie HP)
+    const sh = eid==="unit48_0"?3:eid==="infected_brute_miner"?2:variant ? (Math.random() < 0.5 ? 3 : 5) : 0; // tarcza: liczba trafień (nie HP)
     const mech = { ...(V2C_MECH[eid] || {}) };
     const beh = V2C_BEHAVIOUR[eid] || "rush";
     let hp = hp0, dmg = v2dScaleDmg(Array.isArray(ed.dmg) ? ed.dmg.map((v) => Math.round(v * k)) : ed.dmg);
@@ -348,7 +371,12 @@ function v2cApplyHit(en, dmg, crit) {
   }
   if (en.invuln) { fxNum(en.x, en.y - 18, "0", "#94a3b8"); return; }
   if (en.shield > 0 && (en.shieldIFrame || 0) > 0) { fxNum(en.x, en.y - 18, "0", "#9ca3af"); return; } // kolejny punkt tarczy: nietykalny 0,35 s po zbiciu poprzedniego
-  if (en.shield > 0) { en.aware=true; gunImpact(en,false,true); en.shield -= 1; if(en.miniBoss&&!en.shield){en.regenT=6;en.open21=1.6;} if (en.shield > 0 && en.id!=="infected_brute_miner") en.shieldIFrame = en.boss?.35:.055; en.flash = 0.12; fxRing(en.x, en.y, en.shieldIFrame ? "#9ca3af" : "#67e8f9", 20); fxNum(en.x, en.y - 18, "TARCZA", "#67e8f9"); if (en.phantom) for (let i = 0; i < 6; i++) V2C.wisps.push(v2cWisp(en.x, en.y, "#9ca3af")); return; }
+  if (en.shield > 0) { en.aware=true; gunImpact(en,false,true); en.shield -= 1;
+  if(en.id==="unit48_0"&&!en.shield){
+    en.mech.shots=2;en.mech.cool=1.1;en.cool=1.8;en.shotsLeft=0;en.lockOn=null;
+    fxNum(en.x,en.y-43,"OSŁONA ZNISZCZONA","#ffb65c");
+  }
+  if(en.miniBoss&&!en.shield){en.regenT=6;en.open21=1.6;} if (en.shield > 0 && en.id!=="infected_brute_miner") en.shieldIFrame = en.boss?.35:.055; en.flash = 0.12; fxRing(en.x, en.y, en.shieldIFrame ? "#9ca3af" : "#67e8f9", 20); fxNum(en.x, en.y - 18, "TARCZA", "#67e8f9"); if (en.phantom) for (let i = 0; i < 6; i++) V2C.wisps.push(v2cWisp(en.x, en.y, "#9ca3af")); return; }
   if (!Number.isFinite(dmg)) dmg = 1;
   if ((V2D.spaczT || 0) > 0) dmg = dmg * 0.75; // Spaczenie: -25% zadawanych obrażeń
   if (!en.aware && en.spotted) { dmg = Math.round(dmg * 1.5); fxNum(en.x, en.y - 22, "ZASKOCZENIE", "#fde68a"); } // Intuicja: cios w nieświadomego wroga x1.5
@@ -558,7 +586,7 @@ function v2cShoot(spec, w) {
     smg:[.72,205,.14,4100], pistol:[1.4,184,.2,3300], heavy:[1.6,112,.3,1800],
     shotgun:[3,95,.43,2400], sniper:[3.5,128,.48,4600], plasma:[.6,980,.27,900]
   })[w.category] || [1.25,148,.24,3100];
-  gunSound(hz,tail,.15,V2D.x,filter);
+  gunSound(w.sound48?.[0]??hz,tail,.15,V2D.x,w.sound48?.[1]??filter);
   gunFX.delay=.11;
   gunFX.steady=0;
   V2C.recoil=Math.min(spec.recoilMax||6,V2C.recoil+kick*(raidMods().muzzle==="brake"?.75:1)*r8Arms()*(R8.aim?.72:1)*(st?.rangedRecoilMul||1));
@@ -950,6 +978,16 @@ function v2cEnemyShot(en, ux, uy) {
 
 // Kolor każdego wroga (identyfikacja po kimś, nie po zachowaniu)
 const V2C_ENEMY_COLOR = {
+ unit48_9:"#b79ae2",
+ unit48_8:"#efa671",
+ unit48_7:"#c1ef52",
+ unit48_6:"#fcc15c",
+ unit48_5:"#75baff",
+ unit48_4:"#5eead4",
+ unit48_3:"#d195fa",
+ unit48_2:"#72f0bc",
+ unit48_1:"#f790ac",
+ unit48_0:"#ff6035",
   zombie_walker: "#84cc16", zombie_crawler: "#bef264", zombie_spitter: "#65a30d", zombie_brute: "#3f6212",
   raider: "#f59e0b", infected_runner: "#ec4899", infected_stalker: "#7c3aed", infected_spitter_heavy: "#14b8a6",
   infected_brute_miner: "#a16207", titan_raider: "#38bdf8", archive_mother: "#f97316", signal_warden: "#22d3ee", vega_guard: "#64748b", vega_soldier: "#e2e8f0", vega_mini_boss: "#fb923c",
@@ -1609,7 +1647,14 @@ function v2cEnemiesUpdate(dt) {
     if (!en.alive) return;
     if (en.placeNear) { const p = v2dGlosSpot(); en.x = p.x; en.y = p.y; en.placeNear = false; } // boss startuje w kadrze, obok gracza
     if (en.phantom) { v2cPhantomTick(en, dt); return; }
-    if(en.duel23>0&&!en.called28){voice28(en,"duel");en.called28=true}
+    const cue48=ENEMIES[en.id]?.cue48;
+    if(cue48!=null&&!en.sound48&&Math.hypot(en.x-V2D.x,en.y-V2D.y)<410&&r8Clear(en.x,en.y)){
+      en.sound48=true;
+      const [f,n,d]=[[86,560,.55],[410,2400,.31],[165,1350,.5],[57,350,.63],[880,3900,.09],[560,2800,.17],[250,4100,.15],[670,3200,.12],[225,900,.44],[72,630,.47]][cue48];
+      gunSound(f,d,.046,en.x,n);gunSound(f*1.52,d*.61,.021,en.x);
+      if(!cue48)r8Notice("Łowca kontraktowy • Młot");
+    }
+    if(en.duel23>0&&!en.called28&&en.human){if(en.id==="unit48_4"||en.id==="unit48_0")en.speech28={text:en.id==="unit48_4"?"Cholera, jeszcze jeden!":"Cel namierzony.",at:R8.t};else voice28(en,"duel");en.called28=true}
     turn29(en,dt);
     if(combatEvent23(en,room,dt))return;
     if (!en.aware) {
@@ -2776,4 +2821,37 @@ function impact26(raw, melee=false){
  const hit=mitigate26(raw,melee), blocked=raw-hit;
  if(blocked>0&&!raid.testGod)fxNum(V2D.x,V2D.y-39,"Blok "+blocked,"#76deff");
  return hit;
+}
+
+// [częstotliwość, sekundy, poziom, filtr szumu, opóźnienie ms]
+const cues47={
+ open:[[680,.09,.028,0,0],[1380,.07,.017,0,45]],
+ close:[[490,.085,.023,0,0],[215,.08,.019,800,33]],
+ latch:[[370,.045,.044,3600,0],[118,.16,.043,720,75]],
+ fabric:[[46,.22,.016,4200,0],[64,.28,.014,2500,110]],
+ glass:[[1900,.14,.018,0,0],[2670,.13,.012,0,78]],
+ metal:[[780,.075,.026,5200,0],[225,.18,.04,1400,62],[540,.11,.015,0,121]],
+ wood:[[130,.095,.044,840,0],[184,.14,.03,590,98]],
+ electric:[[1580,.04,.019,0,0],[1180,.04,.021,0,56],[280,.22,.017,2700,80]],
+ unlock:[[860,.095,.028,0,0],[115,.13,.043,1750,83]],
+ empty:[[120,.08,.032,380,0],[118,.07,.02,380,96]],
+ pack:[[200,.095,.027,3800,0],[320,.13,.02,5100,44],[94,.15,.035,900,130]],
+ heal:[[109,.3,.014,5900,0],[290,.18,.018,2800,170],[126,.07,.036,1600,370]],
+ attach:[[161,.105,.04,2500,0],[585,.08,.02,0,68],[1140,.12,.021,0,148]],
+ success:[[740,.085,.025,0,0],[1480,.19,.021,0,90]],
+ cancel:[[320,.14,.026,0,0],[142,.17,.028,820,84]],
+ shove:[[64,.25,.04,510,0],[99,.13,.032,1200,48]],
+ slide:[[83,.26,.034,1300,0],[46,.33,.041,460,60],[157,.08,.026,2280,218]],
+ seal:[[60,.48,.034,620,0],[215,.13,.033,4500,117],[96,.15,.039,1100,299]],
+ on:[[1800,.035,.02,5600,0],[408,.085,.025,0,26]],
+ off:[[700,.044,.026,3200,0],[146,.068,.024,800,44]],
+ engine:[[62,.68,.054,900,0],[98,.45,.042,1500,124],[177,.54,.026,670,303]]
+};
+const lastCue47=new Map();
+function fx47(name){
+ const now=performance.now();
+ if(!cues47[name]||now-(lastCue47.get(name)??-Infinity)<130)return;
+ lastCue47.set(name,now);
+ for(const [hz,len,gain,noise,ms] of cues47[name])
+ setTimeout(()=>gunSound(hz,len,gain,V2D.x,noise),ms);
 }

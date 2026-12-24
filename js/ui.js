@@ -122,6 +122,7 @@ function renderEquipmentSlotsUI(box, isCompact = false) {
 
   box.className = isCompact ? "eq-slots-container eq-slots-raid" : "eq-slots-container";
 
+  let axPanel49;
   slots.forEach((s) => {
     const card = document.createElement("div");
     card.className = `eq-slot-card ${s.item ? "equipped" : "empty"}`;
@@ -195,7 +196,7 @@ function renderEquipmentSlotsUI(box, isCompact = false) {
       btnRow.appendChild(hint);
     }
 
-    // Broń palna: pole 1x1 na akcelerator AX tuż nad przyciskiem Zdejmij
+    // Panel AX pod siatką slotów
     let modCell = null;
     if (s.id === "ranged") {
       modCell = document.createElement("div");
@@ -231,10 +232,29 @@ function renderEquipmentSlotsUI(box, isCompact = false) {
         modCell.innerHTML = `<span style="font-size:0.6rem;color:#475569">AX</span>`;
       }
     }
-    const parts = isCompact ? [titleRow, modCell, btnRow, val] : [titleRow, val, modCell, btnRow];
-    card.append(...parts.filter(Boolean));
+    if(modCell){
+      axPanel49=modCell;
+      const mod=ITEMS[getItemId(curSave.equipped.mod)],ok=axCompatible49(curSave);
+      modCell.style.cssText="grid-column:1/-1;min-width:0;display:flex;align-items:center;gap:10px;padding:7px 10px;background:#0a1927;border:1px dashed "+(mod?.tint||"#53788a")+";border-radius:6px;color:#cbe6f5;font-size:12px;line-height:1.35;cursor:"+(mod?"pointer":"default");
+      const svg=modCell.querySelector("svg");
+      if(svg&&mod)svg.style.cssText="width:28px;height:28px;flex:none;color:"+mod.tint;
+      else modCell.innerHTML='<b style="color:#75cade">AX</b>';
+      const label=document.createElement("div");
+      label.style.cssText="flex:1;min-width:0";
+      label.innerHTML="<b>"+(mod?mod.name:"Akcelerator broni")+"</b><br>"+(!ok?"Wymagana broń w slocie 1 poniżej 1500 kr":mod?"2D · +"+Number(((mod.dmgBonus+.035*mod.tier)*100).toFixed(1))+"% obrażeń · "+Math.round(mod.ammoSave*100)+"% szans na oszczędzenie naboju":"Przeciągnij tu AX1, AX2 lub AX3");
+      modCell.appendChild(label);
+      if(mod){
+        const remove=document.createElement("button");
+        remove.type="button";remove.textContent="Zdejmij";
+        remove.onpointerdown=e=>e.stopPropagation();
+        remove.style.cssText="padding:5px;width:auto;font-size:11px";
+        modCell.appendChild(remove);
+      }
+    }
+    card.append(...(isCompact?[titleRow,btnRow,val]:[titleRow,val,btnRow]).filter(Boolean));
     box.appendChild(card);
   });
+  if(axPanel49)box.appendChild(axPanel49);
 }
 
 // Komunikat na stronie zamiast blokowanego alert() (w podglądzie AI Studio alert nie działa)

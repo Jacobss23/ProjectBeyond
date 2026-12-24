@@ -1,5 +1,5 @@
 // Obsada pokoju jest wyznaczana przez pierwszego przeciwnika.
-const fauna28=new Set(["szeptoszczur","ecruwol","kornik_szumowy","drapowiec","tau_raven","tau_fox"]);
+const fauna28=new Set(["unit48_7","unit48_8","unit48_9","szeptoszczur","ecruwol","kornik_szumowy","drapowiec","tau_raven","tau_fox"]);
 function local28(map,id){
  if(map==="tau_e_colony")return id?.startsWith("choir_")&&ENEMIES[id]?.strain==="human"?id:"choir_wyznawca";
  if(map.startsWith("tau_")&&!fauna28.has(id)&&ENEMIES[id]?.strain!=="human")return "tau_fox";
@@ -106,7 +106,7 @@ function nearSeal28(){
 function openSeal28(){
  if(!nearSeal28())return false;
  const o=R8.seal28;
- raid.seals28[raid.node]="open";
+ fx47("seal");raid.seals28[raid.node]="open";
  V2D.obs=V2D.obs.filter(a=>a!==o);R8.seal28=null;R8.field=null;
  gunSound(90,.55,.09,o.x);r8Notice("Otwarta skrytka serwisowa");
  const store=(raid.v2dLoot??={})[raid.node]??={};

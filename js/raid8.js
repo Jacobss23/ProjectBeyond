@@ -22,7 +22,7 @@ function quickHeal20(){
  const inst=chooseMed20(raid.bag,missing,effects,playerStats(save).healMult);
  if(!inst)return r8Notice(missing<=0&&!effects.some(e=>/krwawienie/.test(e.effId))?"Pełne zdrowie":"Brak odpowiedniego środka w plecaku");
  if(!is2DActive())return useInst(inst);
- R8.med={inst,left:1.65};
+ fx47("heal");R8.med={inst,left:1.65};
 }
 function r8Notice(text){R8.note=text;R8.until=R8.t+3;log(text,"tip");}
 window.addEventListener('keydown',e=>{
@@ -31,75 +31,125 @@ window.addEventListener('keydown',e=>{
  if(e.code==='KeyH'){if(e.shiftKey&&is2DActive())r10Help();else quickHeal20()}
  if(e.code==='KeyC')R8.aim=true;
  if(e.code==='KeyZ')R8.med=null;
- if(e.code==='KeyF'){R8.lamp=!R8.lamp;r8Notice('Latarka '+(R8.lamp?'włączona':'wyłączona')+'  ·  F');gunSound(890,.055,.05,V2D.x,3600);}
+ if(e.code==='KeyF'){R8.lamp=!R8.lamp;r8Notice('Latarka '+(R8.lamp?'włączona':'wyłączona')+'  ·  F');fx47(R8.lamp?"on":"off");}
 },true);
 window.addEventListener('keyup',e=>{if(e.code==='KeyC')R8.aim=false;});
 window.addEventListener('blur',()=>R8.aim=false);
 
 function r8Large(n){return n && !n.extract && !n.enemy?.boss && /handlow|szpital|hangar|laborator|magazyn|hala |osiedle|koszar|sortown|stołów|targow|dworzec|fabryk|szklarn/i.test(n.name);}
 function r8Plan(id,node,W,H,out,key,rnd){
- if(!node||node===MAPS.test_arena.nodes[id]||MAPS.tutorial.nodes[id]===node||node.enemy?.boss||/boss|arena/i.test(node.name)||typeof ENEMIES!=="undefined"&&ENEMIES[node.enemy?.id]?.boss)return out;
- const market=key==='market';
- const styles={
- market:['KIOSK • 07','lada','regał','stoisko'],medical:['TRIAŻ','stół operacyjny','szafka','łóżko'],server:['DATA / IO','konsola','szafa serwerowa','terminal'],garden:['HYDRO','koryto hydroponiczne','roślina','zbiornik wody'],lab:['BIO LAB','stół','lodówka','konsola'],chapel:['KRYPTA','ławka','świecznik','ołtarz'],kitchen:['KANTYNA','lada','lodówka','kuchenka'],security:['OCHRONA','biurko','stojak na broń','skrzynka amunicji'],office:['ARCHIWUM','biurko','kabinet na dokumenty','terminal'],home:['KWATERA','kanapa','łóżko','szafka'],storage:['CARGO','kontener','skrzynia','beczka'],ice:['KRIO','lodowy blok','kriosłup','kriokapsuła'],industrial:['SERWIS','stół','szafka narzędziowa','generator']};
- const open=raidMapKey()==="titan_mines"&&/szyb|grota|krypta/i.test(node.name)||/pustyn|wydm|dolin|lądowisk|pole lod|wąwóz|kanion|krater|równin|jezior/i.test(node.name);
- const count=market?4:open&&raidMapKey()==="titan_mines"?0:W>=1400&&W!==1512?2+Math.floor(rnd()*2):open?0:1;
- const areas=[], built=[];
- const order=rnd()<.5?[0,3,1,2]:[1,2,0,3];
- for(let i=0;i<count;i++){
-   const q=order[i],bottom=q>=2,right=q%2;
-   const w=Math.min(Math.floor(W*.35),market?420:270+Math.floor(rnd()*116));
-   const h=Math.min(Math.floor(H*.34),market?280:200+Math.floor(rnd()*70));
-   const x=right?W-w-66:66,y=bottom?H-h-50:50;
-   if(shape43(id,node).some(([a,b,u,v])=>r8Overlap({x,y,w,h},{x:a*W,y:b*H,w:u*W,h:v*H},20)))continue;
-   const [label,a,b,d]=market?[styles.market,['MED / 02','lada','szafka','stojak kroplówki'],['ARM / 09','lada','stojak na broń','skrzynka amunicji'],['BAR • 24','lada','kuchenka','lodówka']][i]:styles[key]||styles.industrial;
-   const tint=/MED|TRIAŻ|BIO/.test(label)?'#5eead4':/ARM|OCHRONA/.test(label)?'#fbbf24':market?'#fda4af':'#7dd3fc';
-   areas.push({x,y,w,h,tint,label});
-   function put(type,u,v,ww,hh,extra={}){
-     built.push({type,x:x+u,y:y+(bottom?h-v-hh:v),w:ww,h:hh,side:bottom?2:0,...extra});
-   }
-   const wall=(u,v,ww,hh)=>put('ściana',u,v,ww,hh,{wall:true,tint});
-   wall(0,0,w,14);
-   // Wnęka, przelotowy pawilon lub sklep z jedną witryną.
-   const through=market?i===3:(w>295&&rnd()<.48);
-   wall(0,14,14,through&&right?56:h-14);
-   wall(w-14,14,14,through&&!right?56:h-14);
-   if(through)wall(right?0:w-14,h-42,14,42);
-   const gap=right?54:w-154;
-   wall(14,h-14,gap-14,14);wall(gap+100,h-14,w-gap-114,14);
-   if(!through&&i===0&&regular23(id)&&node.loot){
-     const rolls=raid.seals28??={};
-     if((rolls[id]??=Math.random()<.14?"sealed":"none")==="sealed"){
-       put("ściana",gap,h-14,100,14,{wall:true,tint:"#ffd584",bottom,seal28:true,zone:{x,y,w,h}});
-     }
-   }
-   put(b,32,24,76,31);put(d,w-100,24,62,38);
-   put(a,right?w-116:32,h-85,84,28,{wood:market||key==='chapel'||key==='home'});
-   if(market && i===0){
-     put('gablota',36,94,62,34);put('stoisko',w-92,116,58,39);
-   }
-   if(h>235)put('skrzynia',w/2-26,33,40,36);
-   built.push({type:'posadzka',decal:true,x,y,w,h,label,tint,bottom,gap});
+ if(node===MAPS.test_arena.nodes[id])return out;
+ const role=typeof Sol46!=="undefined"&&MAP.nodes[id]===node?Sol46.get(id)?.role:null;
+ const byRole={kiosk:"market",bunk:"home",bed:"medical",sample:"lab",drugs:"pharmacy",rack:"server",fern:"garden",train:"metro",target:"range",ammo:"security",rifle:"security",heavy:"security",desk:"office",tape:"office",stone:"open",probe:"open",basalt:"open",crystal:"open",cargo:"storage",radar:"security"};
+ if(/^vega|^tau_/.test(raidMapKey()))Object.assign(byRole,{barracks:"barracks",capsule:"pods",breach:"pods",surgery:"medical",iceStore:"pods",glacier:"open",heater:"plant",belt:"plant",turret:"battery49",paint:"paint",grain:"grain",wash:"wash",assembly:"assembly",chapel:"chapel",kitchen:"kitchen",storage:"storage",pump:"plant",plasma:"plant",fuel:"plant",battery:"battery49",coolant:"plant",wave:"server",wire:"industrial",tools:"industrial",pipe:"industrial",safe:"security",pad:"storage",decon:"lab",cold:"ice"});
+ key=byRole[role]||(/habitat|apartament|dormitorium|sypial/i.test(node.name)?"home":/wydm|pustyn|kanion|krater|pole lod|równin|wąwóz|grota/i.test(node.name)?"open":key);
+ const plans={
+ barracks:["Koje|łóżko|szafa|łóżko","Dyżurka|terminal|szafa|biurko"],
+ pods:["Izolacja|kriokapsuła|kriokapsuła|konsola"],
+ plant:["Napęd|generator|generator|rury","Sterowanie|generator|konsola|terminal"],
+ battery49:["Bateria|generator|generator|konsola","Namierzanie|terminal|szafa serwerowa|konsola"],
+ paint:["Mieszalnia|stół|zlew|regał"],
+ grain:["Silos|regał|regał|lada"],
+ wash:["Pralnia|zlew|szafka|stół"],
+ assembly:["Zgromadzenie|ławka|ławka|świecznik"],
+
+ market:["Moda|regał|gablota|lada","Apteka|szafka|lodówka|lada","Serwis|szafka narzędziowa|terminal|stoisko","Bistro|kuchenka|zlew|lada"],
+ home:["Sypialnia|łóżko|stolik nocny|szafa","Aneks|lodówka|zlew|kuchenka","Salon|kanapa|fotel|stół","Pracownia|regał|terminal|biurko"],
+ medical:["Sala chorych|łóżko|stojak kroplówki|stolik nocny","Zabiegowy|szafka|konsola|stół operacyjny"],
+ pharmacy:["Receptura|szafka|lodówka|lada","Leki|regał|szafka|gablota"],
+ office:["Akta|kabinet na dokumenty|regał|biurko","Odczyt|terminal|szafa|biurko"],
+ lab:["Próbki|lodówka|zlew|stół","Analiza|gablota|terminal|stół operacyjny"],
+ kitchen:["Kuchnia|piec|zlew|lada","Jadalnia|stół|taboret|taboret"],
+ security:["Warta|konsola|terminal|biurko","Broń|stojak na broń|szafka|skrzynka amunicji"],
+ storage:["Przyjęcia|kontener|kontener|terminal","Wysyłka|regał|regał|skrzynia"],
+ industrial:["Zasilanie|generator|konsola|rury","Warsztat|szafka narzędziowa|terminal|stół"],
+ ice:["Krio|kriokapsuła|kriokapsuła|konsola","Lód|lodowy blok|kriosłup|lodowy blok"],
+ server:["Dane|szafa serwerowa|szafa serwerowa|terminal"],
+ garden:["Uprawy|koryto hydroponiczne|koryto hydroponiczne|zbiornik wody"],
+ range:["Tor|stojak na broń|skrzynka amunicji|lada"],
+ metro:["Peron|ławka|ławka|terminal"],
+ chapel:["Prezbiterium|świecznik|ołtarz|gablota","Nawa|ławka|ławka|pulpit dyrygenta"]
+ };
+ const blocks=shape43(id,node).map(([x,y,w,h])=>({x:x*W,y:y*H,w:w*W,h:h*H}));
+ const built=[],boss=node.enemy?.boss||ENEMIES[node.enemy?.id]?.boss||/boss|arena/i.test(node.name);
+ const add=(type,x,y,w,h,side=0,attrs={})=>built.push({type,x:Math.round(x),y:Math.round(y),w,h,side,...attrs});
+ const sets=plans[key]||plans.industrial;
+ let count=0;
+ for(const i of [0,1,2,3]){
+ const right=i%2, bottom=i>1;
+ const wide=key==="market"||key==="home";
+ const w=Math.min(Math.floor(W*.35),wide?[490,398,355,458][i]:[360,316,348,396][(i+id.length)%4]);
+ const h=Math.min(Math.floor(H*.34),boss?200:wide?[286,252,238,270][i]:[213,249,277,231][(i+id.length)%4]);
+ const x=right?W-w-36:36,y=bottom?H-h-36:36;
+ if(blocks.some(b=>r8Overlap(b,{x,y,w,h},40)))continue;
+ const put=(type,u,v,a,b,extra)=>add(type,x+(right?w-u-a:u),y+(bottom?h-v-b:v),a,b,bottom?2:0,extra);
+ if(key==="open"){
+ const ice=raidMapKey()!=="tutorial";
+ put(ice?"lodowy blok":"skrzynia",55,58,86,52);
+ put(ice?"kriosłup":"generator",154,84,48,42);
+ if(i%2)put(ice?"lodowy blok":"szafka narzędziowa",190,139,65,41);
+ continue;
  }
- // Aleja z dwiema wyspami sprzedaży i przejściem pośrodku.
- if(node.name==="Aleja Handlowa"){
-   for(const cx of [W/2-350,W/2+350]){
-     const y=Math.floor(H/2)-130;
-     built.push({x:cx-82,y,w:164,h:32,type:"lada",side:0,wood:true},
-       {x:cx-82,y:y+32,w:36,h:48,type:"stoisko",side:1},
-       {x:cx+43,y:y+46,w:38,h:32,type:"skrzynia",side:0},
-       {x:cx-34,y:y+210,w:72,h:38,type:"koryto hydroponiczne",side:2});
-     areas.push({x:cx-90,y,w:180,h:250});
+ const [label,a,b,d]=sets[count%sets.length].split("|");
+ const tint=["#70d6df","#f7b875","#b8b2f3","#96dfac"][i];
+ const enclosed=!boss&&["market","home","lab","medical","office","pharmacy","security","kitchen"].includes(key);
+ const sealed=!boss&&!count&&regular23(id)&&node.loot&&(((raid.seals28??={})[id]??=Math.random()<.14?"sealed":"none")==="sealed");
+ if(enclosed||sealed){
+ const wall=(u,v,A,B)=>put("ściana",u,v,A,B,{wall:true,tint});
+ const gap=right?48:w-148;
+ wall(w-14,0,14,h);
+ wall(0,h-14,w-148,14);
+ if(sealed){
+ wall(0,0,w-14,14);wall(0,14,14,h-28);wall(w-48,h-14,34,14);
+ put("ściana",w-148,h-14,100,14,{wall:true,tint:"#ffd584",bottom,seal28:true,zone:{x,y,w,h}});
+ }
+ built.push({type:"posadzka",decal:true,x,y,w,h,label,tint,bottom,gap});
+ }
+ const rows=["pods","grain","assembly","plant","battery49","server","garden","storage","metro","range","chapel"].includes(key);
+ if(rows){
+ put(a,28,26,118,40);put(b,168,26,118,40);
+ put(d,32,h-75,98,36);
+ if(!boss&&h>240)put(key==="chapel"?"ławka":a,166,h-75,119,36);
+ }else{
+ put(a,30,26,a==="łóżko"?116:94,a==="łóżko"?57:42);
+ put(b,157,26,/stolik|taboret|stojak kropl/.test(b)?31:81,36);
+ put(d,30,h-82,Math.min(w-193,135),38);
+ if(!boss&&h>=245&&/biurko|stół$/.test(d))put("krzesło",65,h-118,24,24);
+ if(key==="market"&&h>240)put("gablota",w-65,34,36,95);
+ }
+ count++;
+ }
+ // Pary wysp z otwartą osią między drzwiami i wolnym obejściem rdzenia.
+ if(key==="assembly"&&!boss){
+ for(const side of [-1,1]){
+ const x=W/2+side*191,y=H/2;
+ if([...blocks,...built].some(o=>r8Overlap(o,{x:x-91,y:y-92,w:182,h:184},46)))continue;
+ add("pulpit dyrygenta",x-27,y-68,54,32);
+ for(let j=-2;j<=2;j++)add("krzesło",x+j*38-12,y+55-j*j*10,24,24,2);
+ }
+ }
+ if(!boss&&!hub43(node)&&key!=="open"&&key!=="assembly"){
+ for(const side of [-1,1]){
+ const x=Math.round(W/2+side*Math.min(W*.20,250)),y=Math.round(H/2);
+ if(["market","home","garden","office","medical","server"].includes(key)){
+   const u=Math.round(W/2+side*164);
+   for(const v of [Math.round(H*.265),Math.round(H*.735)]){
+     const space={x:u-47,y:v-78,w:94,h:156};
+     if([...blocks,...built].some(o=>r8Overlap(o,space,54)))continue;
+     const item=({market:side<0?"stoisko":"gablota",home:side<0?"kanapa":"regał",garden:"koryto hydroponiczne",office:"biurko",medical:"łóżko",server:"szafa serwerowa"})[key];
+     add(item,u-22,v-70,44,140,side<0?1:3);
+     if((key==="market"||key==="garden")&&Math.abs(v-y)>203)add("roślina",u-14,v+(v<y?79:-107),28,28);
    }
+   continue;
  }
- // Wyspy wyposażenia, wolne osie przejść i wejścia do wnętrz
- for(let j=0;j<(W>1400&&W!==1512?7:3);j++){
-   const x=Math.floor(W*(.22+rnd()*.56)),y=Math.floor(H*(.18+rnd()*.64));
-   const o={x,y,w:70,h:34,type:(styles[key]||styles.industrial)[1+j%3],side:0};
-   if(Math.abs(x+35-W/2)<95||Math.abs(y+17-H/2)<75||[...areas,...out,...built].some(r=>r8Overlap(r,o,48)))continue;
-   built.push(o);
- }
- return out.filter(o=>!areas.some(r=>r8Overlap(r,o,42))&&!r8Overlap(o,{x:W/2-26,y:H/2-26,w:52,h:52},12)).concat(built);
+ const island={x:x-85,y:y-52,w:170,h:104};
+ if([...blocks,...built].some(o=>r8Overlap(o,island,58)))continue;
+ const pair=({home:["stół","krzesło"],market:["stoisko","lada"],garden:["koryto hydroponiczne","roślina"],medical:["biurko","krzesło"],server:["szafa serwerowa","szafa serwerowa"],chapel:["ławka","ławka"],storage:["kontener","skrzynia"],metro:["ławka","ławka"],kitchen:["stół","taboret"],office:["biurko","krzesło"],ice:["lodowy blok","kriosłup"],lab:["stół","konsola"]})[key]||[sets[0].split("|")[3],sets[0].split("|")[1]];
+ add(pair[0],x-62,y-49,124,39);
+ const chair=/krzesło|taboret/.test(pair[1]);
+ add(pair[1],x-(chair?13:51),y+9,chair?26:102,31,2);
+ }}
+ return built;
 }
 function r8Overlap(a,b,m){return a.x<b.x+b.w+m&&b.x<a.x+a.w+m&&a.y<b.y+b.h+m&&b.y<a.y+a.h+m;}
 function r8Object(c,o){
@@ -405,7 +455,8 @@ function r8Search(e,near){
  const skill=Math.min(15,save.skills?.przeszukiwanie?.level||0);
  const step=(.51-skill*.019),delay=(e.locked?1.8:0)+step;
  V2L.search={key:near.key,o:near.o,node:raid.node,elapsed:0,delay,step,duration:delay+step*e.cont.items.length,seen:0};
- gunSound(150,.3,.06,V2D.x,2200);
+ const type=e.o.type;
+ fx47(e.locked?"latch":/łóżko|kanapa|fotel/.test(type)?"fabric":/gablota|lodówka|kriokapsuła/.test(type)?"glass":/terminal|konsola|generator|serwer/.test(type)?"electric":/stół|biurko|regał|lada/.test(type)?"wood":"metal");
 }
 function r8Reveal(s,dt){
  const e=v2lStore(s.node)?.[s.key];

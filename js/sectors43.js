@@ -53,7 +53,7 @@ function shove43(){
  const e=v2cRoomEnemies().filter(e=>e.alive&&!e.boss&&!e.dummy&&!e.phantom&&dist(e)<78&&
  (e.x-V2D.x)*a.x+(e.y-V2D.y)*a.y>=dist(e)*.38&&r8Clear(e.x,e.y)).sort((a,b)=>dist(a)-dist(b))[0];
  if(!e)return;
- R8.push43=R8.t+2.6;R8.breath=Math.max(1.2,R8.breath);stop43(e,.66);e.aware=true;e.lockOn=null;e.shotsLeft=0;
+ fx47("shove");R8.push43=R8.t+2.6;R8.breath=Math.max(1.2,R8.breath);stop43(e,.66);e.aware=true;e.lockOn=null;e.shotsLeft=0;
  const d=dist(e)||1,x=(e.x-V2D.x)/d,y=(e.y-V2D.y)/d;
  e.push43={x,y,left:.16};gunSound(92,.16,.1,e.x,180);fxRing(e.x,e.y,"#a6e2fc",28);
 }
@@ -139,12 +139,6 @@ function layout43(id,node,W,H,items){
  const solids=shape43(id,node).map(([x,y,w,h])=>({x:x*W,y:y*H,w:w*W,h:h*H,kind43:"edge",wall:true,type:"kadłub"}));
  if(hub43(node))solids.push({x:W/2-145,y:H/2-145,w:290,h:290,wall:true,type:"rdzeń",kind43:"core"});
  const objects=items.filter(o=>!solids.some(s=>r8Overlap(o,s,38)));
- if(regular23(id)){
- const rand=v2dRng(id+(raid.seed43??=String(Math.random())));
- if(rand()<.24){
- const o={x:W*(rand()<.5?.24:.68),y:H*.39,w:88,h:28,type:"przewrócony stół",wood:true,side:0};
- if(![...objects,...solids].some(a=>r8Overlap(o,a,52)))objects.push(o);
- }}
  return objects.concat(solids);
 }
 function object43(c,o){
@@ -214,7 +208,7 @@ function depart43(id,slot){
  if(!is2DActive()||slot<0||slot>3||!V2D.canvas)return;
  const cv=document.createElement("canvas");cv.width=V2D.canvas.width;cv.height=V2D.canvas.height;
  cv.getContext("2d").drawImage(V2D.canvas,0,0);
- slide43={cv,slot,start:performance.now()};
+ fx47("slide");slide43={cv,slot,start:performance.now()};
  if(!raid.checked43&&regular23(id)){
  raid.checked43=true;
  const dest=Object.keys(MAP.nodes).find(k=>k!==id&&k!==raid.node&&!raid.visited[k]&&regular23(k));

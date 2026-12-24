@@ -1869,12 +1869,12 @@ function stepAutoFight() {
 // Akceleratory AX: losowy drop z mapy (2–4% + 0,3% za poziom trudności mapy) i 15% z bossa.
 // Poziom mapy wybiera tier: AX1 do 2, AX2 od 3, AX3 od 6.
 function acceleratorDrop(def) {
-  const tier = typeof MAP !== "undefined" && MAP && MAP.tier != null ? MAP.tier : 1;
-  const isBoss = def && (def.boss || def.miniBoss || def.minigameBoss);
-  const chance = isBoss ? 0.15 : (2 + Math.random() * 2 + 0.3 * tier) / 100;
-  if (Math.random() >= chance) return [];
-  const id = tier >= 6 ? "ax3" : tier >= 3 ? "ax2" : "ax1";
-  return [{ id, qty: 1 }];
+  if(raid.axFound49 || MAP.tutorial || def?.strain!=="human")return [];
+  const elite=def.boss||def.miniBoss||def.minigameBoss||def.id==="unit48_0";
+  if(Math.random()>=(elite?.05:.005))return [];
+  const t=MAP.tier||1, roll=Math.random();
+  raid.axFound49=true;
+  return [{id:t>=4&&roll<.12?"ax3":t>=3&&roll<.42?"ax2":"ax1",qty:1}];
 }
 
 function bossExtraLoot(def) {
@@ -2129,7 +2129,7 @@ function cancelRepair() {
 
 function finishRepair() {
   MAP.repair.parts.forEach((p) => removeById(raid.bag, p, 1));
-  raid.flags.engineFixed = true;
+  fx47("engine");raid.flags.engineFixed = true;
   raid.repairing = null;
   raid.xp += 30;
   log("Silnik działa! Statek jest gotowy do startu. +30 XP.", "hit");
@@ -2334,7 +2334,7 @@ function renderNutritionHud() {
 function renderEnd(success, tutorialFail, ups) {
   $("hp-bar").style.width = `${(raid.hp / raidMaxHp()) * 100}%`;
   $("hp-text").textContent = `${raid.hp} / ${raidMaxHp()} HP`;
-  $("objectives").style.display = "none";
+
   const box = $("actions");
   box.innerHTML = "";
   const title = document.createElement("h3");
@@ -2412,7 +2412,7 @@ function render() {
   renderArt(node);
   render2D(node);
   renderMinimap();
-  renderObjectives();
+
   renderActions(node);
   renderInfo();
   refreshGrids();
@@ -2436,11 +2436,10 @@ function renderArt(node) {
   }
 }
 
-function renderObjectives() {
-  const box = $("objectives");
+function marsJournal47() {
+  let route="";
   const R = MAP.repair;
-  if (!MAP.tutorial || !R) return renderTaskObjectives(box);
-  box.style.display = "block";
+
   const fixed = !!raid.flags.engineFixed;
   const has = (id) => fixed || countItem(raid.bag, id) > 0;
 
@@ -2475,29 +2474,12 @@ function renderObjectives() {
         partsHere?(isMars2D?"Podejdź do pojemnika • ":"")+"X przeszukuje • zabierz przedmiot „"+ITEMS[partsHere[0]].name+"”":
         supplies?"Zabierz też materiały do modułu. Bez nich statek nie wystartuje.":
         fixed?"Wybierz Start (ewakuacja), żeby zachować łup.":raid.repairing?"Teraz • "+R.steps[raid.repairing.progress]:"Przeczytaj instrukcję w plecaku i wybierz Napraw silnik.";
-      box.innerHTML='<h3>Mars · '+hint+'</h3>';
-      if(getViewMode()==="2d")box.insertAdjacentHTML("beforeend","<div>WASD · ruch　 LPM · strzał　 PPM · walka wręcz　 V · odepchnięcie / szyb　 H · leczenie　 X · szukaj</div>");
+      route=hint;
       break;
     }
     for(const to of MAP.nodes[room].exits)if(MAP.nodes[to]&&!seen.has(to))paths.push([...path,to]);
   }
-  // Tabela: 3 kolumny, każdy cel w osobnej komórce (wiersze dorastają, gdy celów jest więcej)
-  const table = document.createElement("table");
-  table.className = "obj-table";
-  for (let i = 0; i < rows.length; i += 3) {
-    const tr = document.createElement("tr");
-    for (let j = i; j < i + 3; j++) {
-      const td = document.createElement("td");
-      if (rows[j]) {
-        const [text, done] = rows[j];
-        td.className = done ? "done" : "";
-        td.textContent = `${done ? "[x]" : "[ ]"} ${text}`;
-      }
-      tr.appendChild(td);
-    }
-    table.appendChild(tr);
-  }
-  box.appendChild(table);
+  return {route,rows};
 }
 
 function renderActions(node = MAP.nodes[raid.node]) {
@@ -3253,19 +3235,6 @@ function renderMinigame() {
       if (s.locked) body.appendChild(mgBtn("Ponów", retryMinigame, ""));
     }
   }
-}
-
-function renderTaskObjectives(box) {
-  const mapKey = params.get("map") || "tutorial";
-  const list = taskQuests().filter((q) => q.task.map === mapKey && (save.quests[q.id] === "active"||save.radio23?.id===q.id));
-  if (!list.length) return (box.style.display = "none");
-  box.style.display = "block";
-  box.innerHTML = "<h3>Cele Zleceń</h3>";
-  list.forEach((q) => {
-    const done = !!(raid.flags[q.id] || (save.taskDone || {})[q.id]);
-    const d = mgEl("div", done ? "done" : "", `${done ? "[x] Ewakuuj się ·": getViewMode()==="2d"?"[T] Podejdź do panelu ·":"[T]"} ${q.task.label}: ${MAP.nodes[q.task.node]?.name || q.task.node} (${q.title})`);
-    box.appendChild(d);
-  });
 }
 
 function renderRepair(box) {
