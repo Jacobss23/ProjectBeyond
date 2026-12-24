@@ -49,16 +49,16 @@ const HIDDEN_STATS_DEF = {
     unit: "%",
     defaultVal: 0,
   },
-  maxSkillCap: {
-    id: "maxSkillCap",
-    name: "Limit poziomu umiejętności",
-    desc: "Maksymalny pułap poziomu (domyślnie 15, może wynosić 12 lub 18).",
-    unit: "lvl",
-    defaultVal: 15,
-  },
+  training:{id:"training",name:"Nauka",desc:"Tempo zdobywania XP umiejętności",unit:"%",defaultVal:10},
 };
 
 const DEFAULT_PERKS = {
+  "p50_Rozkojarzenie":{"id": "p50_Rozkojarzenie", "name": "Rozkojarzenie", "points": 2, "type": "neg", "desc": "Łatwo przeoczasz cenne znaleziska.", "stats": [{"stat": "luck", "val": -7}]},
+  "p50_Kruchaodporność":{"id": "p50_Kruchaodporność", "name": "Krucha odporność", "points": 3, "type": "neg", "desc": "Gorzej znosisz mróz i promieniowanie.", "stats": [{"stat": "immunity", "val": -10}]},
+  "p50_Ciężkichód":{"id": "p50_Ciężkichód", "name": "Ciężki chód", "points": 3, "type": "neg", "desc": "Hałas zdradza twoje położenie.", "stats": [{"stat": "stealth", "val": -10}]},
+  "p50_Odzysk":{"id": "p50_Odzysk", "name": "Odzysk", "points": -4, "type": "pos", "desc": "Znasz skrytki ekip remontowych.", "stats": [{"stat": "skillBonus", "skill": "przeszukiwanie", "val": 2}, {"stat": "luck", "val": 4}]},
+  "p50_Cichykrok":{"id": "p50_Cichykrok", "name": "Cichy krok", "points": -3, "type": "pos", "desc": "Miękko stawiasz stopy. Rzadziej wpadasz w zasadzkę.", "stats": [{"stat": "stealth", "val": 10}]},
+  "p50_Kartograf":{"id": "p50_Kartograf", "name": "Kartograf", "points": -3, "type": "pos", "desc": "Czytasz ślady i dostrzegasz ukryte przejścia.", "stats": [{"stat": "skillBonus", "skill": "percepcja", "val": 2}, {"stat": "intuition", "val": 5}]},
   // === POZYTYWNE CECHY ===
   Silny: {
     id: "Silny",
@@ -121,9 +121,9 @@ const DEFAULT_PERKS = {
     name: "Wybitny Talent",
     type: "pos",
     points: -8,
-    desc: "Genom o nadzwyczajnym potencjale neuronowym: limit rozwoju umiejętności wzrasta do poziomu 18 (zamiast 15).",
+    desc: "Szybciej przyswajasz techniki ocalałych. +25% XP umiejętności, +5 szczęścia.",
     stats: [
-      { stat: "maxSkillCap", val: 18 },
+      { stat: "training", val: 25 },
       { stat: "luck", val: 5 },
     ],
   },
@@ -164,9 +164,9 @@ const DEFAULT_PERKS = {
     name: "Ograniczony Potencjał",
     type: "neg",
     points: 8,
-    desc: "Wada genetyczna ograniczająca zdolności adaptacyjne: maksymalny poziom umiejętności wynosi tylko 12 (zamiast 15).",
+    desc: "Trening wymaga więcej powtórzeń. −25% XP umiejętności.",
     stats: [
-      { stat: "maxSkillCap", val: 12 },
+      { stat: "training", val: -25 },
     ],
   },
   // === v43: nowe cechy ===

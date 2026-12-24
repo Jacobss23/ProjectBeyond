@@ -19,6 +19,9 @@ const Sol46=(()=>{
  const roles=types.split(" ");
  list.split(" ").forEach((id,i)=>rooms[key+"/"+id]={key,id,name,base,steel,light,role:roles[i],no:String(i+1).padStart(2,"0")});
  }
+ for(const [key,id,name] of [["titan_dome","accessD17","D17"],["vega","accessV07","V07"],["tau_e_factory","accessH03","H03"]]){
+ const [,base,steel,light]=maps[key];rooms[key+"/"+id]={key,id,name,base,steel,light,role:"rifle",no:"RFID"};
+ }
  const get=(id=raid.node)=>rooms[raidMapKey()+"/"+id];
  const rect=(c,col,x,y,w,h)=>{c.fillStyle=col;c.fillRect(x,y,w,h)};
  function ring(c,x,y,r,col,l=1){c.beginPath();c.arc(x,y,r,0,Math.PI*2);if(l){c.strokeStyle=col;c.lineWidth=l;c.stroke()}else{c.fillStyle=col;c.fill()}}

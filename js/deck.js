@@ -176,6 +176,7 @@ function deckPlan(kit){
      need-=n;o.qty-=n;if(!o.qty)arr.splice(arr.indexOf(o),1);
    }
    if(need){
+     if(shopLevel50(id)>save.level)throw Error(ITEMS[id].name+" • wymagany poziom "+shopLevel50(id));
      const offers=availableTraders().filter(t=>(Array.isArray(t.stock)?t.stock:Object.entries(t.stock).filter(([l])=>+l<=getTraderTier(save,t.id)).flatMap(([,v])=>v)).includes(id)).sort((a,b)=>buyPrice(id,a)-buyPrice(id,b));
      const tr=offers[0];if(!tr)throw Error('Brak w dostępnej ofercie • '+ITEMS[id].name+' ×'+need);
      const cost=buyPrice(id,tr)*need;s.credits-=cost;

@@ -6,6 +6,7 @@ const LOOT = {
   ],
   // Posterunek Chóru: dużo amunicji, broni, pancerza, hełmów i plecaków
   choir_post: [
+    {id:"part50_8",w:1,min:1,max:1},
     {id:"part49_7",w:1.5,min:1,max:1},
     { id: "junk_cassette", w: 2, min: 1, max: 1 },
     // Broń: pistolet to tylko ~1/5 broni (reszta: strzelby, SMG, karabiny, snajperka, broń biała)
@@ -49,6 +50,8 @@ const LOOT = {
     { id: "__valuable__", w: 3, min: 1, max: 1 },
   ],
   wreck: [
+    {id:"part50_3",w:2,min:1,max:1},
+    {id:"part50_1",w:3,min:1,max:1},
     {id:"part49_5",w:2,min:1,max:1},
     {id:"part49_2",w:3,min:1,max:1},
     {id:"part49_0",w:4,min:1,max:1},
@@ -78,6 +81,7 @@ const LOOT = {
     { id: "wrench", w: 4, min: 1, max: 1 },
   ],
   junk: [
+    {id:"part50_0",w:3,min:1,max:1},
     {id:"part49_1",w:3,min:1,max:1},
     {id:"part49_0",w:4,min:1,max:1},
     { id: "junk_broken_gauge", w: 4, min: 1, max: 1 },
@@ -142,6 +146,9 @@ const LOOT = {
     { id: "diagnostic_scanner", w: 4, min: 1, max: 1 },
   ],
   tech: [
+    {id:"part50_6",w:1,min:1,max:1},
+    {id:"part50_4",w:2,min:1,max:1},
+    {id:"part50_2",w:3,min:1,max:1},
     {id:"part49_8",w:1.5,min:1,max:1},
     {id:"part49_6",w:1.5,min:1,max:1},
     {id:"part49_5",w:2,min:1,max:1},
@@ -172,6 +179,8 @@ const LOOT = {
     { id: "card_dome", w: 1, min: 1, max: 1 },
   ],
   military: [
+    {id:"part50_7",w:1,min:1,max:1},
+    {id:"part50_5",w:2,min:1,max:1},
     {id:"part49_10",w:1,min:1,max:1},
     {id:"part49_9",w:1.5,min:1,max:1},
     {id:"part49_6",w:1.5,min:1,max:1},
@@ -331,6 +340,9 @@ const LOOT = {
     { id: "helmet_heavy", w: 1, min: 1, max: 1 },
   ],
   vault_rare: [
+    {id:"part50_11",w:0.6,min:1,max:1},
+    {id:"part50_10",w:0.6,min:1,max:1},
+    {id:"part50_9",w:0.6,min:1,max:1},
     {id:"part49_11",w:0.5,min:1,max:1},
     {id:"part49_10",w:1,min:1,max:1},
     {id:"part49_8",w:1.5,min:1,max:1},
@@ -1573,3 +1585,13 @@ if (typeof globalThis !== "undefined") {
   globalThis.LOOT = LOOT;
   globalThis.MAPS = MAPS;
 }
+
+MAPS.titan_dome.nodes.concourse.exits[3]="accessD17";
+MAPS.titan_dome.nodes.accessD17={"name": "Rezerwa ochrony Erebu", "desc": "Za witryną dawnego biura przepustek stoi szafa broni straży kopuły.", "keyLock": "accessD17", "keyLabel": "Klucz dostępu D17", "reserve50": true, "exits": [null, "concourse", null, null], "loot": {"table": "military", "rolls": 0}};
+
+MAPS.vega.nodes.hall.exits[3]="accessV07";
+MAPS.vega.nodes.accessV07={"name": "Depozyt eskorty K-7", "desc": "Wzmocnione szafy dla eskorty próbek. Na drzwiach zaschła piana dekontaminacyjna.", "keyLock": "accessV07", "keyLabel": "Klucz dostępu V07", "reserve50": true, "exits": [null, "hall", null, null], "loot": {"table": "military", "rolls": 0}};
+
+MAPS.tau_e_factory.nodes.assembly.exits[3]="accessH03";
+MAPS.tau_e_factory.nodes.accessH03={"name": "Magazyn konwojów Helix", "desc": "Na ścianie wisi zakurzony grafik dostaw. Konwój nigdy nie odebrał uzbrojenia.", "keyLock": "accessH03", "keyLabel": "Klucz dostępu H03", "reserve50": true, "exits": [null, "assembly", null, null], "loot": {"table": "military", "rolls": 0}};
+for(const m of [MAPS.titan_dome,MAPS.vega,MAPS.tau_e_factory])layoutMapGrid(m);

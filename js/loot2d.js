@@ -12,7 +12,7 @@ function v2lKey(o) { return `${o.type}@${o.x},${o.y}`; }
 function v2lStore(nodeId) { raid.v2dLoot = raid.v2dLoot || {}; return raid.v2dLoot[nodeId] || null; }
 
 // === UKRYTY KONTENER (Percepcja): mebel, który normalnie nie jest przeszukiwalny, staje się nim.
-// Szansa: 3,5% na pokój przy max Percepcji (15), liniowo mniej przy niższym poziomie.
+// Szansa: 3,5% na pokój przy max Percepcji (30), liniowo mniej przy niższym poziomie.
 // Zawartość: 25% jeden karabin 5,56 mm / snajperka; 25% jeden dobry pancerz (> 1000 kr, bez osobliwości);
 // broń i pancerz nigdy razem; zawsze 1 wartościowy do 1500 kr, 10% 2 wartościowe, 4% 3 wartościowe.
 const V2L_HIDDEN_CHANCE_MAX = 0.035;
@@ -22,7 +22,7 @@ function v2lPickOne(list) { return list[Math.floor(Math.random() * list.length)]
 function v2lPerceptionLevel() {
   return (save && save.skills && save.skills.percepcja && save.skills.percepcja.level) || 0;
 }
-function v2lHiddenChance() { return V2L_HIDDEN_CHANCE_MAX * (v2lPerceptionLevel() / 15); }
+function v2lHiddenChance() { return V2L_HIDDEN_CHANCE_MAX * (v2lPerceptionLevel() / 30); }
 function rollHiddenContainerLoot() {
   const out = [];
   const u = Math.random();
@@ -63,7 +63,7 @@ function v2lEnsureRoom(nodeId, obs) {
     if(!batch){addGround(nodeId,[r]);return}
     const o=bins[i%batch],key=v2lKey(o);
     const e=store[key]??={cont:newContainer(8,2,true),o:{type:o.type,x:o.x,y:o.y,w:o.w,h:o.h},looted:false};
-    const left=addToContainer(e.cont,r.id,r.qty,{found:true});
+    const left=addToContainer(e.cont,r.id,r.qty,{found:true,up:r.up,mods:r.mods});
     if(left)addGround(nodeId,[{...r,qty:left}]);
   });
   if(!MAP.tutorial)for(const o of bins.slice(0,batch)){

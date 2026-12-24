@@ -1,9 +1,10 @@
 ## CRITICAL INVARIANTS
-- Projekt: 1.106.49. Edycja: katalog z index.html. Nie edytuj extracted_game/, archiwów ani poprzednich wydań. Nowy ZIP: kolejny numer, zgodny z #build-version w index/creator/hideout/raid.html.
+- Projekt: 1.106.51. Edycja: katalog z index.html. Nie edytuj extracted_game/, archiwów ani poprzednich wydań. Nowy ZIP: kolejny numer, zgodny z #build-version w index/creator/hideout/raid.html.
+- raid.seals28[id]: none = bez skrytki, sealed/open = stałe ściany, tylko sealed = blokada. js/combat2d.js: shot51, samples51 (WAV inline).
 - Runtime: klasyczne skrypty globalne. Zachowaj kolejność z HTML. Dane przed save.js, grid.js przed normalizacją kontenerów, sol46.js przed view2d.js. Stałe używane przy starcie deklaruj przed wywołaniem initRaid() w raid.js.
 - Migracje: normalizeSave(s), idempotentne. Zachowaj ID, nieznane pola, kitGiven, traitBonusesApplied, repAdjusted16. loadSave() nie utrwala zmian. Zapis: writeSave(s).
 - Klawiatura: grid.js document/keydown bez capture, R obraca drag lub zaznaczenie, Shift+R pomija. raid.js window/keydown obsługuje Shift+R → takeAll(). Nowy handler capture nie może połknąć tych zdarzeń.
-- Siatka: zachowaj uid, up, mods, inner przy sortowaniu i transferze. addToContainer zwraca resztę. Broń znaleziona: found → rollWeaponUp() 1/2/3 (60/30/10%). Zakup bez losowania.
+- Siatka: zachowaj uid, up, mods, uses, inner przy sortowaniu i transferze. addToContainer zwraca resztę. Broń znaleziona: found → rollWeaponUp() 1/2/3 (60/30/10%). Zakup bez losowania.
 - Geometria: wspólna dla ruchu, spawnu, łupu i widoczności. Dekoracje bez kolizji. exits[0..3] = N,W,S,E. Po zmianie połączeń sprawdź layoutMapGrid i minimapę.
 - Lore: własny statek ≠ Exodus Prime. Szept: Wega IV 2331 → Ziemia 2343. Tajemnica kierownictwa Chóru do finału. Osobne pule ludzi i zakażonych. Wyjątek: clash48 na Sol i Wedze. Tau Ceti: zakażona fauna, Ecru tylko ludzie Chóru.
 
@@ -11,7 +12,8 @@
 Plik | Zakres | Symbole / wejścia
 ---|---|---
 js/main.js | sloty | refreshSlots, loadSlot
-js/player.js | kreator | renderTraitsFromDatabase
+js/player.js, js/profile50.js, css/profile50.css | kreator | ccData, renderTraitsFromDatabase, finishCreation, crew39
+js/access50.js | szukaj i DEV po hideout.js | lookup50, devPanel50, runDev50, dev50
 js/save.js | migracje, statystyki, sprzęt | normalizeSave, loadSave, writeSave, playerStats, equipItem, applyBackpackSize
 js/grid.js | kontenery, obrót, transfer | mountGrid, renderGrid, canPlace, addToContainer, quickMove, onDragEnd
 js/hideout.js | statek, handel, misje, wybór map | PLANET_INFO, mapLockReason, startRaid, rest, questFilterStatus
@@ -49,6 +51,8 @@ css/style.css, css/ui24.css | układ, HUD, siatka | #game-container, #raid-scree
 css/deck.css, css/inspect.css, css/market16.css | terminal, inspekcja, handel | hideout.html
 
 ## RUNTIME & DATA SCHEMA
+- Poziom 1–50, xpForLevel(L) = round(100+72L+1.6L²). Skills 0–30, training ±25% XP. Bramy: mapLockReason, TRADER_TREE, shopLevel50 (zakup, także zestawy).
+- part50_0..11: LOOT. blank50: trader5 T0, 1000 kr. RECIPES r_accessD17/V07/H03: Crafting 1. reserve50(): 2 bronie +2/3, mods trader2. unlock50: uses 5→0, raid.openedRooms. devList0 → devKeys.
 - localStorage: currentSlot = 1..3, saveSlot_<slot> = JSON, błąd odczytu → kopia z sufiksem _backup. writeSave → applyBackpackSize → JSON.
 - save: hp/maxHp, hunger/thirst, credits, level/xp, raids/deaths, traits, appearance, skills[id]={level,xp}, ship.modules[id]={active,level}, tutorialDone, traderRep[id].
 - stash/loadout/pocket: {w,h,grow,items:[{uid,id,x,y,r,qty,up?,mods?,inner?}]}. equipped[slot]=id|null, [slot+"Up"], [slot+"Mods"], activeWeapon. Sloty: armor, helmet, backpack, ranged, ranged2, melee, mod.

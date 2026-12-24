@@ -137,8 +137,8 @@ function normalizeSave(s) {
   s.credits = s.credits ?? 500;
   s.hunger = s.hunger ?? 100;
   s.thirst = s.thirst ?? 100;
-  s.level = s.level || 1;
-  s.xp = s.xp || 0;
+  s.level = Math.max(1,Math.min(50,Math.floor(+s.level||1)));
+  s.xp = s.level===50?0:Math.max(0,+s.xp||0);
   s.raids = s.raids || 0;
   s.deaths = s.deaths || 0;
   s.tutorialDone = s.tutorialDone == null ? !!(s.raids>0||s.level>1||s.totalKills>0) : !!s.tutorialDone;
@@ -168,15 +168,7 @@ function normalizeSave(s) {
   if (typeof initSaveBody === "function") initSaveBody(s);
 
   // Obliczenie limitu poziomu umiejętności (maxSkillCap)
-  s.maxSkillCap = 15;
-  s.traits.forEach((traitName) => {
-    const p = findPerkDef(traitName);
-    if (p && p.stats) {
-      const capStat = p.stats.find((st) => st.stat === "maxSkillCap");
-      if (capStat && capStat.val) s.maxSkillCap = parseInt(capStat.val, 10);
-    }
-  });
-
+  s.maxSkillCap = 30;
   // Inicjalizacja 7 modułów schronu
   s.ship = s.ship || { modules: {} };
   const allModules = ["Crafting", "Medstation", "Stash", "Silniki", "Komunikacja", "Hydroponika", "Safe system"];
@@ -206,8 +198,8 @@ function normalizeSave(s) {
     Object.keys(SKILLS).forEach((k) => {
       const old=s.skills[k];
       const skill=old&&typeof old==="object"?old:{level:Number(old)||0};
-      skill.level=Math.max(0,Math.min(s.maxSkillCap||15,Math.floor(Number(skill.level)||0)));
-      skill.xp=Math.max(0,Number(skill.xp)||0);
+      skill.level=Math.max(0,Math.min(s.maxSkillCap||30,Math.floor(Number(skill.level)||0)));
+      skill.xp=skill.level>=30?0:Math.max(0,Number(skill.xp)||0);
       s.skills[k]=skill;
     });
   }
@@ -364,7 +356,7 @@ function playerStats(s) {
   let stealth = 0;
   let scavenger = 0;
   let adrenaline = 0;
-  let maxSkillCap = s.maxSkillCap || 15;
+  let maxSkillCap = s.maxSkillCap || 30;
 
   // Zliczanie z wybranych perków
   t.forEach((traitName) => {
@@ -379,7 +371,7 @@ function playerStats(s) {
       if (m.stat === "stealth") stealth += v;
       if (m.stat === "scavenger") scavenger += v;
       if (m.stat === "adrenaline") adrenaline += v;
-      if (m.stat === "maxSkillCap") maxSkillCap = parseInt(m.val, 10);
+      
     });
   });
 
@@ -400,7 +392,7 @@ function playerStats(s) {
     luck,
     critChance: Math.max(1, critChance + helmetBonus(s, "critChance")),
     dodgeChance: helmetBonus(s, "dodgeChance"),
-    ammoSaveChance: helmetBonus(s, "ammoSaveChance") + lvlBron * (2 / 15), // Broń Palna: 2% na poziomie 15
+    ammoSaveChance: helmetBonus(s, "ammoSaveChance") + lvlBron * (2 / 30), // Broń Palna: 2% na poziomie 30
     immunity,
     intuition,
     stealth,
@@ -413,8 +405,8 @@ function playerStats(s) {
     meleeMult: (hasTrait("Silny") ? 1.25 : 1) * (1 + lvlSila * 0.03),
     rangedAcc: (hasTrait("Krótkowidz") || hasTrait("Krotkowidz") ? 0.8 : 1) * (1 + lvlBron * 0.015),
     rangedDmgMult: 1 + lvlBron * 0.02,
-    rangedRangeMul: 1 + lvlBron * 0.008, // Broń Palna: zasięg +12% na poziomie 15
-    rangedRecoilMul: 1 - lvlBron * (0.35 / 15), // Broń Palna: odrzut do -35% na poziomie 15
+    rangedRangeMul: 1 + lvlBron * 0.004, // Broń Palna: zasięg +12% na poziomie 30
+    rangedRecoilMul: 1 - lvlBron * (0.35 / 30), // Broń Palna: odrzut do -35% na poziomie 30
     xpMult: hasTrait("Bystry") ? 1.25 : 1,
     fleeMod: (hasTrait("Astmatyk") ? -0.15 : 0) + (s.planet === "Kepler-452 b" ? -0.1 : 0) + lvlWytrzymalosc * 0.02 + stealth * 0.005,
     rareMult: (hasTrait("Pechowiec") ? 0.6 : 1) * (1 + lvlPrzeszukiwanie * 0.025) * (1 + Math.max(-0.5, luck * 0.01)),
@@ -424,7 +416,7 @@ function playerStats(s) {
     resist: {
       frost: (s.planet === "TRAPPIST-1 e" ? 0.1 : 0) + lvlPrzetrwanie * 0.015 + immunity * 0.005,
       radiation: (s.planet === "Ross-128 b" ? 0.15 : 0) + lvlPrzetrwanie * 0.015 + immunity * 0.005,
-      toxic: Math.max(0, immunity * 0.01) + lvlPrzetrwanie * .015,
+      toxic: Math.min(.85,Math.max(0, immunity * 0.01) + lvlPrzetrwanie * .015),
     },
   };
 }
@@ -471,13 +463,13 @@ function activeAccelerator(w) {
 
 // === SEKCJA: DOŚWIADCZENIE I ROZWÓJ SKILLI ===
 function xpForLevel(l) {
-  return 50 * l;
+  return Math.round(100 + 72*l + 1.6*l*l);
 }
 
 function grantXp(s, amount) {
   s.xp += amount;
   let ups = 0;
-  while (s.xp >= xpForLevel(s.level)) {
+  while (s.level<50 && s.xp >= xpForLevel(s.level)) {
     s.xp -= xpForLevel(s.level);
     s.level++;
     // Maks. HP rośnie z poziomu tylko co 5 poziomów (+10). Resztę daje Witalność.
@@ -487,6 +479,7 @@ function grantXp(s, amount) {
     }
     ups++;
   }
+  if(s.level>=50)s.xp=0;
   return ups;
 }
 
@@ -499,17 +492,18 @@ function grantSkillXp(s, skillId, amount) {
   s.skills = s.skills || {};
   const sk = s.skills[skillId] || { level: 0, xp: 0 };
   s.skills[skillId] = sk;
-  const maxCap = s.maxSkillCap || 15;
+  const maxCap = s.maxSkillCap || 30;
   if (sk.level >= maxCap) return 0;
 
-  sk.xp = (Number(sk.xp)||0) + amount;
+  const bonus=(s.traits||[]).flatMap(name=>findPerkDef(name)?.stats||[]).reduce((sum,m)=>sum+(m.stat==="training"?Number(m.val):0),0);
+  sk.xp = (Number(sk.xp)||0) + amount*(1+bonus/100);
   let ups = 0;
   const def = typeof SKILLS !== "undefined" ? SKILLS[skillId] : null;
   const formula = (lvl) => skillXpReq(def, lvl);
 
   while (sk.level < maxCap && sk.xp >= formula(sk.level)) {
     sk.xp -= formula(sk.level);
-    sk.level++;
+    sk.level++;if(sk.level===maxCap)sk.xp=0;
     ups++;
   }
   return ups;
@@ -526,7 +520,7 @@ function unpackAmmoCrate() {
 // Dokumentacja umiejętności: +n pełnych poziomów losowej umiejętności, która nie jest na maksimum. Zwraca id umiejętności.
 function applySkillDoc(s, n) {
   s.skills = s.skills || {};
-  const cap = s.maxSkillCap || 15;
+  const cap = s.maxSkillCap || 30;
   const keys = Object.keys(typeof SKILLS !== "undefined" ? SKILLS : {});
   const pool = keys.filter((k) => ((s.skills[k] || {}).level || 0) < cap);
   if (!pool.length) return null;
@@ -588,7 +582,7 @@ function applyBackpackSize(s) {
     } else if (o.inner) {
       placeInstance(s.stash, o);
     } else {
-      addToContainer(s.stash, o.id, o.qty || 1, { up: o.up, mods: o.mods });
+      addToContainer(s.stash, o.id, o.qty || 1, { uses:o.uses, up: o.up, mods: o.mods });
     }
   });
   s.loadout.items = keep;

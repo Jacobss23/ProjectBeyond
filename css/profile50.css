@@ -1,0 +1,34 @@
+#profile50{display:block;overflow:auto;background:radial-gradient(ellipse at 18% 5%,#15384b,transparent 58%),#040a13;color:#e4f4ff}
+#profile50 #app-wrapper{margin:auto;box-sizing:border-box;display:grid!important;grid-template-columns:clamp(210px,21vw,290px) minmax(0,1fr);gap:18px;width:min(1440px,97vw)!important;max-width:none;height:96dvh!important;padding:2vh 0;align-items:stretch}
+#profile50 #game-container,#badge50{min-width:0;max-width:none!important;max-height:none!important;height:auto!important;width:auto!important;box-sizing:border-box;overflow:auto!important;border:1px solid #335368;background:#091423f7;border-radius:16px;padding:clamp(14px,2vw,34px);display:block!important}
+#badge50{grid-column:1;grid-row:1;background:linear-gradient(165deg,#163547,#081425 65%);overflow-wrap:anywhere}
+#profile50 #game-container{grid-column:2;grid-row:1;transform:none!important}
+#profile50 .screen:not(.active){display:none!important}
+#profile50 .screen.active{display:block!important;height:auto!important;max-height:none!important;overflow:visible!important;text-align:left;padding:0}
+#profile50 h2{font-size:clamp(20px,2vw,30px);letter-spacing:0;margin:10px 0;text-align:left}
+#profile50 h3{margin:18px 0 10px}
+#profile50 .creator-step-kicker,#profile50 small{color:#7ee5d2;font:13px monospace;letter-spacing:1px}
+#avatar50 svg{display:block;width:100%;height:min(24vh,226px);margin:14px auto}
+#summary50{font:16px/1.6 Karla,sans-serif;white-space:pre-line;color:#c1d9e7;margin:20px 0}
+#profile50 button{letter-spacing:0;text-transform:none;white-space:normal;border-radius:8px;line-height:1.35;transition:background .15s,border-color .15s;max-width:100%}
+#profile50 #route50 button{display:block;text-align:left;margin:6px 0;width:100%;font-size:14px;padding:11px}
+#profile50 #route50 [aria-current=true],#profile50 .select-btn.selected,#profile50 .trait-card.selected{border:1px solid #69e6cc!important;background:#143d42!important;color:#c5fff3;box-shadow:inset 4px 0 #69e6cc!important}
+#profile50 .options-grid,#profile50 .appearance-grid{display:grid!important;grid-template-columns:repeat(auto-fit,minmax(min(195px,100%),1fr));gap:12px;margin:12px 0}
+#profile50 .options-grid .select-btn,#profile50 .ph-btn{background:#102336!important;display:flex;flex-direction:column;justify-content:flex-start;align-items:flex-start;text-align:left;height:auto;min-width:0;width:100%;margin:0;padding:16px;gap:10px;box-shadow:none;border:1px solid #2d4d62;font-size:16px}
+#profile50 .options-grid .select-btn:hover{border-color:#90dff8;transform:none}
+#profile50 .select-btn:before,#profile50 .select-btn:after{display:none}
+#profile50 .select-btn svg{width:100%;height:clamp(108px,23vh,240px)}
+#profile50 .select-btn span,#profile50 .creator-lead{font:16px/1.45 Karla,sans-serif;color:#c7dce9}
+#profile50 .select-btn strong{font-size:19px;color:white}
+#profile50 .nav-buttons,#filter50{display:flex;gap:12px;justify-content:space-between;margin:16px 0;flex-wrap:wrap}
+#profile50 .nav-buttons{position:sticky;bottom:-1px;background:#091423;z-index:5;padding:12px 0;border-top:1px solid #263e52}
+#profile50 .nav-buttons button,#filter50 button{width:auto;margin:0;padding:11px 18px}
+#filter50 input{flex:1;background:#06101e;color:white;font-size:16px;padding:10px;border:1px solid #3c667f;border-radius:6px;min-width:120px}
+#profile50 #cc-step-3 :is(.traits-container,.trait-column,.trait-card-grid,.trait-card){height:auto!important;max-height:none!important;overflow:visible!important;min-height:0!important}
+#profile50 #cc-step-3 .trait-card-grid{display:grid!important;grid-template-columns:1fr!important;gap:8px!important}
+#profile50 #cc-step-3 .trait-card{padding:12px!important;font-size:15px!important;text-align:left}
+#profile50 #cc-step-3 .trait-card[hidden]{display:none!important}
+#profile50 #cc-step-3 .trait-card-content span{font-size:14px!important;white-space:normal!important;display:block;max-height:none;line-height:1.32}
+#profile50 #cc-step-3 .trait-card-top strong{font-size:16px}
+#profile50 #cc-step-3 .trait-budget-panel{position:sticky;top:0;background:#0e2234;z-index:6}
+@media(max-width:850px){#profile50 #app-wrapper{display:block!important;height:auto!important}#badge50{margin-bottom:10px}#avatar50 svg{float:left;width:90px;height:80px;margin:0 12px 0 0}#profile50 #route50{clear:both;display:flex;flex-wrap:wrap}#profile50 #route50 button{width:auto;padding:6px}#summary50{margin:4px}#profile50 #cc-step-3 .traits-container{grid-template-columns:1fr!important}}

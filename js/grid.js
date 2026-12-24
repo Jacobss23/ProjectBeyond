@@ -84,6 +84,7 @@ function addToContainer(cont, id, qty = 1, opts = {}) {
     const q = Math.min(max, left);
     const inst = { uid: uid(), id, x: spot.x, y: spot.y, r: spot.r, qty: q };
     // v.1.99.102: broń znaleziona (łup) dostaje poziom ulepszenia 1–3 (60/30/10%)
+    if(ITEMS[id]?.keyFor&&ITEMS[id].uses)inst.uses=opts.uses??ITEMS[id].uses;
     if (ITEMS[id]?.type === "weapon") {
       if(opts.mods) inst.mods={...opts.mods};
       if (opts.up !== undefined) inst.up = opts.up;
@@ -239,7 +240,7 @@ function renderGrid(view) {
   el.style.height = `${shownRows * CELL}px`;
   // Optymalizacja: nie przebudowujemy siatki, jeśli nic się w niej nie zmieniło (odświeżenie po każdym kliknięciu było głównym źródłem przycięć)
   const sig = `${cont.w}x${cont.h}|${shownRows}|` +
-    cont.items.map((i) => `${i.uid}:${i.id}:${i.x}:${i.y}:${i.r}:${i.qty}:${i.up??""}:${i.inner ? i.inner.items.length : ""}`).join(";");
+    cont.items.map((i) => `${i.uid}:${i.id}:${i.x}:${i.y}:${i.r}:${i.qty}:${i.uses??i.up??""}:${i.inner ? i.inner.items.length : ""}`).join(";");
   const mark=selected?.view===view?selected.uid:null;
   if (view.sig === sig && el.childElementCount === cont.items.length) {
     if(view.mark!==mark){
@@ -258,6 +259,7 @@ function renderGrid(view) {
     const [w, h] = itemDims(inst);
     const d = document.createElement("div");
     const isSel = mark===inst.uid;
+    d.dataset.item50=inst.id;
     d.className = `item it-${it.type}${it.tone ? ` it-tone-${it.tone}` : ""}${it.category ? ` it-cat-${it.category}` : ""}${isSel ? " selected" : ""}${it.quest ? " item-quest" : ""}${it.keyFor ? " it-key" : ""}${it.type === "helmet" ? " it-helm" : ""}`;
     d.style.cssText = `left:${inst.x * CELL}px;top:${inst.y * CELL}px;width:${w * CELL}px;height:${h * CELL}px;`;
     // ustawiane po cssText (ten nadpisuje cały style)
@@ -278,6 +280,11 @@ function renderGrid(view) {
       const mark=document.createElement("span");
       mark.style.cssText="position:absolute;pointer-events:none;left:2px;top:3px;height:"+ (4+g.rank*2)+"px;width:3px;border-radius:1px;z-index:3;background:"+g.color;
       d.appendChild(mark);
+    }
+    if(it.keyFor&&it.uses){
+      const counter=document.createElement("small");
+      counter.style.cssText="position:absolute;bottom:1px;right:2px;color:white;background:#091322;font:bold 10px monospace;pointer-events:none;z-index:5";
+      counter.textContent=(inst.uses??it.uses)+"/"+it.uses;d.title+=" · "+counter.textContent;d.appendChild(counter);
     }
     if(it.owner41 && typeof QUESTS!=="undefined")d.title+=" · "+(QUESTS.find(q=>q.id===it.owner41)?.title||it.owner41);
     const icon = typeof ITEM_ICONS !== "undefined" ? ITEM_ICONS[inst.id] : null;
@@ -409,7 +416,7 @@ function quickMove(from, to, inst) {
     return 1;
   }
   const before = inst.qty;
-  const left = addToContainer(to.cont, inst.id, before, { up: inst.up, mods: inst.mods });
+  const left = addToContainer(to.cont, inst.id, before, { uses:inst.uses, up: inst.up, mods: inst.mods });
   const placed = before - left;
   if (!placed) return 0;
   consumeInst(from.cont, inst, placed);
@@ -738,7 +745,7 @@ function onDragEnd() {
       box.inner = newContainer(cfg.inner[0], cfg.inner[1], false);
     }
     const before = inst.qty;
-    const left = addToContainer(box.inner, inst.id, before, { up: inst.up, mods: inst.mods });
+    const left = addToContainer(box.inner, inst.id, before, { uses:inst.uses, up: inst.up, mods: inst.mods });
     const placed = before - left;
     const name = ITEMS[inst.id]?.name || inst.id;
     const bname = ITEMS[box.id].name;

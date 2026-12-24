@@ -3,7 +3,7 @@ function gearPlan19(tier,opts={}){
  const prices=new Map();
  for(const t of availableTraders()){
   const ids=Array.isArray(t.stock)?t.stock:Object.entries(t.stock).filter(([k])=>+k<=getTraderTier(save,t.id)).flatMap(([,a])=>a);
-  for(const id of ids)if(ITEMS[id]&&!ITEMS[id].quest)
+  for(const id of ids)if(ITEMS[id]&&!ITEMS[id].quest&&shopLevel50(id)<=save.level)
     prices.set(id,Math.min(prices.get(id)??Infinity,buyPrice(id,t)));
  }
  const s=clone(save),eq=s.equipped??={},lines=[];

@@ -1,6 +1,22 @@
 // === SEKCJA: PRZEDMIOTY ===
 // size: [szerokość, wysokość] w polach siatki, stack: maks. ilość w jednym polu
 const ITEMS = {
+ accessH03:{"name": "Klucz dostępu H03", "type": "tool", "size": [1, 1], "stack": 1, "value": 540, "uses": 5, "keyFor": "accessH03", "use": "Magazyn konwojów Helix · 5 otwarć. Zabierz w plecaku."},
+ accessV07:{"name": "Klucz dostępu V07", "type": "tool", "size": [1, 1], "stack": 1, "value": 540, "uses": 5, "keyFor": "accessV07", "use": "Depozyt eskorty K-7 · 5 otwarć. Zabierz w plecaku."},
+ accessD17:{"name": "Klucz dostępu D17", "type": "tool", "size": [1, 1], "stack": 1, "value": 540, "uses": 5, "keyFor": "accessD17", "use": "Rezerwa ochrony Erebu · 5 otwarć. Zabierz w plecaku."},
+ blank50:{"name": "Pusta karta RFID", "type": "tool", "value": 400, "size": [1, 1], "stack": 1, "use": "Warsztat · nośnik klucza dostępu. Wyłącznie u Vala."},
+ part50_11:{"name": "Złoty mikrofilm", "type": "valuable", "value": 790, "size": [1, 1], "stack": 1},
+ part50_10:{"name": "Chronograf pilotów", "type": "valuable", "value": 610, "size": [1, 1], "stack": 1},
+ part50_9:{"name": "Kwarc wzorcowy", "type": "valuable", "value": 495, "size": [1, 1], "stack": 1},
+ part50_8:{"name": "Emaliowany znak Ecru", "type": "valuable", "value": 365, "size": [1, 1], "stack": 1},
+ part50_7:{"name": "Rdzeń przekaźnika", "type": "junk", "value": 330, "size": [1, 1], "stack": 4},
+ part50_6:{"name": "Nawigator promowy", "type": "junk", "value": 265, "size": [1, 1], "stack": 4},
+ part50_5:{"name": "Wkład tłumika drgań", "type": "junk", "value": 205, "size": [1, 1], "stack": 4},
+ part50_4:{"name": "Suwmiarka laserowa", "type": "junk", "value": 170, "size": [1, 1], "stack": 4},
+ part50_3:{"name": "Próbka bazaltu księżycowego", "type": "junk", "value": 123, "size": [1, 1], "stack": 4},
+ part50_2:{"name": "Mostek światłowodowy", "type": "junk", "value": 115, "size": [1, 1], "stack": 4},
+ part50_1:{"name": "Rotor mikropompy", "type": "junk", "value": 82, "size": [1, 1], "stack": 4},
+ part50_0:{"name": "Rolka kaptonu", "type": "junk", "value": 44, "size": [1, 1], "stack": 4},
  part49_14:{"name": "Napar jałowcowy", "type": "consumable", "stack": 1, "size": [1, 1], "value": 43, "grade49": 1, "thirst": 29, "tone": "food", "use": "Gasi pragnienie (+29%)."},
  part49_13:{"name": "Chleb algowy", "type": "consumable", "stack": 1, "size": [1, 1], "value": 34, "grade49": 0, "hunger": 26, "tone": "food", "use": "Uzupełnia głód (+26%)."},
  part49_12:{"name": "Plaster fibrynowy", "type": "consumable", "stack": 1, "size": [1, 1], "value": 58, "grade49": 1, "heal": 14, "cures": ["krwawienie"], "tone": "blood", "use": "Tamuje krwawienie i przywraca 14 HP."},
@@ -261,6 +277,9 @@ const KITS = {
 
 // === SEKCJA: RECEPTURY MODUŁÓW ===
 const RECIPES = [
+ {"id": "r_accessH03", "module": "Crafting", "minLevel": 1, "name": "Klucz dostępu H03 · Magazyn konwojów Helix", "in": [["blank50", 1], ["wires", 2], ["cloth", 1]], "out": ["accessH03", 1]},
+ {"id": "r_accessV07", "module": "Crafting", "minLevel": 1, "name": "Klucz dostępu V07 · Depozyt eskorty K-7", "in": [["blank50", 1], ["wires", 2], ["circuit", 1]], "out": ["accessV07", 1]},
+ {"id": "r_accessD17", "module": "Crafting", "minLevel": 1, "name": "Klucz dostępu D17 · Rezerwa ochrony Erebu", "in": [["blank50", 1], ["wires", 2], ["scrap", 1]], "out": ["accessD17", 1]},
   { id: "r_glove", module: "Crafting", minLevel: 1, name: "Głębinowy Chwytak Plazmowy (Rękawica)", in: [["scrap", 3], ["wires", 2], ["fuel_cell", 1]], out: ["mining_glove", 1] },
   { id: "r_ammo", module: "Crafting", minLevel: 1, name: "Amunicja 9mm x8", in: [["scrap", 2], ["wires", 1]], out: ["ammo9", 8] },
   { id: "r_ammo12", module: "Crafting", minLevel: 1, name: "Amunicja śrutowa 12G x6", in: [["scrap", 2], ["wires", 1]], out: ["ammo12", 6] },

@@ -468,6 +468,7 @@ function showTraitsModal() {
             const sName = typeof SKILLS !== "undefined" && SKILLS[st.skill] ? SKILLS[st.skill].name : st.skill;
             return `+${st.val} do ${sName}`;
           }
+          if (st.stat === "training") return "XP umiejętności "+st.val+"%";
           if (st.stat === "maxSkillCap") return `Maksymalny limit poziomu: ${st.val}`;
           const sDef = typeof HIDDEN_STATS_DEF !== "undefined" && HIDDEN_STATS_DEF[st.stat];
           const sLabel = sDef ? sDef.name : st.stat;
@@ -581,7 +582,7 @@ function renderStatus(details=null) {
       +meter("Kondycja · "+avg.toLocaleString("pl-PL")+"%","Jedzenie "+food+"% · Woda "+water+"%",avg<60?"#ffab84":"#91e1da",avg,"fuel27")
       +meter("Kredyty",save.credits.toLocaleString("pl-PL")+" kr","#ffd375")
       +meter("Poziom",save.level,"#c6acff")
-      +meter("XP",save.xp+" / "+next,"#aadfff",100*save.xp/next);
+      +meter("XP",save.level===50?"MAX":save.xp+" / "+next,"#aadfff",save.level===50?100:100*save.xp/next);
     box.querySelector(".fuel27").title="Średnia jedzenia i wody. Poniżej 60% tracisz HP w rajdzie.";
     return;
   }
@@ -921,10 +922,10 @@ const TRADER_TREE = [
   { id: "trader2", kills: 5, short: "Rusznikarz. Broń, amunicja i modyfikacje taktyczne." },
   { id: "trader3", comm: 1, short: "Odzysk podzespołów instalacji podtrzymywania życia." },
   { id: "trader4", lvl: 8, short: "Pancerze i sprzęt ochronny wolnych kolonii." },
-  { id: "trader5", skill: "przeszukiwanie", skillLvl: 3, short: "Haker. Czarne skrzynki, chipy taktyczne i szyfry." },
-  { id: "trader6", kills: 20, short: "Dowódca straży. Zleca czyszczenie stref i polowania." },
-  { id: "trader7", skill: "inzynieria", skillLvl: 4, short: "Geolog głębinowy. Ruda, Xenonit, Hel-3, Rękawica." },
-  { id: "trader8", kill: "archive_mother", short: "Czarny rynek. Odkupuje ultra-rzadkie kosztowności." },
+  { id: "trader5", lvl: 4, skill: "przeszukiwanie", skillLvl: 3, short: "Haker. Czarne skrzynki, chipy taktyczne i szyfry." },
+  { id: "trader6", lvl: 6, kills: 20, short: "Dowódca straży. Zleca czyszczenie stref i polowania." },
+  { id: "trader7", lvl: 8, skill: "inzynieria", skillLvl: 4, short: "Geolog głębinowy. Ruda, Xenonit, Hel-3, Rękawica." },
+  { id: "trader8", lvl: 12, kill: "archive_mother", short: "Czarny rynek. Odkupuje ultra-rzadkie kosztowności." },
 ];
 
 function traderGateReason(id) {
@@ -1273,7 +1274,8 @@ function fillTraderPriceRows() {
       less.disabled=n<=1;
       more.disabled=n>=Number(field.max);
       buy.disabled=true;buy.title="";
-      if(!valid) buy.textContent="Wpisz 1–999";
+      if(shopLevel50(id)>save.level)buy.textContent="Poziom "+shopLevel50(id);
+      else if(!valid) buy.textContent="Wpisz 1–999";
       else if(n*price>save.credits) buy.textContent="Brak "+(n*price-save.credits)+" kr";
       else if(!fitsShop17(id,n)) buy.textContent="Brak miejsca";
       else {buy.disabled=false;buy.textContent="Kup · "+n*price+" kr";buy.title="Po zakupie zostanie "+(save.credits-n*price)+" kr"}
@@ -1623,6 +1625,7 @@ function selectTrader(id) {
 function buyFromTrader(inst, qty = 1) {
   if (!inst||!lastTraderStock.includes(inst.id)||!Number.isInteger(qty)||qty<1) return;
   const id = inst.id;
+  if(shopLevel50(inst.id)>save.level)return say("Wymagany poziom "+shopLevel50(inst.id),"warn");
   const unit = buyPrice(id), price = unit * qty;
   if (save.credits < price) return say(`Za mało kredytów: brakuje ${price - save.credits} kr (cena ${price} kr).`, "warn");
   if(qty>999||!fitsShop17(id,qty))return say("Brak miejsca na całą partię.", "warn");
@@ -1688,7 +1691,7 @@ function upgradeModule(modId) {
   persist();
 }
 
-// === SEKCJA: UMIEJĘTNOŚCI (0-15) ===
+// === SEKCJA: UMIEJĘTNOŚCI (0-30) ===
 function renderSkills() {
   const box = $("skills-list");
   if (!box || typeof SKILLS === "undefined") return;
@@ -1696,7 +1699,7 @@ function renderSkills() {
 
   Object.values(SKILLS).forEach((sk) => {
     const cur = save.skills[sk.id] || { level: 0, xp: 0 };
-    const maxCap = save.maxSkillCap || 15;
+    const maxCap = save.maxSkillCap || 30;
     const isMax = cur.level >= maxCap;
     const req = skillXpReq(sk, cur.level);
     const pct = isMax ? 100 : Math.min(100, Math.floor((cur.xp / req) * 100));
@@ -1716,8 +1719,8 @@ function renderSkills() {
     desc.style.margin = "4px 0";
     const hints={
       sila:["Trafiaj w walce wręcz",3],wytrzymalosc:["Ewakuuj się",.6],witalnosc:["1 XP za każde 5 utraconych HP (do 14 XP na rajd, bez głodu i pragnienia). Leczący odpoczynek +2 XP raz między rajdami",3],
-      przeszukiwanie:["Przeszukuj pojemniki",2.5],percepcja:["Odkrywaj zawartość nowych pojemników",3.5/15],
-      bronPalna:["Trafiaj z broni palnej",2],medycyna:["Lecz obrażenia",4],inzynieria:["Wytwarzaj i rozwijaj moduły",3],
+      przeszukiwanie:["Przeszukuj pojemniki",2.5],percepcja:["Odkrywaj zawartość nowych pojemników",3.5/30],
+      bronPalna:["Trafiaj z broni palnej",2],medycyna:["Lecz obrażenia",4],inzynieria:["Wytwarzaj i rozwijaj moduły",1.5],
       metabolizm:["Jedz, pij lub zbieraj plony",3],przetrwanie:["Przetrwaj zagrożenia lub ewakuuj się",1.5]
     };
     const h=hints[sk.id];
@@ -1897,7 +1900,7 @@ function craftN(recipeId, n) {
   r.in.forEach(([id,q])=>removeById(trial,id,q*times));
   const result=$("deck-result");
   let bonus=0;
-  const chance=.03*(save.skills?.inzynieria?.level||0);
+  const chance=ITEMS[r.out[0]]?.keyFor?0:.015*(save.skills?.inzynieria?.level||0);
   for(let n=0;n<times;n++)if(Math.random()<chance)bonus++;
   if(addToContainer(trial,r.out[0],r.out[1]*(times+bonus))){
     if(result)result.textContent="Brak miejsca w magazynie.";
@@ -2029,7 +2032,12 @@ const RAID_TITAN_NODES = [
   { id: "titan_archive", x: 170, y: 306, label: "Archiwum" },
 ];
 
+function shopLevel50(id){
+ return ({gun48_2:5,gun48_3:7,smg:5,sniper_dragoon:12,gun48_4:16,gun48_5:20,plasma_carbine:18,rail_cannon:25})[id]||1;
+}
 function mapLockReason(id, ignoreTransit) {
+  const min=({titan_mines:3,tau_e_factory:4,tau_e_colony:6,ziemia_clinic:7,vega:9,vega_iv_glacier:10,uran_armory:12,neptun_relay:14,jowisz_depths:18,tau_f_bastion:22})[id];
+  if(min>save.level)return "Wymagany poziom postaci "+min+" · obecny "+save.level;
   const m = MAPS[id];
   if (["vega","vega_iv_glacier"].includes(id)&&!save.wegaUnlocked) return "Odczytaj dokument Projekt Most na Tytanie i wpisz kod w terminalu schronu.";
   if (id === "vega" && moduleLevel(save, "Silniki") < 1) return "Wymaga: Napęd Statku poz. 1";
@@ -2702,7 +2710,7 @@ function clearLoadout() {
       if (placeInstance(save.stash, o)) left.push(o);
       return;
     }
-    if (addToContainer(save.stash, o.id, o.qty, { up: o.up, mods: o.mods })) left.push(o);
+    if (addToContainer(save.stash, o.id, o.qty, { uses:o.uses, up: o.up, mods: o.mods })) left.push(o);
   });
   save.loadout.items = left;
   say("Zestaw odłożony do magazynu.");
@@ -3994,7 +4002,7 @@ function showProgression(wrap){
 // Terminal przyjmuje dowolny tekst, ale reaguje tylko na jedną komendę.
 // Lista komend terminala (devlist0 wypisuje je wszystkie). Nowa komenda = nowy wpis tutaj.
 const TERMINAL_COMMANDS = [
-  { cmd: "devlist0", desc: "wypisuje wszystkie komendy terminala i ich działanie" },
+  { cmd: "devlist0", desc: "otwiera wszystkie komendy terminala i ich działanie" },
   { cmd: "cvc123", desc: "losowy plecak i hełm do magazynu" },
   { cmd: "devLore", desc: "odblokowuje wszystkie dokumenty i kody z dokumentacji" },
   { cmd: "dev8", desc: "ustawia poziom postaci na 10 (+10 max HP za progi 5 i 10)" },
@@ -4010,15 +4018,16 @@ const TERMINAL_COMMANDS = [
   { cmd: "devIntro1", desc: "odtwarza wejście na Tytan - Kopuła Nowy Ereb i ekran procedury ekstrakcji (bez skutków dla zapisu)" },
   { cmd: "devW1", desc: "odtwarza animację ulepszenia broni u rusznikarza (sukces); devW1x = animacja porażki (bez skutków dla zapisu)" },
   { cmd: "devEx", desc: "odtwarza cutscenkę ewakuacji (bez skutków dla zapisu, statystyk i plecaka)" },
-  { cmd: "devTestPlace", desc: "uruchamia test raid w dużym pomieszczeniu (panel spawnu, nieśmiertelność, amunicja, poziom postaci). Opcjonalnie: devtestplace <poziom 1-30>. Wyjście: exxitt" },
+  { cmd: "devTestPlace", desc: "uruchamia test raid w dużym pomieszczeniu (panel spawnu, nieśmiertelność, amunicja, poziom postaci). Opcjonalnie: devtestplace <poziom 1-50>. Wyjście: exxitt" },
   { cmd: "devchoir", desc: "daje Karabin Chóru i 120 sztuk amunicji 5.56mm NATO do magazynu" },
 ];
 
 function terminalCommand(raw) {
+  if(runDev50(String(raw||"").trim().toLowerCase()))return;
   const text = (raw || "").trim();
   if (!text) return;
   if (text.toLowerCase() === "devlist0") {
-    TERMINAL_COMMANDS.forEach((c) => termLog(`${c.cmd} - ${c.desc}`, "tip"));
+    setTimeout(devPanel50, 0);
     return;
   }
   const gate = docCodeGate(text);
@@ -4136,7 +4145,7 @@ function terminalCommand(raw) {
   const devTp = text.toLowerCase().match(/^devtestplace(?:\s+(\d+))?$/);
   if (devTp) {
     try { localStorage.setItem("testBackup", JSON.stringify(save)); } catch (e) {} // kopia zapisu – przywracana przy wyjściu
-    if (devTp[1]) { save.level = Math.min(30, Math.max(1, Number(devTp[1]))); save.xp = 0; } // poziom postaci tylko na czas testu
+    if (devTp[1]) { save.level = Math.min(50, Math.max(1, Number(devTp[1]))); save.xp = 0; } // poziom postaci tylko na czas testu
     save.raidStart = "test_arena";
     writeSave(save);
     window.location.replace("raid.html?map=test_arena&test=1&node=arena");

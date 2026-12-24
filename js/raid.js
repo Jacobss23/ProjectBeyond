@@ -486,7 +486,7 @@ function addGround(nodeId, items) {
   raid.found = raid.found || {};
   items.forEach((r) => {
     const start=ground.items.length;
-    addToContainer(ground, r.id, r.qty, { found: true });
+    addToContainer(ground, r.id,r.qty,{found:true,up:r.up,mods:r.mods});
     if(!R8.corpse&&nodeId===V2D.nodeId)for(const inst of ground.items.slice(start)){inst.gx=V2D.x;inst.gy=V2D.y;}
     raid.found[r.id] = (raid.found[r.id] || 0) + r.qty;
   });
@@ -820,11 +820,7 @@ function move(id) {
   if (gateNode && roomLocked(gateNode)) {
     const card = raid.bag.items.find((i) => ITEMS[i.id] && ITEMS[i.id].keyFor === gateNode.keyLock);
     if (!card) return log(`Drzwi są zamknięte. Potrzebna: ${gateNode.keyLabel || "karta dostępu"}.`, "warn");
-    consumeInst(raid.bag, card, 1);
-    raid.openedRooms = raid.openedRooms || {};
-    raid.openedRooms[gateNode.keyLock] = true;
-    writeSave(save);
-    log(`Karta zadziałała. ${gateNode.name} otwarte. Karta zniknęła.`, "hit");
+    unlock50(card,gateNode);
   }
   if (!tick()) return;
   enterNode(id);
@@ -948,6 +944,14 @@ function enterNode(id) {
 
 // === SEKCJA: ZAMKNIĘTE POMIESZCZENIA (karty dostępu) ===
 // Pomieszczenie z keyLock jest zamknięte, dopóki raid.openedRooms[keyLock] nie jest ustawione (tylko w tym rajdzie).
+function unlock50(card,node){
+ const max=ITEMS[card.id].uses||1;
+ const left=(card.uses??max)-1;
+ if(left<=0)consumeInst(raid.bag,card,1);else card.uses=left;
+ (raid.openedRooms??={})[node.keyLock]=true;
+ writeSave(save);
+ log(node.name+" · otwarte. "+(max>1?"Klucz · "+left+"/"+max:"Karta zużyta."),"hit");
+}
 function roomLocked(node) {
   return !!(node && node.keyLock && !((raid.openedRooms || {})[node.keyLock]));
 }
@@ -958,12 +962,7 @@ function useKeycard() {
   if (!node || raid.over || !roomLocked(node)) return;
   const inst = raid.bag.items.find((i) => ITEMS[i.id] && ITEMS[i.id].keyFor === node.keyLock);
   if (!inst) return log(`Potrzebna: ${node.keyLabel || "karta dostępu"}.`, "warn");
-  consumeInst(raid.bag, inst, 1);
-  // Otwarcie jest jednorazowe w tym rajdzie: w kolejnym rajdzie pokój znowu jest zamknięty
-  raid.openedRooms = raid.openedRooms || {};
-  raid.openedRooms[node.keyLock] = true;
-  writeSave(save);
-  log(`Karta zadziałała. ${node.name} jest otwarte. Karta zniknęła.`, "hit");
+  unlock50(inst,node);
   edgeGlow("loot");
   render();
 }
@@ -977,9 +976,9 @@ function search() {
   if (roomLocked(node)) return log("Drzwi są zamknięte. Potrzebna karta dostępu.", "warn");
   if (!tick("search")) return render();
 
-  // Przeszukiwanie: bazowo 3 s, z rozwojem skilla Przeszukiwanie schodzi do 1 s (poziom 15), o 30% szybciej
-  const sLvl = Math.min(15, (save.skills && save.skills.przeszukiwanie && save.skills.przeszukiwanie.level) || 0);
-  const dur = Math.round((3000 - (sLvl / 15) * 2000) * 0.7);
+  // Przeszukiwanie: bazowo 3 s, z rozwojem skilla Przeszukiwanie schodzi do 1 s (poziom 30), o 30% szybciej
+  const sLvl = Math.min(30, (save.skills && save.skills.przeszukiwanie && save.skills.przeszukiwanie.level) || 0);
+  const dur = Math.round((3000 - (sLvl / 30) * 2000) * 0.7);
   const nodeAtStart = raid.node;
   raid.searching = true;
   showSearchProgress(dur);
@@ -1009,7 +1008,20 @@ function showSearchProgress(dur) {
   setTimeout(() => ov.remove(), dur + 60);
 }
 
+function reserve50(){
+ const ids=["smg","rifle_assault","gun48_2","gun48_3","rifle_orbit"];
+ const out=[];
+ for(let i=0;i<2;i++){
+   const id=ids.splice(randInt(0,ids.length-1),1)[0],mods=Math.random()<.5?{muzzle:"brake"}:{barrel:"long"};
+   if(Math.random()<.5)mods.stock="brace";
+   out.push({id,qty:1,up:randInt(2,3),mods},{id:ITEMS[id].ammo,qty:randInt(45,70)});
+ }
+ out.push({id:["vest_kevlar","armor_vest","armor_exo"][randInt(0,2)],qty:1});
+ for(let n=randInt(1,3);n;n--)out.push({id:pickValuable(),qty:1});
+ return out;
+}
 function rollRoomLoot(nodeId) {
+  if(MAP.nodes[nodeId].reserve50)return reserve50();
   const node = MAP.nodes[nodeId];
   const found = rollLoot(node.loot.table, node.loot.rolls);
   found.push(...cardBonusFor(node.loot.table),...contractSupply(save,raidMapKey(),nodeId));
@@ -1866,7 +1878,7 @@ function stepAutoFight() {
 }
 
 // Nagrody bossa Strażnika: Serce Sygnału zawsze, Ostrze 20%, skrzynka z amunicją 15%
-// Akceleratory AX: losowy drop z mapy (2–4% + 0,3% za poziom trudności mapy) i 15% z bossa.
+// AX: jeden drop na rajd, tylko ludzie.
 // Poziom mapy wybiera tier: AX1 do 2, AX2 od 3, AX3 od 6.
 function acceleratorDrop(def) {
   if(raid.axFound49 || MAP.tutorial || def?.strain!=="human")return [];
@@ -2277,7 +2289,7 @@ function finish(success) {
       });
       raid.bag.items.filter((r) => !ITEMS[r.id]?.quest).forEach((r) => {
         if (r.inner) placeInstance(save.stash, r);
-        else addToContainer(save.stash, r.id, r.qty, { up: r.up, mods: r.mods });
+        else addToContainer(save.stash, r.id, r.qty, { uses:r.uses, up: r.up, mods: r.mods });
       });
       if (success && MAP.tutorial && !save.tutorialDone) {
         addToContainer(save.stash, "ration", 5);

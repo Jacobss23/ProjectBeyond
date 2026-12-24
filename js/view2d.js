@@ -1606,7 +1606,7 @@ function v2dDraw() {
   const lockedDoorHint = v2dNearbyLockedDoor(node);
   if (lockedDoorHint && lockedDoorHint.alpha > 0) {
     const hasCard = raid.bag.items.some((i) => ITEMS[i.id] && ITEMS[i.id].keyFor === lockedDoorHint.target.keyLock);
-    const hint = hasCard ? "Otwórz korzystając z karty [E]" : `Brak karty dostępu: ${lockedDoorHint.target.keyLabel || "wymagana karta"}`;
+    const hint = lockedDoorHint.target.reserve50?(hasCard?"Użyj klucza [E]":lockedDoorHint.target.keyLabel):hasCard ? "Otwórz korzystając z karty [E]" : `Brak karty dostępu: ${lockedDoorHint.target.keyLabel || "wymagana karta"}`;
     c.save();
     c.globalAlpha = lockedDoorHint.alpha;
     c.font = "500 9px 'Share Tech Mono', monospace";

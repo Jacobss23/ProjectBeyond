@@ -93,7 +93,7 @@ function r8Plan(id,node,W,H,out,key,rnd){
  const [label,a,b,d]=sets[count%sets.length].split("|");
  const tint=["#70d6df","#f7b875","#b8b2f3","#96dfac"][i];
  const enclosed=!boss&&["market","home","lab","medical","office","pharmacy","security","kitchen"].includes(key);
- const sealed=!boss&&!count&&regular23(id)&&node.loot&&(((raid.seals28??={})[id]??=Math.random()<.14?"sealed":"none")==="sealed");
+ const sealed=!boss&&!count&&regular23(id)&&node.loot&&(((raid.seals28??={})[id]??=Math.random()<.14?"sealed":"none")!=="none");
  if(enclosed||sealed){
  const wall=(u,v,A,B)=>put("ściana",u,v,A,B,{wall:true,tint});
  const gap=right?48:w-148;
@@ -101,7 +101,7 @@ function r8Plan(id,node,W,H,out,key,rnd){
  wall(0,h-14,w-148,14);
  if(sealed){
  wall(0,0,w-14,14);wall(0,14,14,h-28);wall(w-48,h-14,34,14);
- put("ściana",w-148,h-14,100,14,{wall:true,tint:"#ffd584",bottom,seal28:true,zone:{x,y,w,h}});
+ if(raid.seals28[id]==="sealed")put("ściana",w-148,h-14,100,14,{wall:true,tint:"#ffd584",bottom,seal28:true,zone:{x,y,w,h}});
  }
  built.push({type:"posadzka",decal:true,x,y,w,h,label,tint,bottom,gap});
  }
@@ -368,7 +368,7 @@ function r8Gain(box){
 }
 function r8Step(x,y,vol){
  const [hz,f]=({earth:[68,520],garden:[79,760],stone:[110,1240],medical:[128,1500],wood:[100,910],market:[120,1450]})[R8.kind]||[214,2700];
- gunSound(hz,.14,vol,x,f);
+ const pitch=.87+Math.random()*.24; gunSound(hz*pitch,.105+Math.random()*.035,vol*(.64+Math.random()*.24),x,f*(.74+Math.random()*.35));
 }
 function r8Tick(dt){
  if(!dt)return;
@@ -452,8 +452,8 @@ function r8Search(e,near){
  if(e.looted)return v2lOpen(near.key);
  if(large29())hear29(e.locked?310:175);
  lootPanel19(e,true);
- const skill=Math.min(15,save.skills?.przeszukiwanie?.level||0);
- const step=(.51-skill*.019),delay=(e.locked?1.8:0)+step;
+ const skill=Math.min(30,save.skills?.przeszukiwanie?.level||0);
+ const step=(.51-skill*.0095),delay=(e.locked?1.8:0)+step;
  V2L.search={key:near.key,o:near.o,node:raid.node,elapsed:0,delay,step,duration:delay+step*e.cont.items.length,seen:0};
  const type=e.o.type;
  fx47(e.locked?"latch":/łóżko|kanapa|fotel/.test(type)?"fabric":/gablota|lodówka|kriokapsuła/.test(type)?"glass":/terminal|konsola|generator|serwer/.test(type)?"electric":/stół|biurko|regał|lada/.test(type)?"wood":"metal");

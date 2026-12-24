@@ -121,6 +121,7 @@ function renderTraitsFromDatabase() {
           const skillName = typeof SKILLS !== "undefined" && SKILLS[stat.skill] ? SKILLS[stat.skill].name : stat.skill;
           return `${stat.val > 0 ? "+" : ""}${stat.val} ${skillName}`;
         }
+        if(stat.stat==="training")return "XP umiejętności "+(stat.val>0?"+":"")+stat.val+"%";
         if (stat.stat === "maxSkillCap") return `Limit umiejętności: ${stat.val}`;
         const definition = typeof HIDDEN_STATS_DEF !== "undefined" && HIDDEN_STATS_DEF[stat.stat];
         const label = definition ? definition.name : stat.stat;
@@ -183,6 +184,9 @@ function selectOption(category, value, btn) {
 function toggleTrait(traitName, pointValue, btn) {
   const index = ccData.traits.indexOf(traitName);
   if (index === -1) {
+    for(const pair of [["Wybitny Talent","Ograniczony Potencjał"],["Cichy krok","Ciężki chód"]]){
+      if(pair.includes(traitName)&&pair.some(t=>ccData.traits.includes(t)))return notifyUser("Te cechy wzajemnie się wykluczają.");
+    }
     ccData.traits.push(traitName);
     ccData.points += pointValue;
     btn.classList.add("selected");
@@ -224,6 +228,8 @@ function updatePointsDisplay() {
 
 // === SEKCJA: ZAKOŃCZENIE TWORZENIA I ZAPIS ===
 function finishCreation() {
+  ccData.name=document.getElementById("cc-name").value.trim();ccData.gender=document.getElementById("cc-gender").value;
+  if(!ccData.name||!ccData.gender||!ccData.planet||ccData.points<0)return notifyUser("Uzupełnij dane i zbilansuj cechy.");
   if (!ccData.kit || !ccData.module)
     return notifyUser("Wybierz zestaw startowy i sprawny moduł.");
 

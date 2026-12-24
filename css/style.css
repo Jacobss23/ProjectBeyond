@@ -3628,3 +3628,13 @@ body .item[class*="it-"].selected{outline:2px solid #a4efff;outline-offset:-2px;
 .ok47{color:#8acbb7}
 
 body .item.it-junk.component49{--rail38:#52c9bf}
+dialog.panel50{margin:auto;padding:20px;box-sizing:border-box;width:min(760px,93vw);max-height:86dvh;background:#0b1524;color:#dbeffc;border:1px solid #385877;border-radius:12px;overflow:auto}
+.panel50::backdrop{background:#010710cc}
+.panel50 header{display:flex;align-items:center;justify-content:space-between;font-size:19px}
+.panel50 button{width:auto;margin:3px;text-transform:none;white-space:normal}
+.panel50 input{box-sizing:border-box;width:100%;margin:16px 0;padding:14px;background:#060d16;color:#fff;border:1px solid #408ba3;font:16px inherit}
+.panel50 article{padding:10px 0;border-bottom:1px solid #254458}
+.panel50 strong,.panel50 small{display:block;margin:4px;color:#b1ccdf}
+.dev50{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(204px,100%),1fr));gap:4px;margin-top:12px}
+.dev50 button{padding:12px;text-align:left;color:#70ead8;font:bold 15px monospace}
+.dev50 small{font:14px/1.35 Karla,sans-serif;letter-spacing:0}

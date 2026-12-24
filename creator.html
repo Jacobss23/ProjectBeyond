@@ -12,9 +12,9 @@
     />
     <link rel="stylesheet" href="css/style.css" />
   <link rel="stylesheet" href="css/ui24.css">
-</head>
+<link rel="stylesheet" href="css/profile50.css"></head>
 
-  <body>
+  <body id="profile50">
     <!-- === OVERLAY ANIMACJI === -->
     <div id="transition-overlay"></div>
 
@@ -25,21 +25,21 @@
         <!-- === KROK 1: TOŻSAMOŚĆ === -->
         <div id="cc-step-1" class="screen active">
           <div class="creator-step-kicker">ETAP 01 / 04</div>
-          <h2>Stwórz swojego ocalałego</h2>
+          <h2>Tożsamość</h2>
           <p class="creator-lead">Zacznij od podstaw. Wygląd możesz dopracować przed rozpoczęciem wyprawy.</p>
 
           <div class="input-group" style="display:flex; gap:8px; align-items:center;">
             <div style="flex:1; position:relative;">
               <input
                 type="text"
-                id="cc-name"
+                id="cc-name" maxlength="24"
                 placeholder=" "
                 class="cc-input custom-input"
                 autocomplete="off"
               />
               <label for="cc-name" class="input-label">Imię lub kryptonim</label>
             </div>
-            <button type="button" class="sm ghost" onclick="randomizeName()" style="white-space:nowrap; padding:10px 12px; height:46px;" title="Wylosuj klimatyczny kryptonim">🎲 Losuj</button>
+            <button type="button" class="sm ghost" onclick="randomizeName()" style="white-space:nowrap; padding:10px 12px; height:46px;" title="Wylosuj klimatyczny kryptonim">Losuj</button>
           </div>
 
           <div class="input-group">
@@ -51,7 +51,7 @@
             <label for="cc-gender" class="input-label">Model sylwetki</label>
           </div>
 
-          <div class="appearance-grid" id="cc-appearance-grid"></div>
+          <button class="sm ghost" id="shuffle50">Losuj wygląd</button><div class="appearance-grid" id="cc-appearance-grid"></div>
 
           <div class="nav-buttons">
             <button onclick="window.location.href = 'index.html'" class="back-btn">
@@ -119,7 +119,7 @@
           </div>
 
           <!-- Dynamiczny kontener cech z data/perks.js & edytora admina -->
-          <div id="traits-dyn-container" class="traits-container"></div>
+          <div id="filter50"><input placeholder="Szukaj cechy lub efektu…" type="search" aria-label="Szukaj cechy"><button class="sm ghost" id="reset50">Wyczyść cechy</button></div><div id="traits-dyn-container" class="traits-container"></div>
 
           <div class="nav-buttons">
             <button onclick="showScreen('cc-step-2')" class="back-btn">Wróć</button>
@@ -130,7 +130,7 @@
         <!-- === KROK 4: KATASTROFA I STATEK === -->
         <div id="cc-step-4" class="screen hidden">
           <div class="creator-step-kicker">ETAP 04 / 04</div>
-          <h2>Przygotuj się na katastrofę</h2>
+          <h2>Statek i wyposażenie</h2>
           <p class="creator-lead">Wybierz, co udało się ocalić z rozbitego statku. Te decyzje określą twoje pierwsze zasoby.</p>
 
           <h3>Klasa Rozbitego Statku</h3>
@@ -193,36 +193,14 @@
 
           <div class="nav-buttons">
             <button onclick="showScreen('cc-step-3')" class="back-btn">Wróć</button>
-            <button onclick="finishCreation()" class="primary-btn pulse-glow">Zakończ i Ląduj na Marsie</button>
+            <button onclick="finishCreation()" class="primary-btn">Potwierdź i ląduj na Marsie</button>
           </div>
         </div>
       </div>
 
       <!-- === ŻYWY TERMINAL TELEMETRII (Zawsze aktywny) === -->
-      <aside class="live-terminal-panel">
-        <div class="term-header">
-          <div class="term-title">
-            <span class="term-pulse-dot"></span>
-            KARTA OCALAŁEGO // PODGLĄD
-          </div>
-          <span class="term-badge">LIVE 60HZ</span>
-        </div>
-        <div class="term-stats-bar">
-          <div>TĘTNO: <span class="term-val anim-heart">74 BPM</span></div>
-          <div>TLEN: <span class="term-val">99.4%</span></div>
-          <div>NEURO: <span class="term-val">SYNC OK</span></div>
-        </div>
-        <div id="cc-terminal-log" class="term-body">
-          <div class="term-line"><span class="term-time">[00:00:01]</span> <span class="term-txt">Baza danych neuro-kapsuły: POŁĄCZONA.</span></div>
-          <div class="term-line"><span class="term-time">[00:00:02]</span> <span class="term-txt">Inicjalizacja parametrów fizjologicznych...</span></div>
-          <div class="term-line"><span class="term-time">[00:00:03]</span> <span class="term-txt">Uzupełnij profil. Każdy wybór wpływa na twoje szanse przetrwania.</span></div>
-        </div>
-        <div class="term-footer">
-          <span class="term-prompt">&gt; REJESTRATOR AKTYWNY</span><span class="term-cursor">_</span>
-        </div>
-      </aside>
+      <aside id="badge50"><small>EX • 2450　/　ZAŁOGA</small><div id="avatar50"></div><h2 id="nick50">Nowy ocalały</h2><nav id="route50"></nav><div id="summary50"></div><small>Postać 1–50　·　Umiejętności 0–30</small></aside>
     </div>
-
     <!-- === SKRYPTY === -->
     <script src="data/skills.js"></script>
     <script src="data/body.js"></script>
@@ -236,7 +214,7 @@
     <script src="js/player.js"></script>
   <script src="js/navback.js"></script>
   <script src="js/cachebtn.js"></script>
-  <div id="build-version" aria-hidden="true">v.1.106.49</div>
+  <div id="build-version" aria-hidden="true">v.1.106.51</div>
 <script src="js/drop24.js"></script>
-</body>
+<script src="js/profile50.js"></script></body>
 </html>

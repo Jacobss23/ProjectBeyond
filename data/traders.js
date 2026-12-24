@@ -63,7 +63,7 @@ const TRADERS = [
   {
     id: "trader5",
     name: "Haker Val - Sieci i Wywiad",
-    fixedPrices: { ax3: 2000 },
+    fixedPrices: { ax3: 2000, blank50:1000 },
     desc: "Kryptograf i analityk danych. Szuka czarnych skrzynek, chipów taktycznych i układów szyfrujących.",
     location: "Exodus Prime",
     buyMult: 1.6,
@@ -71,7 +71,7 @@ const TRADERS = [
     color: "#8b5cf6", // Violet
         barter: [{ tier: 1, give: "card_helix", cost: [["quantum_core", 1], ["nanite_serum", 1]] }],
         stock: {
-      0: ["data_chip", "wires", "old_phone"],
+      0: ["blank50","data_chip", "wires", "old_phone"],
       1: ["circuit", "neural_chip", "stim_adrenal", "lockpick_set"],
       2: ["quantum_core", "nanite_serum", "ax3"],
     },

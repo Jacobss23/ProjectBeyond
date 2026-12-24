@@ -22,7 +22,7 @@
     <label><input type="checkbox" id="tp-ammo"> Nieskończona amunicja</label><br>
     <label><input type="checkbox" id="tp-variant"> Wypaczona wersja</label>
     <div style="margin:6px 0 4px;color:#94a3b8">Poziom postaci: <b id="tp-lvl-cur"></b> <span style="color:#64748b;font-size:10px">(nowi wrogowie skalują się od respawnu)</span></div>
-    <div style="display:flex;gap:4px;align-items:center"><input type="number" id="tp-lvl" min="1" max="30" value="1" style="width:60px;background:#111827;color:#e2e8f0;border:1px solid #334155"><button id="tp-lvl-set" style="cursor:pointer;background:#111827;color:#e2e8f0;border:1px solid #334155;border-radius:3px;padding:2px 8px">Ustaw</button></div>
+    <div style="display:flex;gap:4px;align-items:center"><input type="number" id="tp-lvl" min="1" max="50" value="1" style="width:60px;background:#111827;color:#e2e8f0;border:1px solid #334155"><button id="tp-lvl-set" style="cursor:pointer;background:#111827;color:#e2e8f0;border:1px solid #334155;border-radius:3px;padding:2px 8px">Ustaw</button></div>
     <button id="tp-dummy" class="sm ghost" style="margin:4px 0">Dodaj manekina (nieśmiertelny)</button>
     <div style="margin:6px 0 4px;color:#94a3b8">Bossowie</div><div id="tp-bosses"></div>
     <div style="margin:6px 0 4px;color:#94a3b8">Przeciwnicy</div><div id="tp-enemies"></div>
@@ -60,7 +60,7 @@
   const lvlCur = () => { const el = document.getElementById("tp-lvl-cur"); if (el) el.textContent = String(save.level || 1); };
   lvlCur();
   document.getElementById("tp-lvl-set").onclick = () => {
-    const L = Math.min(30, Math.max(1, Math.round(Number(document.getElementById("tp-lvl").value) || 1)));
+    const L = Math.min(50, Math.max(1, Math.round(Number(document.getElementById("tp-lvl").value) || 1)));
     save.level = L; save.xp = 0; // tylko w teście: cofane przy wyjściu (testBackup)
     lvlCur();
     log(`[TEST] Poziom postaci: ${L}. Nowo zrespieni wrogowie skalują się do tego poziomu.`, "tip");
