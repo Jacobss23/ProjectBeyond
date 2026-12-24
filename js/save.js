@@ -320,6 +320,7 @@ function loadSave() {
 }
 
 function writeSave(s) {
+  if(window.rankCheck53)try{window.rankCheck53(s)}catch(e){console.warn(e)}
   applyBackpackSize(s);
   localStorage.setItem(`saveSlot_${getSlot()}`, JSON.stringify(s));
 }

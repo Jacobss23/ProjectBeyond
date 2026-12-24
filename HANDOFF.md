@@ -1,5 +1,7 @@
 ## CRITICAL INVARIANTS
-- Projekt: 1.106.51. Edycja: katalog z index.html. Nie edytuj extracted_game/, archiwów ani poprzednich wydań. Nowy ZIP: kolejny numer, zgodny z #build-version w index/creator/hideout/raid.html.
+- Projekt: 1.106.53. Edycja: katalog z index.html. Nie edytuj extracted_game/, archiwów ani poprzednich wydań. Nowy ZIP: kolejny numer, zgodny z #build-version w index/creator/hideout/raid.html.
+- js/rank53.js: hideout, save.rank53 = ostatni poziom, tiery i dostępne opcje. writeSave → rankCheck53. Awans w rajdzie wykrywany po powrocie.
+- hideout.js: offerGate52 = tier + poziom postaci, traderGateReason = kontakt, upgradeGate52 = poz. 10 (bez napraw), modGate52 = trader2 Tier 1. inspect.js: armInstall + armService.
 - raid.seals28[id]: none = bez skrytki, sealed/open = stałe ściany, tylko sealed = blokada. js/combat2d.js: shot51, samples51 (WAV inline).
 - Runtime: klasyczne skrypty globalne. Zachowaj kolejność z HTML. Dane przed save.js, grid.js przed normalizacją kontenerów, sol46.js przed view2d.js. Stałe używane przy starcie deklaruj przed wywołaniem initRaid() w raid.js.
 - Migracje: normalizeSave(s), idempotentne. Zachowaj ID, nieznane pola, kitGiven, traitBonusesApplied, repAdjusted16. loadSave() nie utrwala zmian. Zapis: writeSave(s).

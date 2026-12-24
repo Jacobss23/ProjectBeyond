@@ -166,6 +166,7 @@ function armSlots(mods){
 }
 function armShop(slot){return ["sight","mag"].includes(slot)?"trader6":"trader2"}
 function armInstall(w,shop,code){
+ if(modGate52())return false;
  const part=ARM_PARTS[code];
  if(!part||(shop!==curTrader&&!document.querySelector("#hub-forge.active")||traderGateReason(shop))||armShop(part.slot)!==shop||!ITEMS[w.id]?.ammo||
  !gunsmithWeapons().some(v=>v.owner===w.owner&&v.key===w.key&&v.id===w.id)||
@@ -175,6 +176,7 @@ function armInstall(w,shop,code){
  persist();return true;
 }
 function armService(w,shop){
+ if(modGate52())return say(modGate52(),"warn");
  const d=document.createElement("dialog");
  d.id="armBench";d.setAttribute("aria-label","Montaż modyfikacji");
  d.onclose=()=>d.remove();d.onkeydown=e=>e.stopPropagation();

@@ -1106,15 +1106,26 @@ function renderTraderProfile(tr, tLvl) {
   else body.querySelector(".tpm-clinic").remove();
 }
 
+function modGate52(){
+ return getTraderTier(save,"trader2")<1?"Karras · Tier 1":null;
+}
+function upgradeGate52(){
+ return save.level<10?"Ulepszanie od poziomu 10":null;
+}
+function offerGate52(id){
+ const stock=trader().stock;
+ const tier=Array.isArray(stock)?0:Math.min(...Object.keys(stock).filter(k=>stock[k]?.includes(id)).map(Number));
+ return [tier>getTraderTier(save,curTrader)?"Tier "+tier:"",shopLevel50(id)>save.level?"Poziom "+shopLevel50(id):""].filter(Boolean).join(" · ");
+}
 function renderTrader() {
   const list = availableTraders();
-  if(!list.length){ $("trader-desc").textContent="Ukończ samouczek, aby nawiązać kontakt.";return; }
-  if (!list.find((t) => t.id === curTrader)) curTrader = list[0].id;
-  const tr = trader();
+
+  if (!list.find((t) => t.id === curTrader)) curTrader = list[0]?.id;
+  const tr = list.length?trader():null;
 
   const tabs = $("trader-tabs");
   tabs.innerHTML = "";
-  list.forEach((t) => {
+  TRADERS.forEach((t) => {
     const isCur = t.id === curTrader;
     const tLvl = typeof getTraderTier === "function" ? getTraderTier(save, t.id) : 0;
     const b = document.createElement("button");
@@ -1128,10 +1139,16 @@ function renderTrader() {
     } else {
       b.style.color = t.color || "#38bdf8";
     }
-    if(QUESTS.some(q=>q.traderId===t.id&&partial42(q)))mark42(b);
+    const gate=traderGateReason(t.id);
+    if(gate){
+      b.disabled=true;b.classList.add("locked52");b.title=t.name+" · "+gate;
+      b.textContent="🔒 "+b.textContent;
+      const hint=document.createElement("small");hint.textContent=gate;b.append(hint);
+    }else if(QUESTS.some(q=>q.traderId===t.id&&partial42(q)))mark42(b);
     b.onclick = () => selectTrader(t.id);
     tabs.appendChild(b);
   });
+  if(!tr){$("trader-desc").textContent="Spełnij wymagania kontaktu.";return}
 
   const commLvl = moduleLevel(save, "Komunikacja");
   const discountText = commLvl >= 3 ? " [Czarne Łącze: -10% zniżki na zakupy!]" : "";
@@ -1230,7 +1247,7 @@ function fillTraderPriceRows() {
   const stock = lastTraderStock;
   const body = $("trader-pl-body");
   if (!body) return;
-  const uniq = [...new Set(stock)].filter((id) => ITEMS[id]);
+  const uniq = [...new Set([...stock,...Object.values(trader().stock).flat()])].filter((id) => ITEMS[id]);
   $("trader-pl-title").textContent = `Oferta (${uniq.length})`;
   const q = traderSearch.trim().toLowerCase();
   let rows = uniq.filter(id=>{
@@ -1274,7 +1291,8 @@ function fillTraderPriceRows() {
       less.disabled=n<=1;
       more.disabled=n>=Number(field.max);
       buy.disabled=true;buy.title="";
-      if(shopLevel50(id)>save.level)buy.textContent="Poziom "+shopLevel50(id);
+      const gate=offerGate52(id);
+      if(gate){row.classList.add("locked52");row.title=buy.textContent=gate;field.disabled=less.disabled=more.disabled=true;}
       else if(!valid) buy.textContent="Wpisz 1–999";
       else if(n*price>save.credits) buy.textContent="Brak "+(n*price-save.credits)+" kr";
       else if(!fitsShop17(id,n)) buy.textContent="Brak miejsca";
@@ -1615,6 +1633,7 @@ const buyPrice = (id, seller=trader()) => {
 const sellPrice = id=>quote23(id,1);
 
 function selectTrader(id) {
+  if(traderGateReason(id))return;
   curTrader = id;
   say(`Handlarz: ${trader().name}.`);
   renderTrader();
@@ -1871,7 +1890,7 @@ function renderModule() {
       btn("×1", () => craftN(r.id, 1), "", !lvlOk || maxN < 1),
       btn("×5", () => craftN(r.id, 5), "", !lvlOk || maxN < 5),
       btn(`Maks (${maxN})`, () => craftN(r.id, maxN), "", !lvlOk || maxN < 1));
-    entry.firstElementChild.innerHTML=head;
+    if(!lvlOk)entry.classList.add("locked52");entry.firstElementChild.innerHTML=head;
     return entry;
   });
 
@@ -2035,8 +2054,12 @@ const RAID_TITAN_NODES = [
 function shopLevel50(id){
  return ({gun48_2:5,gun48_3:7,smg:5,sniper_dragoon:12,gun48_4:16,gun48_5:20,plasma_carbine:18,rail_cannon:25})[id]||1;
 }
-function mapLockReason(id, ignoreTransit) {
+function mapLevel53(id){
   const min=({titan_mines:3,tau_e_factory:4,tau_e_colony:6,ziemia_clinic:7,vega:9,vega_iv_glacier:10,uran_armory:12,neptun_relay:14,jowisz_depths:18,tau_f_bastion:22})[id];
+  return min||1;
+}
+function mapLockReason(id, ignoreTransit) {
+  const min=mapLevel53(id);
   if(min>save.level)return "Wymagany poziom postaci "+min+" · obecny "+save.level;
   const m = MAPS[id];
   if (["vega","vega_iv_glacier"].includes(id)&&!save.wegaUnlocked) return "Odczytaj dokument Projekt Most na Tytanie i wpisz kod w terminalu schronu.";
@@ -4427,6 +4450,7 @@ function playUpAnim(finalHtml, ok, done, lvl) {
   at(T_END, () => { timers.forEach(clearTimeout); ov.remove(); if (done) done(); });
 }
 function gunsmithAct(ref, mode) {
+  if(mode!=="repair"&&upgradeGate52())return say(upgradeGate52(),"warn");
   const cur = ref.get();
   if (mode === "buy") {
     if (cur === 3) return say("Ta broń ma już najwyższy poziom.", "warn");
@@ -4516,9 +4540,9 @@ function renderGunsmith() {
     const btns = document.createElement("div");
     btns.className = "gs-btns";
     btns.appendChild(btn("Inspekcja",()=>inspectWeapon(w.id,w.get(),w.owner[w.key]),"sm"));
-    if(ITEMS[w.id].ammo)btns.appendChild(btn("Modyfikuj",()=>armService(w,curTrader),"sm"));
+    if(ITEMS[w.id].ammo)btns.appendChild(btn(modGate52()?"Montaż · "+modGate52():"Modyfikuj",()=>armService(w,curTrader),"sm",!!modGate52()));
     if(curTrader==="trader6"){row.appendChild(btns);list.appendChild(row);return;}
-    const mk = (txt, mode, enabled) => { const b = document.createElement("button"); b.className = "sm"; b.textContent = txt; b.disabled = !enabled; b.onclick = () => gunsmithAct(gunsmithWeapons()[idx], mode); btns.appendChild(b); };
+    const mk = (txt, mode, enabled) => { const b = document.createElement("button"); b.className = "sm"; const gate=mode!=="repair"&&upgradeGate52(); b.textContent = gate?(mode==="card"?"Karta · poz. 10":gate):txt; b.disabled = !!gate||!enabled; b.onclick = () => gunsmithAct(gunsmithWeapons()[idx], mode); btns.appendChild(b); };
     mk(up === "x" ? "Napraw (1000 kr)" : `Ulepsz (750 kr)`, up === "x" ? "repair" : "buy", up !== 3);
     mk("Użyj karty", "card", cards > 0 && up !== 3);
     row.appendChild(btns);
@@ -4553,6 +4577,7 @@ function forge21(){
  const box=$("forge21"),all=gunsmithWeapons();
  forgeIndex21=Math.min(forgeIndex21,Math.max(0,all.length-1));
  box.innerHTML=`<header class="tools21"><h2>Ulepszanie broni</h2><strong>${save.credits} kr</strong></header>`;
+ if(upgradeGate52()||modGate52())box.append([upgradeGate52(),modGate52()&&"Montaż części od Tier 1 u Karrasa"].filter(Boolean).join(" • "));
  if(!all.length){box.append("Brak broni w ekwipunku i magazynie.");return}
  const w=all[forgeIndex21],lvl=w.get()||0,mods=w.owner[w.key]||{},broken=lvl==="x";
  const cards=countItem(save.stash,"upgrade_card")+countItem(save.loadout,"upgrade_card");
@@ -4560,15 +4585,16 @@ function forge21(){
  <div class="profile21">${armProfile(w.id,mods).replaceAll("wiSteel","forgeSteel").replaceAll("wiEdge","forgeEdge")}</div><p>${Object.values(mods).map(id=>ARM_PARTS[id]?.name).join(" · ")||"Konfiguracja fabryczna"}</p>
  <div class="grid21"><article><h3>Karras · poziom broni</h3></article><article><h3>Montaż części</h3></article></div>`);
  box.querySelector("select").onchange=e=>{forgeIndex21=+e.target.value;forge21();box.querySelector("select").focus()};
- const [a,b]=box.querySelectorAll("article"),lock=traderGateReason("trader2");
+ const [a,b]=box.querySelectorAll("article"),lock=traderGateReason("trader2")||(!broken&&upgradeGate52());
+ if(lock)a.classList.add("locked52");if(modGate52())b.classList.add("locked52");
  a.append(lock|| (lvl===3?"Osiągnięto poziom 3.":broken?"Naprawa przywraca poziom 1.":`Poziom ${lvl} → ${lvl+1} · ${Math.round(UP_CHANCE[lvl]*100)}% szans. Porażka niszczy broń. Naprawa kosztuje ${REPAIR_COST} kr.`));
  if(!lock&&lvl!==3){
   const price=broken?REPAIR_COST:UP_COST;
-  a.append(btn((broken?"Napraw":"Ulepsz")+" · "+price+" kr",()=>gunsmithAct(w,broken?"repair":"buy"),"primary-btn",save.credits<price),btn("Karta · 100% ("+cards+")",()=>gunsmithAct(w,"card"),"sm",!cards));
+  a.append(btn((broken?"Napraw":"Ulepsz")+" · "+price+" kr",()=>gunsmithAct(w,broken?"repair":"buy"),"primary-btn",save.credits<price),btn("Karta · 100% ("+cards+")",()=>gunsmithAct(w,"card"),"sm",!cards||!!upgradeGate52()));
  }
  b.append(btn("Statystyki",()=>inspectWeapon(w.id,w.get(),mods),"sm"));
  if(ITEMS[w.id].ammo)for(const [id,title] of [["trader2","Karras · lufa, wylot i kolba"],["trader6","Sławiński · celownik i magazynek"]]){
-  const reason=traderGateReason(id);
+  const reason=traderGateReason(id)||modGate52();
   b.append(btn(title,()=>armService(w,id),"sm",!!reason));
   if(reason)b.append(reason);
  }else b.append("Osprzęt jest dostępny dla broni palnej.");
